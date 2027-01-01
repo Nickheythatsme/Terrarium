@@ -127,7 +127,7 @@ struct SoundTracker {
         }
       }
       guard !fast else { continue }
-      if p.position.distance(p.destination) < 0.01,
+      if world.conversation(with: p) == nil, p.position.distance(p.destination) < 0.01,
         p.activity == "cutting hazel" || p.shelfTask?.phase == .fitting || p.additionTask?.phase == .installing
           || p.activity.hasPrefix("making a ")
       {

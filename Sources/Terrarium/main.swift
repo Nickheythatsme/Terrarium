@@ -1176,7 +1176,7 @@ final class App: NSObject, NSApplicationDelegate {
           guard let i = world.people.firstIndex(where: { world.conversation(with: $0)?.swallow != nil }),
             let chat = world.conversation(with: world.people[i]) else { continue }
           land.following = i
-          for _ in 0..<7 { world.tick(0.1) }
+          for _ in 0..<(CommandLine.arguments.contains("--reply") ? 27 : 7) { world.tick(0.1) }
           print(chat.first, chat.opening, chat.second, chat.reply)
           heard = true
           break
@@ -1545,6 +1545,10 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(
             selectedBakery && panel?.string.contains("sourdough starter from day 1") == true)
           print("Picked bakery", world.time, shop.ledger)
+        }
+        if !timed, CommandLine.arguments.contains("--chat") || CommandLine.arguments.contains("--swallow-talk"),
+          let i = land.following, let talk = world.conversation(with: world.people[i]) {
+          land.checkExchange(talk, world: world, in: view)
         }
         if tip || thanks || CommandLine.arguments.contains("--chat"), let i = land.following,
           let chat = world.conversation(with: world.people[i])

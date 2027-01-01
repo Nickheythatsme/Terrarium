@@ -17,7 +17,9 @@ final class CoppiceScene {
 
   init() {
     // Short billets face the pond so each withdrawal leaves a readable gap.
-    let rack = node.add(-8.78, Ground.height(-8.78, 0.78), 0.78)
+    // In the recess beside the grain loft, behind the meeting places.
+    // The lane stays clear all the way to the grove's eastern stool.
+    let rack = node.add(-7.91, Ground.height(-7.91, -1.096), -1.096)
     rack.eulerAngles.y = 0.16
     for z in [-0.22, 0.22] {
       rack.box(0, 0.051, z, 1.09, 0.15, 0.105, "654432")

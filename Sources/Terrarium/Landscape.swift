@@ -134,6 +134,7 @@ final class Landscape {
   let seasons = Seasons()
   var root: Node { scene.rootNode }
   var foregroundBranches = Node()
+  let westRail = Node()
   let camera = Node()
   var skyLight: SCNLight!
   var sunLight: SCNLight!
@@ -269,7 +270,7 @@ final class Landscape {
     var houseIndex = 0
     var roses = Ramblers()
     for (x, z, w, c) in [
-      (-7.58, -1.72, 3.4, "4F6173"), (-0.88, -2.24, 3.1, "A55037"), (2.65, -2.85, 2.34, "516B80"),
+      (-8.11, -3.14, 3.4, "4F6173"), (-0.88, -2.24, 3.1, "A55037"), (2.65, -2.85, 2.34, "516B80"),
       (3.36, -5.76, 2.04, "9F5840"), (-3.6, -6.28, 2.58, "596572"),
     ] {
       let home = root.add(x, Ground.height(x, z) - 0.035, z)
@@ -608,6 +609,13 @@ final class Landscape {
     {
       raising.pose(rigs[worker], time: t, precipitation: precipitation)
     }
+    for (i, person) in world.people.enumerated() {
+      guard let chat = world.conversation(with: person), chat.first == person.name,
+        let j = world.people.firstIndex(where: { $0.name == chat.second }) else { continue }
+      let first = chat.speaker(at: t) == person.name
+      rigs[i].listen(to: rigs[j], during: chat, at: t, speaking: first)
+      rigs[j].listen(to: rigs[i], during: chat, at: t, speaking: !first)
+    }
     // Always start from the authored shot, so input never accumulates frame to frame.
     if let pose = basePose {
       camera.position = pose.eye
@@ -630,6 +638,7 @@ final class Landscape {
         }
       }
     }
+    var pairWeight = 0.0, pairAngle = 0.0, pairWidth = 0.0
     var pierTurn: CGFloat = 0
     var desired = following.map { actors[$0].position } ?? SCNVector3Zero
     if let following {
@@ -638,7 +647,17 @@ final class Landscape {
         let other = world.people.firstIndex(where: {
           $0.name == (chat.first == person.name ? chat.second : chat.first)
         }) {
-        desired.x += (actors[other].position.x - desired.x) * 0.5
+        let a = actors[following].position, b = actors[other].position
+        let dx = b.x - a.x, dz = b.z - a.z
+        desired.x += dx * 0.5
+        if person.cast == nil && world.people[other].cast == nil {
+          pairWeight = Ground.fade((t - chat.started) / 0.72)
+            * Ground.fade((chat.started + Conversation.duration - t) / 0.72)
+          pairAngle = max(-1.17, min(1.17, atan2(dx < 0 ? dz : -dz, abs(dx))))
+          pairWidth = hypot(dx, dz)
+          desired.z += dz * 0.5 * pairWeight
+          desired.y += ((b.y - a.y) * 0.5 + 0.105) * pairWeight
+        }
       }
       if person.activity == World.brookAction && person.position.distance(World.brookPoint) < 0.1 {
         desired.x -= 0.35
@@ -792,29 +811,49 @@ final class Landscape {
     }
     trackedAt = t
     let target = focus
+    // As the lens passes the low rail, fade the whole assembly together
+    // instead of leaving a cross-section in front of a neighbour's face.
+    let nearRail = Ground.fade((2.1 - abs(target.x - 2.42)) / 0.76)
+    westRail.opacity = 1 - (following == nil ? 0 : nearRail * Ground.fade(pairWeight / 0.65))
+    var trackingDistance = 25.0
 
     if following != nil && !crafting && !watching && !roofing && !fishingPair {
-      // Look over the wheel as we enter the wood yard. Keep the pair in frame
-      // and clip the near side of the mill, which sits between us and the logs.
-      let approach = max(0, min(1, (-target.x - 4.5) / 2.2))
-      let yard = approach * approach * (3 - 2 * approach)
+      // Look over the wheel on the approach to the wood yard. Ease back
+      // to the pond lens before reaching the fishing places on the pier.
+      let approach = max(0, min(1, (-target.x - 3.64) / 1.08))
+      let yard = approach * approach * (3 - 2 * approach) * Ground.fade((2.46 - target.z) / 1.62)
       // Look back over open water to see the float beyond the outer pile.
-      let angle: CGFloat = 0.67 * pierTurn
-      let pitch: CGFloat = atan2(6.79, 24.0) + 0.235 * yard + 0.08 * pierTurn
-      let distance: CGFloat = hypot(6.79, 24.0)
-      let aimHeight = target.y + 0.36 + 0.11 * yard
+      // Keep the mill gable at the edge of the shot when looking past
+      // the wood rack. Beyond the yard, line up square to the speakers.
+      let byRack = Ground.fade(1 - abs(target.x + 8) / 1.15)
+      let angle: CGFloat = 0.67 * pierTurn + pairAngle * pairWeight * (1 - 0.36 * byRack)
+      let pitch: CGFloat = atan2(6.79, 24.0) + 0.235 * yard * (1 - pairWeight) + 0.08 * pierTurn
+      let longLens = hypot(6.79, 24.0)
+      // Dolly closer during the conversation. Preserve the framing as the
+      // focal length changes so the mist stays behind the speakers.
+      let distance = longLens - (longLens - 6.4) * pairWeight
+      trackingDistance = distance
+      let aimHeight = target.y + 0.36 + 0.11 * yard * (1 - pairWeight)
       let eye = SCNVector3(target.x + distance * cos(pitch) * sin(angle), aimHeight + distance * sin(pitch),
                            target.z + distance * cos(pitch) * cos(angle))
       if abs(eye.x - camera.position.x) + abs(eye.z - camera.position.z) > 0.02 {
         reflection.nextTime = -1
       }
-      camera.camera?.zNear = 1 + 23.15 * yard
-      camera.camera?.fieldOfView = 5.4 - 1.66 * yard
-      reflection.eye.camera?.fieldOfView = 5.4 - 1.66 * yard
+      // As the lane passes the bearing pier the near plane must clear
+      // the stone sill but still leave room for a carried timber bundle.
+      let byWheel = Ground.fade((1.38 - abs(target.x - Mill.x)) / 0.48)
+      let clip = 1 + (distance - 2.56 + 0.94 * byWheel) * yard
+      let field = 5.4 - 1.66 * yard
+      let pairField = max(3.42, (pairWidth + 1.03) * 1.46)
+      camera.camera?.zNear = clip + (distance - 0.48 - clip) * pairWeight
+      let span = tan((field + (pairField - field) * pairWeight) * .pi / 360) * longLens
+      camera.camera?.fieldOfView = atan(span / distance) * 360 / .pi
+      reflection.eye.camera?.fieldOfView = camera.camera!.fieldOfView
       camera.position = eye
-      camera.look(at: SCNVector3(target.x, aimHeight, target.z))
+      let up = SCNVector3(0, 1, 0), front = SCNVector3(0, 0, -1)
+      camera.look(at: SCNVector3(target.x, aimHeight, target.z), up: up, localFront: front)
       reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
-      reflection.eye.look(at: SCNVector3(target.x, -0.46 - aimHeight, target.z))
+      reflection.eye.look(at: SCNVector3(target.x, -0.46 - aimHeight, target.z), up: up, localFront: front)
     } else if !crafting {
       // The orchard canopy grows between the bridge and the lower pool.
       let hillside = watchBuild && trackedBuild == "Orchard Cottage"
@@ -839,7 +878,7 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : 10
+      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? trackingDistance : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position

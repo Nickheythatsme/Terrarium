@@ -222,7 +222,8 @@ extension Landscape {
       }
       rail.ball(cap, 0.48 + (top - 0.68) * 0.4, z + 0.066, 0.023, 0.023, 0.012, "C99558")
     }
-    root.addChildNode(rail.flattenedClone())
+    westRail.addChildNode(rail.flattenedClone())
+    root.addChildNode(westRail)
     lantern(end, posts[2].1 + 0.19, z, reflectionKey: "bridgeLamp")
   }
 }

@@ -64,7 +64,9 @@ extension World {
       return Conversation(
         first: speaker.name, second: listener.name, started: time,
         opening: "A swallow sat on the last post while I fished.",
-        reply: "I’ll look for it next time I take my rod.", swallow: sighting, preferences: [])
+        reply: season == .autumn || season == .winter
+          ? "I’ll look for it when the swallows come back in spring."
+          : "I’ll look for it next time I take my rod.", swallow: sighting, preferences: [])
     }
     return nil
   }
@@ -83,8 +85,11 @@ extension World {
     guard
       let note = fishery?.swallows?.last(where: {
         $0.listener == person.name && time - $0.time < 1200
-      }), season == .spring || season == .summer
+      })
     else { return nil }
+    if season == .autumn || season == .winter {
+      return "\(note.observer) told you about the swallow at the pier. Watch for its return next spring."
+    }
     return
       "\(note.observer) told you about a swallow on the last pier post. If you go fishing you might spot it in fair weather."
   }

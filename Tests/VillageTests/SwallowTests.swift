@@ -9,6 +9,10 @@ func testSwallow() throws {
   var restored = false
   for _ in 0..<48000 {
     town.tick(0.1)
+    if let site = town.projects.last, let job = site.installation, site.supplies[job.slot] == "shingles" {
+      let roofer = town.people.first { $0.name == job.worker }!
+      precondition(town.conversation(with: roofer) == nil)
+    }
     let visit = town.swallowVisit
     if let visit {
       precondition(town.season == .spring || town.season == .summer)
@@ -39,6 +43,9 @@ func testSwallow() throws {
     if restored, chats == 0, let last = town.fishery?.swallows?.last, let name = last.listener {
       let listener = town.people.first { $0.name == name }!
       precondition(town.swallowContext(listener)?.contains(last.observer) == true)
+      if town.season == .autumn {
+        precondition(town.swallowContext(listener)?.contains("next spring") == true)
+      }
       precondition(listener.memories.contains { $0.contains("swallow") })
       precondition(town.chronicleEntries.filter { $0.title == "A visitor on the pier" }.count == 1)
       chats += 1

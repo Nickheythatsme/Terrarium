@@ -12,7 +12,7 @@ final class Villager {
   let heldLamp = Node()
   var heldDesign: WinterLamp?
   let mouth = Node()
-  var brows = [Node]()
+  var brows = [Node](), irises = [Node]()
   lazy var tackle = Tackle(rod)
   var sleeves = [Node](), forearms = [Node](), palms = [Node]()
   let jointedArms = Node()
@@ -28,38 +28,10 @@ final class Villager {
     root.addChildNode(body)
     body.addChildNode(jointedArms)
     body.position.y = 0.26
-    body.ball(0, 0.147, 0, 0.181, 0.191, 0.144, p.coat)
-    body.add(
-      0, 0.082, 0,
-      SCNCone(
-        topRadius: 0.145, bottomRadius: gardener || p.name == "Rose" ? 0.208 : 0.177, height: 0.219),
-      p.coat)
-    if baker || carver {
-      let bib = baker ? "FFF3D9" : "744430"
-      body.ball(0, 0.102, 0.108, 0.145, 0.158, 0.068, bib)
-      for side in [-1.0, 1] {
-        body.box(side * 0.085, 0.235, 0.109, 0.035, 0.143, 0.032, bib).eulerAngles.z = -side * 0.17
-        body.ball(side * 0.074, 0.201, 0.155, 0.014, 0.014, 0.011, "DEA549")
-      }
-      body.box(0, 0.075, 0.173, 0.13, 0.068, 0.012, baker ? "E6CFA9" : "542F26")
-    } else {
-      for y in [0.085, 0.153, 0.221] { body.ball(0, y, 0.156, 0.013, 0.013, 0.011, "FFD667") }
-    }
-    body.ball(0, 0.295, 0, 0.173, 0.054, 0.162, trim)
-    body.ball(-0.107, 0.241, 0.138, 0.039, 0.088, 0.026, trim).eulerAngles.z = -0.43
+    dress(p, trim: trim)
     body.addChildNode(head)
     head.position.y = 0.44
-    head.addChildNode(mouth)
-    mouth.position = SCNVector3(0, -0.072, 0.154)
-    mouth.ball(0, 0, 0, 0.028, 0.014, 0.009, "652F2B")
-    head.ball(0, 0, 0, 0.177, 0.175, 0.164, skin).geometry.map {
-      ($0 as? SCNSphere)?.segmentCount = 24
-    }
-    head.ball(0, 0.053, -0.052, 0.19, 0.162, 0.161, hair)
-    head.ball(0, -0.029, 0.16, 0.036, 0.03, 0.033, skin)
-    if carver {
-      head.ball(0, -0.103, 0.082, 0.149, 0.104, 0.105, hair)
-    }
+    portrait(p, skin: skin, hair: hair, trim: trim)
     for side in [-1.0, 1] {
       let leg = root.add(side * 0.078, 0.26, 0)
       legs.append(leg)
@@ -69,8 +41,7 @@ final class Villager {
       knee.ball(0, -0.026, 0, 0.065, 0.067, 0.065, "49373A")
       let ankle = knee.add(0, -0.115, 0)
       boots.append(ankle)
-      ankle.ball(0, 0.0, 0.027, 0.071, 0.058, 0.105, "502D20")
-      ankle.ball(0, -0.029, 0.027, 0.072, 0.027, 0.105, "302024")
+      footwear(p, knee: knee, ankle: ankle, side: side)
       let arm = body.add(side * 0.171, 0.244, 0)
       arms.append(arm)
       let sleeve = jointedArms.add(0, 0, 0)
@@ -80,70 +51,16 @@ final class Villager {
       lower.ball(0, 0, 0, 0.058, 0.099, 0.063, p.coat)
       lower.ball(0, 0.051, 0, 0.062, 0.031, 0.066, trim)
       forearms.append(lower)
-      palms.append(jointedArms.ball(0, 0, 0, 0.053, 0.051, 0.059, skin))
+      let hand = Self.hand(side: side, skin: skin)
+      jointedArms.addChildNode(hand)
+      palms.append(hand)
       arm.ball(0, -0.086, 0, 0.069, 0.134, 0.071, p.coat)
       arm.ball(0, -0.174, 0, 0.065, 0.035, 0.066, trim)
-      arm.ball(0, -0.221, 0, 0.052, 0.063, 0.057, skin)
-      head.ball(side * 0.168, -0.019, 0, 0.038, 0.047, 0.033, skin)
-      head.ball(side * 0.102, -0.043, 0.125, 0.039, 0.021, 0.016, "E88768")
-      let eye = head.add(side * 0.065, 0.007, 0.15)
-      eyes.append(eye)
-      eye.ball(0, 0, 0, 0.018, 0.025, 0.014, "302022")
-      eye.ball(-0.004, 0.009, 0.012, 0.005, 0.006, 0.004, "FFF4DA")
-      let brow = head.ball(side * 0.068, 0.047, 0.145, 0.034, 0.009, 0.009, hair)
-      brow.eulerAngles.z = -side * 0.12
-      brows.append(brow)
-      head.ball(side * 0.019, -0.071, 0.152, 0.022, 0.006, 0.008, "923F37").eulerAngles.z =
-        side * 0.21
-      if carver || baker {
-        head.ball(side * 0.036, -0.058, 0.168, 0.052, 0.024, 0.026, hair).eulerAngles.z =
-          -side * 0.24
-      }
-      if gardener {
-        for j in 0...4 {
-          head.ball(
-            side * (0.16 + 0.014 * sin(Double(j) * 4)), 0.011 - Double(j) * 0.055, 0.066, 0.049,
-            0.053, 0.052, j == 4 ? trim : hair)
-        }
-      }
+      let grip = hand.clone()
+      grip.position.y = -0.221
+      arm.addChildNode(grip)
     }
-    for i in -2...2 {
-      head.ball(Double(i) * 0.061, 0.103 + Double(i) * 0.009, 0.099, 0.064, 0.053, 0.055, hair)
-    }
-    let hat = head.add(0, 0.114, 0)
-    hat.eulerAngles.z = carver ? 0.115 : -0.062
-    if baker {
-      hat.add(0, 0.039, 0, SCNCylinder(radius: 0.182, height: 0.089), trim)
-      for j in 0...6 {
-        let r = Double(j) * 0.898
-        hat.ball(0.123 * cos(r), 0.115, 0.121 * sin(r), 0.103, 0.083, 0.101, trim)
-      }
-      hat.ball(0, 0.144, 0, 0.144, 0.086, 0.145, trim)
-    } else if gardener || angler {
-      let straw = gardener ? "EABE6E" : trim
-      hat.ball(0, 0, 0, 0.281, 0.03, 0.265, straw)
-      hat.ball(0, 0.046, 0, 0.178, 0.109, 0.18, straw)
-      hat.add(0, 0.042, 0, SCNCylinder(radius: 0.18, height: 0.038), p.coat)
-      if gardener {
-        for j in 0...5 {
-          let r = Double(j) * 1.047
-          hat.ball(
-            0.125 + 0.042 * cos(r), 0.062 + 0.042 * sin(r), 0.137, 0.029, 0.028, 0.018, "FFF2D3")
-        }
-        hat.ball(0.125, 0.062, 0.149, 0.026, 0.026, 0.019, "FF9C20")
-      }
-    } else if carver {
-      hat.ball(0, -0.018, 0.107, 0.177, 0.021, 0.134, "583A2B")
-      hat.ball(0, 0.034, 0.018, 0.216, 0.088, 0.213, "886048")
-      hat.ball(0, 0.121, 0, 0.024, 0.012, 0.024, "523326")
-    } else {
-      hat.ball(0, 0.076, -0.124, 0.11, 0.107, 0.11, hair)
-      hat.add(0, 0.017, -0.023, SCNTorus(ringRadius: 0.169, pipeRadius: 0.026), p.coat)
-      for s in [-1.0, 1] {
-        hat.ball(-0.118 + s * 0.045, 0.053, 0.129, 0.057, 0.032, 0.028, p.coat).eulerAngles.z =
-          s * 0.58
-      }
-    }
+    hat(p, trim: trim)
     body.addChildNode(sewing)
     sewing.position = SCNVector3(0, 0.16, 0.242)
     sewing.box(0, 0, 0, 0.246, 0.031, 0.148, p.coat)
@@ -205,6 +122,7 @@ final class Villager {
     fit(sleeves[i], shoulder, elbow)
     fit(forearms[i], elbow, hand)
     palms[i].simdPosition = hand
+    palms[i].simdOrientation = simd_quatf(from: V(0, -1, 0), to: simd_normalize(hand - elbow))
   }
 
   func grasp(_ boat: Node) {
@@ -305,9 +223,11 @@ final class Villager {
     let glance = p.bridgeStep?.glance ?? 0
     jointedArms.isHidden = true
     heldLamp.isHidden = true
-    sleeves[1].isHidden = false
-    forearms[1].isHidden = false
-    palms[1].isHidden = false
+    for j in 0...1 {
+      sleeves[j].isHidden = false
+      forearms[j].isHidden = false
+      palms[j].isHidden = false
+    }
     head.eulerAngles.z = 0
     body.eulerAngles.y = 0
     for arm in arms { arm.isHidden = false }
@@ -428,8 +348,13 @@ final class Villager {
     head.eulerAngles.x = resting ? 0.37 : 0.048 * sin(phase * 1.94)
     head.eulerAngles.y += 0.55 * glance
     head.eulerAngles.x += 0.15 * glance
-    let blink = resting || (phase + 1).truncatingRemainder(dividingBy: 4.7) < 0.13
-    for eye in eyes { eye.scale.y = blink ? 0.08 : 1 }
+    let asleep = resting && p.life?.benchSeat == nil
+    let opening = asleep ? 0.065 : Self.eyelid(time: t, index: index)
+    for eye in eyes { eye.scale.y = opening }
+    for iris in irises {
+      iris.position.x = 0.002 * tanh(3.2 * sin(phase * 1.41)) + 0.002 * glance
+      iris.position.y = working || eating || tending ? -0.003 : 0
+    }
     let present =
       p.activity == "bringing honey" ? "honey" : p.activity == "sowing wildflowers" ? "seeds" : nil
     let cargo = p.cutting != nil && p.carrying ? "hazel" : p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
@@ -451,6 +376,8 @@ final class Villager {
     }
     load.isHidden = p.lampWork != nil
       || (present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil)
+    hammer.eulerAngles.x = 0
+    hammer.position = SCNVector3Zero
     hammer.isHidden = !working || p.cutting != nil
     hatchet.isHidden = !working || p.cutting == nil
     if eating {
@@ -542,7 +469,11 @@ final class Villager {
     if fishing { tackle.pose(self, p, world) }
     if resting, p.life?.benchSeat != nil { sit(p, in: world, phase: phase) }
     mouth.isHidden = true
-    for brow in brows { brow.position.y = 0.047 }
+    for (i, brow) in brows.enumerated() {
+      let side = i == 0 ? -1.0 : 1.0
+      brow.position.y = 0.047 - (1 - opening) * 0.005
+      brow.eulerAngles.z = side * (working ? 0.115 : -0.1)
+    }
     if !walking, let chat = world.conversation(with: p),
       let other = world.people.first(where: {
         $0.name == (chat.first == p.name ? chat.second : chat.first)
@@ -557,30 +488,32 @@ final class Villager {
       let target = atan2(other.position.x - a.x, other.position.z - a.z)
       let angle = atan2(sin(target - turn), cos(target - turn))
       if working {
+        // Roll the tool around the grip to rest beside the leg.
+        hammer.eulerAngles.x = 0.89 * attention
+        hammer.position.y = -0.225 * (1 - cos(hammer.eulerAngles.x))
+        hammer.position.z = 0.225 * sin(hammer.eulerAngles.x)
+        arms[1].eulerAngles.z += 0.25 * attention
+      }
+      if working || tending {
         body.eulerAngles.x *= 1 - attention
         arms[1].eulerAngles.x *= 1 - 0.85 * attention
+        if tending { arms[0].eulerAngles.x *= 1 - 0.91 * attention }
       }
-      let pivot = fishing || baking || tending || resting ? 0.0 : 0.52
+      let pivot = fishing || resting ? 0.0 : 0.59
       let face = eating ? target * 0.39 : turn + angle * pivot
       root.eulerAngles.y += attention * (face - turn)
       if eating {
         arms[0].eulerAngles.x += attention * (-1.31 - arms[0].eulerAngles.x)
         arms[0].eulerAngles.z -= attention * 0.29
       }
-      head.eulerAngles.y +=
-        attention
-        * (min(0.89, max(-0.89, atan2(sin(target - face), cos(target - face)) * 0.74))
-          - head.eulerAngles.y)
       head.eulerAngles.z = (speaking ? 0.074 : -0.104) * emphasis
-      let nod = sin(beat * 6.8)
-      head.eulerAngles.x += emphasis * (speaking ? 0.064 : 0.15) * nod
       for brow in brows { brow.position.y += emphasis * (speaking ? 0.012 : 0.005) }
       if speaking {
         mouth.isHidden = false
         mouth.scale.y = 0.08 + emphasis * (0.62 + 0.41 * sin(beat * 20) + 0.12 * sin(beat * 31))
-        if !working && !tending && !baking && !fishing && !resting && load.isHidden {
-          arms[1].eulerAngles.x -= emphasis * (0.96 + 0.22 * nod)
-          arms[1].eulerAngles.z += emphasis * (target > 0 ? 0.14 : 0.44)
+        mouth.scale.x = 0.87 + 0.19 * cos(beat * 15)
+        if !baking && !fishing && !resting && !eating && load.isHidden && p.lampWork == nil {
+          gesture(p, beat: beat, strength: emphasis, hammerInHand: !hammer.isHidden)
         }
       }
     }

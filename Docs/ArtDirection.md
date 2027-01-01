@@ -21,3 +21,9 @@ Repeat with `--preview --voyage --wide` to check the same shoreline after the ca
 The water combines a reflected camera image with scattered light from the front panes and lanterns. When moving a source, keep the glint tied to its position in the scene. Keep the foreground planting clear of the five living lily beds.
 
 Check the mill at two scales. In the fishing view the grain loft window should sit to the left of the rim, with a clear line of water between the oak buckets and the pier. In `--preview --grinding`, keep the raised gate handle and splash in frame. Compare with `--preview --wheel` to see the change in flow. The water in the wooden channel and its outlet must stay aligned in both views.
+
+## Villagers in motion
+
+Use Kit’s blue cap and gold scarf as a silhouette check against the angler in Millpond.png. At pond scale, Rose’s bow, Elowen’s straw brim, Bram’s pleated toque and Alden’s leather peak should still distinguish the other residents. At arm’s length, check the welt on each boot, woven hems, coat fastenings, the blush across the cheeks and the fingers around each tool.
+
+Compare `--preview --chat` with `--preview --chat --reply` at the timber rack. Each neighbour should look at the other’s face. Watch for the hammer turning at the wrist as its owner lifts a free hand. Repeat with `--preview --swallow-talk` and `--reply` by the bridge. These checks project both heads into the actual view, test for obstructions, verify speech and gaze and sample each blink. Keep the low rail out of the way of the close camera. Check `--preview --coppice` and `--preview --grinding` whenever the mill or its rack moves.

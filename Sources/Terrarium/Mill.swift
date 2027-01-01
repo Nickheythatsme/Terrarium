@@ -18,9 +18,12 @@ extension Landscape {
     var rim = WheelMesh()
     let oak = ["815236", "86573B", "784A32", "86543A"]
     let iron = "443C39"
-    axle.add(0, 0, -0.97, SCNCylinder(radius: 0.147, height: 2.03), "573424").eulerAngles.x =
+    axle.add(0, 0, -0.49, SCNCylinder(radius: 0.147, height: 1.05), "573424").eulerAngles.x =
       Double.pi / 2
-    let millBase = axle.add(0, -Mill.y, -2.15)
+    // A narrow bearing pier behind the wheel leaves the cart lane open
+    // between the mill door and the wood yard.
+    let millBase = axle.add(0, -Mill.y, -0.84)
+    millBase.scale = SCNVector3(0.73, 1, 0.51)
     let masonry = Node()
     let blocks = ["796F60", "81766A", "94826F", "7B7869"]
     for row in 0..<8 {
@@ -38,12 +41,11 @@ extension Landscape {
     millBase.box(0, 1.29, 0, 1.8, 0.122, 1.13, "795032")
     millBase.box(0, 1.419, 0, 1.72, 0.168, 1.045, "76503D")
     millBase.climber(0.719, 0.547, height: 1.41)
-    // A paired cheek and triangular struts carry the axle back to the stone sill.
+    // The bearing seats directly in the stone pier.
     for side in [-1.0, 1] {
-      axle.box(side * 0.36, 0, -1.18, 0.158, 0.2, 1.12, "5D402C")
-      axle.box(side * 0.36, -0.325, -1.18, 0.148, 0.148, 1.06, "744933").eulerAngles.x = -0.53
+      axle.box(side * 0.272, 0, -0.574, 0.158, 0.2, 0.14, "5D402C")
     }
-    axle.box(0, -0.19, -0.74, 1.05, 0.18, 0.22, "724A2B")
+    axle.box(0, -0.19, -0.57, 0.84, 0.18, 0.14, "724A2B")
     rim.pin(0, 0, 0.266, 0.886, "644634")
     rim.pin(0, 0.45, 0.251, 0.064, iron)
     rim.pin(0, 0.481, 0.231, 0.036, "98694B")
@@ -357,7 +359,7 @@ extension Landscape {
         let across = u - 0.5
         let x, y, z: Double
         if d <= 0 {
-          z = -0.27 + d * 0.17
+          z = -0.27 + d * 0.238
           x = Mill.channelX(0.33 + across * 0.54, z)
           y = 1.60 - d * 0.003
         } else if d <= 8 {

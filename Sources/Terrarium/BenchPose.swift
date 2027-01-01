@@ -36,9 +36,6 @@ extension Villager {
     head.eulerAngles.y = 0.25 * sin(phase * 0.37) * (1 - attention) - seat.side * 0.94 * attention
     head.eulerAngles.x = 0.10 + 0.052 * sin(phase * 0.82) - 0.11 * attention
     head.eulerAngles.z = seat.side * 0.082 * attention
-    let blink = (phase + 1).truncatingRemainder(dividingBy: 4.7) < 0.13
-    for eye in eyes { eye.scale.y = blink ? 0.08 : 1 }
-
     for i in 0...1 {
       let side = i == 0 ? -1.0 : 1.0
       let step = max(0, side * sin(turn * 2 * .pi))

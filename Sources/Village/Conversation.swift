@@ -44,6 +44,10 @@ extension World {
   }
 
   mutating func beginConversation(_ i: Int, _ j: Int) {
+    // A roofer shares the site coordinate with neighbours at ground level,
+    // but climbs the ladder and cannot stop for a conversation there.
+    if let site = projects.last, let job = site.installation, site.supplies[job.slot] == "shingles",
+      job.worker == people[i].name || job.worker == people[j].name { return }
     let a = people[i]
     let b = people[j]
     guard min(a.wait, b.wait) > Conversation.duration + 1, !a.carrying, !b.carrying else { return }

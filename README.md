@@ -101,7 +101,7 @@ Try `swift run Terrarium --preview --fishing`, adding `--waiting`, `--rise`, `--
 
 In spring and summer a barn swallow sometimes comes down the brook in fair weather. It skims the pond, rises to clear a passing skiff and rests on the last pier post. An angler watching from nearby can remember the visit once a year and tell a neighbour. The story enters the chronicle when the neighbour replies. The next time they make plans, the on-device model can weigh that tip alongside their other interests.
 
-Run `swift run Terrarium --preview --swallow` to see an actual sighting. Add `--brook` to see the flight past the falls or `--skim` for the low pass. Use `--preview --swallow-talk` to find a conversation that follows a sighting.
+Run `swift run Terrarium --preview --swallow` to see an actual sighting. Add `--brook` to see the flight past the falls or `--skim` for the low pass. Use `--preview --swallow-talk` to find a conversation that follows a sighting. Add `--reply` for the second line. If the birds have left for the year, the listener remembers to watch next spring.
 
 After the loft is finished, a neighbour who heard the story may take hazel from the yard, carry the boards across the bridge and fit a shelf at the boathouse. Press E while the neighbour fits it or any time afterwards to watch the ledge. The swallow builds a mud cup and lines it over three separate visits. Press E again or Esc to return to the pond.
 
@@ -210,6 +210,8 @@ Run `swift run Terrarium --preview --winter-lights` to see the finished row. Add
 ## Overheard at Millpond
 
 Press C to follow a villager at normal speed. When two neighbours stop to talk, the camera frames the pair and a short subtitle names the speaker. Pause with Space to linger over a line. Subtitles stay out of the wide pond view, fast-forward, the inspector and the chronicle. In the inspector you can still read the line beside the speaker’s memories.
+
+Look for the speaker to lower a hammer and gesture with the other hand. Villagers turn to face their neighbour and follow the reply with their eyes. Roofers wait until they are off the ladder before starting a conversation.
 
 A lantern can prompt a visit even after the glass has been put away for spring. The recipient has to notice it first. If the maker has time, the recipient can seek them out or wait until they happen to meet. Their reply reflects what inspired the pattern. Both remember the completed exchange and K opens the chronicle with their exact words. Walking past a lantern alone adds no shared time.
 
