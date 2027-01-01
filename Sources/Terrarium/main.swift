@@ -469,6 +469,9 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "u":
+        land.following = nil
+        land.viewMode = land.viewMode == .brook ? .pond : .brook
       case "y":
         land.following = nil
         land.viewMode = land.viewMode == .lilies ? .pond : .lilies
@@ -960,6 +963,12 @@ final class App: NSObject, NSApplicationDelegate {
         print(world.projects.first { $0.isBoathouse }?.history ?? "Not yet built")
         print("Boat", world.crossing?.rower ?? "moored", world.boatPose?.point as Any)
       }
+      let upstream = CommandLine.arguments.contains("--brook")
+      if upstream {
+        land.darters.checkSeasons(in: world)
+        view.key?("u")
+        precondition(land.viewMode == .brook && land.following == nil)
+      }
       let lintel = CommandLine.arguments.contains("--lintel")
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
@@ -1291,6 +1300,12 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(selectedPerson == 0 && panel?.string.hasPrefix(world.people[0].name) == true)
           print("Picked resident from rendered scene.")
         }
+        if upstream {
+          view.key?("u")
+          land.draw(world)
+          precondition(land.viewMode == .pond && !land.foregroundBranches.isHidden)
+          print("Returned to the pond from the brook")
+        }
         NSApp.terminate(nil)
       }
       return
@@ -1315,6 +1330,7 @@ final class App: NSObject, NSApplicationDelegate {
       let focus: Point?
       switch land.viewMode {
       case .pond: focus = land.following.map { world.people[$0].position }
+      case .brook: focus = Point(Ground.channel(-4.64), -4.64)
       case .bench: focus = World.benchPoint
       case .lilies: focus = LilyBed.beds[0].centre
       case .building: focus = world.projects.last?.site

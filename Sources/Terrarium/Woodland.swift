@@ -7,7 +7,7 @@ private struct WoodedValley {
   var points = [SCNVector3]()
   var colours = [SIMD4<Float>]()
   var triangles = [Int32]()
-  let mist = RGB(0.115, 0.258, 0.423)
+  let mist = RGB(0.095, 0.262, 0.466)
 
   @discardableResult
   mutating func vertex(_ x: Double, _ y: Double, _ z: Double, _ pigment: RGB) -> Int32 {
@@ -16,7 +16,7 @@ private struct WoodedValley {
     let air = Ground.fade((-z - 9.6) / 10.1)
     let ceiling = 2.24 + 0.38 * cos(x * 1.39 + z) + 3.18 * air
     let pooled = Ground.fade((ceiling + 1.8 - y) / 3.3)
-    let haze = Float(air * 0.38 + (0.043 + valley * 0.48) * pooled)
+    let haze = Float(air * 0.35 + (0.047 + valley * 0.44) * pooled)
     colours.append(SIMD4<Float>(pigment + (mist - pigment) * haze, 1))
     points.append(SCNVector3(x, y, z))
     return Int32(points.count - 1)
@@ -58,6 +58,27 @@ extension Landscape {
         forest.triangles += [top, u, next, u, next, v, v, next, next + 1, v, next + 1, base]
       }
     }
+    // Small trees straddle the lip of each ridge. The uneven whorls break
+    // up the skyline even where the tops are only a few pixels across.
+    func sapling(_ x: Double, _ y: Double, _ z: Double, _ h: Double, _ tint: RGB) {
+      let lean = (rand() - 0.5) * h * 0.14
+      let top = forest.vertex(x + lean, y + h, z, tint)
+      var previous = top
+      for row in 1...4 {
+        let t = Double(row) * 0.25
+        let axis = x + (1 - t) * lean
+        let level = y + (1 - t) * h
+        let mid = forest.vertex(axis, level, z + h * t * 0.13, tint * 0.86)
+        for side in [-1.0, 1.0] {
+          let span = h * (0.066 + 0.18 * t) * (0.76 + 0.53 * rand())
+          let edge = forest.vertex(axis + side * span, level + 0.09 * h * rand(), z, tint)
+          let tip = forest.vertex(axis + side * span * 0.71, level - 0.082 * h, z, tint * 0.72)
+          forest.triangles += [previous, mid, edge, mid, edge, tip]
+        }
+        previous = mid
+      }
+    }
+
     for layer in 0...1 {
       let far = layer == 1
       let tone = far ? RGB(0.059, 0.161, 0.287) : RGB(0.012, 0.062, 0.125)
@@ -77,51 +98,59 @@ extension Landscape {
       for i in -73...73 {
         let x = Double(i) * 0.3
         let p = forest.points[start + (i + 74) * 2]
-        let r = 0.36 + rand() * 0.43
+        let r = 0.29 + rand() * 0.36
         let tint = tone * Float(0.63 + 0.49 * rand())
         crown(x, p.y, p.z + 0.034, r, tint)
         crown(x + 0.13, p.y - 0.21, p.z + 0.4, r * 0.72, tint)
+        if abs(x) < 15 {
+          let height = r * (0.83 + rand() * 0.54)
+          sapling(x, p.y + 0.11, p.z + 0.15, height, tint * 0.9)
+          sapling(x - 0.13, p.y + 0.09, p.z + 0.36, height * 0.76, tint * 0.84)
+        }
       }
     }
 
-    // Fir spires frame the brook. Staggered skirts of branches hide the
-    // central leader, with a few uneven sprays hanging beyond each tier.
+    // Boughs carry their weight outwards, dipping near the trunk and
+    // lifting at the tips. A folded fringe gives each a broken lower edge
+    // and a sunlit shoulder. All three depths share a single draw.
     func fir(_ x: Double, _ z: Double, _ height: Double, _ radius: Double, _ tint: RGB) {
-      let tilt = (rand() - 0.5) * 0.41
+      let tilt = (rand() - 0.5) * 0.33
       let phase = rand() * 6.28
-      for tier in 0..<11 {
-        let u = Double(tier) / 11
-        let y = height * (1 - u * 0.85)
-        let spread = radius * pow(0.055 + u, 0.68) * (0.88 + 0.27 * rand())
+      let tiers = z > -12 && height > 4.6 ? 17 : 12
+      let step = height * 0.86 / Double(tiers)
+      let top = forest.vertex(x + tilt, height, z, tint)
+      let left = forest.vertex(x - 0.1 * radius, 0, z, tint * 0.48)
+      let right = forest.vertex(x + 0.1 * radius, 0, z, tint * 0.54)
+      forest.triangles += [top, left, right]
+      for tier in 0..<tiers {
+        let u = Double(tier) / Double(tiers)
+        let y = height - (Double(tier) + 0.18 + rand() * 0.27) * step
+        let spread = radius * pow(0.045 + u, 0.73) * (0.89 + 0.33 * rand())
         let axis = x + tilt * (1 - u)
-        let tip = forest.vertex(axis, y, z, tint * 1.22)
-        let low = y - height * (0.087 + 0.019 * rand())
-        for j in 0..<8 {
-          let angle = Double(j) * Double.pi / 4 + phase + 7.5 * u
-          let extent = spread * (0.78 + 0.52 * rand())
-          let hue = tint * Float(1.08 - 0.2 * cos(angle) + 0.21 * rand())
-          let h = low + spread * (0.24 * rand() - 0.12)
-          let a = forest.vertex(
-            axis + cos(angle - 0.60) * spread * 0.74, h + 0.082,
-            z + sin(angle - 0.60) * spread * 0.74, hue * 0.7)
-          let b = forest.vertex(
-            axis + cos(angle) * extent, h, z + sin(angle) * extent, hue)
-          let c = forest.vertex(
-            axis + cos(angle + 0.59) * spread * 0.74, h + 0.058,
-            z + sin(angle + 0.59) * spread * 0.74, hue * 0.83)
-          forest.triangles += [tip, a, b, tip, b, c]
-          for sign in [-1.0, 1] {
-            let d = angle + 0.27 * sign
-            let reach = extent * (0.87 + 0.38 * rand())
-            let end = forest.vertex(
-              axis + cos(d) * reach, h - rand() * 0.13, z + sin(d) * reach, hue)
-            forest.triangles += [sign < 0 ? a : c, b, end]
-            // A hanging spray breaks up the long straight edges of each tier.
-            let ax = axis + cos(d) * reach
-            let az = z + sin(d) * reach
-            let spray = forest.vertex(ax + sign * 0.04, h - 0.18, az, hue * 0.61)
-            let tuft = forest.vertex(ax - 0.07, h + 0.08, az, hue * 0.80)
-            forest.triangles += [b, spray, tuft, tuft, spray, end]
+        let start = forest.vertex(axis, y, z, tint * 1.23)
+        let under = forest.vertex(axis, y - step * 1.49, z, tint * 0.66)
+        for j in 0..<5 {
+          let angle = Double(j) * 1.256637 + phase + Double(tier) * 2.4
+          let extent = spread * (0.74 + 0.57 * rand())
+          let drop = step * (0.28 + 0.42 * rand()) + extent * (0.18 + 0.37 * rand())
+          let dx = cos(angle), dz = sin(angle)
+          let hue = tint * Float(1.19 - 0.25 * dx + 0.26 * rand())
+          let width = min(step * 0.48, extent * 0.43)
+          func sprig(_ along: Double, _ side: Double, _ dy: Double, _ light: Float) -> Int32 {
+            let distance = extent * along
+            let sag = drop * along * (1.68 - 0.68 * along)
+            return forest.vertex(axis + dx * distance - dz * width * side,
+              y - sag + dy * width, z + dz * distance + dx * width * side, hue * light)
+          }
+          let ridge = sprig(0.55, 0, 0.54, 1.18)
+          let tip = sprig(1.02, 0, 0.25, 1.1)
+          for side in [-1.0, 1.0] {
+            let inner = sprig(0.41, side * 0.94, -0.61, 0.66)
+            let fork = sprig(0.57 + rand() * 0.16, side * 1.22, 0.12, 1.09)
+            let fringe = sprig(0.76, side * 0.85, -0.46 - rand() * 0.53, 0.67)
+            let outer = sprig(0.96, side * 0.58, -0.31, 0.92)
+            forest.triangles += [start, ridge, inner, start, inner, under,
+              ridge, inner, fork, ridge, fork, fringe, ridge, fringe, outer, ridge, outer, tip]
           }
         }
       }
@@ -143,13 +172,44 @@ extension Landscape {
       let y = 4.72 + 1.09 * cos(x * 0.51) + 1.28 * rand()
       fir(x, -14.11 + rand(), y, 0.41 + rand() * 0.48, RGB(0.008, 0.047, 0.113))
     }
-    fir(4.14, -11.4, 6.54, 0.99, RGB(0.004, 0.022, 0.040))
+    // Keep the two strongest silhouettes to either side of the chimney smoke.
+    fir(3.47, -11.4, 6.84, 1.14, RGB(0.003, 0.021, 0.044))
+    fir(5.36, -11.68, 5.81, 0.94, RGB(0.005, 0.034, 0.068))
     fir(9.61, -10.76, 5.61, 0.82, RGB(0.005, 0.028, 0.044))
 
+    // Dapple the lower slopes in front of the fir trunks.
+    for i in 0..<74 {
+      let x = Double(i) * 0.24 - 3.0
+      let z = -9.4 + rand() * 0.82
+      let valley = exp(-pow((x - 6.30) / 2.35, 2))
+      let y = 3.48 + 0.31 * sin(x * 1.73) - 1.18 * valley
+      if abs(x - Ground.channel(z)) < 1.38 { continue }
+      let tint = RGB(0.008, 0.044, 0.075) * Float(0.72 + 0.48 * rand())
+      let r = 0.39 + 0.32 * rand()
+      crown(x, y, z, r, tint)
+      for n in 0..<6 {
+        let a = Double(n) * 2.39996
+        let spread = r * (0.44 + 0.41 * rand())
+        crown(x + spread * sin(a), y + spread * cos(a), z + r * 0.66,
+              r * (0.31 + rand() * 0.24), tint * Float(0.84 + 0.53 * rand()))
+      }
+      crown(x + 0.14, y + 0.23, z + 0.21, 0.33 + 0.24 * rand(), tint * 1.16)
+    }
     let geo = forest.geometry()
     let node = root.add(0, 0, 0, geo)
     node.castsShadow = false
     geo.firstMaterial?.lightingModel = .constant
     geo.firstMaterial?.isDoubleSided = true
+    geo.firstMaterial?.shaderModifiers = [
+      .fragment: """
+      #pragma body
+      float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
+      float2 q=p.xy+float2(0.32,0.47)*p.z;
+      float2 wash=18.0*q+2.8*sin(9.0*q.yx);
+      float stipple=sin(wash.x)*cos(wash.y)+0.6*sin(wash.y*1.8+q.x*41.1);
+      float contrast=(1.0-smoothstep(9.0,16.1,-p.z));
+      _output.color.rgb*=1.0+contrast*(0.137*stipple+0.055*sin(34.0*q.x-11.0*q.y));
+      """
+    ]
   }
 }

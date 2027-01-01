@@ -12,10 +12,10 @@ extension Ground {
 
 extension Landscape {
   /// A continuous bed shares its centreline and depth with the terrain cut.
-  func brook() {
+  func brook(_ banks: inout Waterline) {
     var vertices = [SCNVector3]()
     var indices = [Int32]()
-    let banks = Node()
+    var uv = [CGPoint]()
     let old = seed
     defer { seed = old }
     for j in 0...144 {
@@ -24,23 +24,29 @@ extension Landscape {
       for i in -8...8 {
         let f = Double(i) / 8
         let x = Ground.channel(z) + f * Ground.streamWidth(z) * 1.07
-        vertices.append(SCNVector3(x, height + 0.014 + 0.012 * sin(x * 11 + z * 7), z))
+        let bend = 0.09 * sin(z * 0.73 + f * 3.8) + 0.039 * cos(11 * f + z)
+        let sheet = Ground.shelf(z + bend * (1 - abs(f)))
+        vertices.append(SCNVector3(x, sheet + 0.014 + 0.012 * sin(x * 11 + z * 7), z))
+        uv.append(CGPoint(x: f, y: z + bend * (1 - abs(f))))
         let n = Int32(vertices.count - 1)
         if i > -8 && j > 0 { indices += [n - 18, n - 17, n, n - 18, n, n - 1] }
       }
       if j % 3 == 0 {
         for s in [-1.0, 1] {
-          let x = Ground.channel(z) + s * (Ground.streamWidth(z) + rand() * 0.19 - 0.05)
-          let r = 0.14 + rand() * 0.23
-          let rock = banks.ball(
-            x, height + 0.016, z, r, r * 0.84, r * 1.38, rand() < 0.34 ? "586344" : "5C6760")
-          rock.eulerAngles.z = rand() - 0.5
-          rock.geometry?.firstMaterial?.granite()
+          let width = Ground.streamWidth(z)
+          let x = Ground.channel(z) + s * (width + 0.18 + 0.14 * sin(z * 3.6 + s))
+          let r = 0.18 + 0.24 * rand()
+          banks.add(x, height - 0.077, z, r, moss: true, random: rand)
+          if rand() < 0.64 {
+            banks.add(x - s * 0.23, height - 0.04, z + 0.13, 0.08 + 0.105 * rand(),
+                      moss: rand() < 0.43, random: rand)
+          }
         }
       }
     }
+    precondition(uv.count == vertices.count)
     let geo = SCNGeometry(
-      sources: [.init(vertices: vertices)],
+      sources: [.init(vertices: vertices), .init(textureCoordinates: uv)],
       elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
     let run = root.add(0, 0, 0, geo, "315771")
     run.categoryBitMask = 2
@@ -54,16 +60,26 @@ extension Landscape {
       float flow;
       #pragma body
       float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
-      float r=sin(22.0*p.z-6.0*flow+sin(8*p.x+flow))+0.61*sin(53*p.z-14*flow+11*p.x);
-
+      // Flow in stream coordinates, so bright filaments follow the bends.
+      float u=_surface.diffuseTexcoord.x;
+      p.z=_surface.diffuseTexcoord.y;
+      float edge=abs(u);
+      float current=flow+0.43*sin(1.7*flow-2.8*edge);
+      float r=sin(21.0*p.z-6.0*flow+1.48*sin(6*u+current))+0.61*sin(47*p.z-14*flow+7*u);
+      float turbulence=sin(71.0*p.z-21.0*flow+3.0*r)*cos(55.0*u+4.0*r);
       float drops=(1-smoothstep(0.13,0.61,abs(p.z+2.82)))+(1-smoothstep(0.15,0.53,abs(p.z+4.64)))+(1-smoothstep(0.1,0.68,abs(p.z+7.19)));
-      float threads=sin(37*p.x+sin(12*p.z-flow*9)+1.3*sin(8*p.x+1.18*flow))+0.42*cos(126*p.x+2*r);
-      float surf=0.042+0.039*r+0.31*drops*(0.64+0.23*threads+0.13*r+0.27*cos(13*p.x+3*p.z));
-      _output.color.rgb=float3(0.012,0.043,0.075)+float3(0.32,0.48,0.65)*max(0.0,surf);
+      float threads=sin(32*u+sin(9*p.z-4*flow)+1.3*sin(8*u+1.18*flow))+0.42*cos(77*u+2*r);
+      float foot=min(abs(p.z+2.45),min(abs(p.z+4.35),abs(p.z+6.81)));
+      float impact=abs(foot+0.047*r+0.029*threads);
+      float foam=(1.0-smoothstep(0.0,0.25,impact))*smoothstep(0.05,1.32,r+threads+0.64+0.46*turbulence);
+      float fall=drops*(0.56+0.21*threads+0.12*r+0.16*cos(13*u+3*p.z));
+      float shade=1.0-0.72*smoothstep(0.47,1.03,edge+0.04*r);
+      float3 pool=mix(float3(0.009,0.043,0.077),float3(0.055,0.153,0.249),smoothstep(1.9,8.0,-p.z));
+      float sparkle=smoothstep(0.58,1.76,r+0.36*sin(6*u+current));
+      _output.color.rgb=shade*(pool+float3(0.37,0.62,0.79)*(0.059*sparkle+0.36*foam+0.36*max(0.0,fall+0.13*drops*turbulence)));
       """
     ]
     stream = mat
-    root.addChildNode(banks.flattenedClone())
   }
 }
 

@@ -118,7 +118,10 @@ extension Node {
     wing.ridge(2.38, 2.94, "516D86", alongZ: true)
     wing.box(0, 1.712, 0.934, 0.642, 0.724, 0.096, "503223")
     for x in [-0.126, 0.126] {
-      for y in [1.576, 1.855] { wing.box(x, y, 0.996, 0.216, 0.245, 0.047, "FFD487") }
+      for y in [1.576, 1.855] {
+        let pane = wing.box(x, y, 0.996, 0.216, 0.245, 0.047, "FFD487")
+        pane.geometry?.firstMaterial?.hearthGlass()
+      }
     }
     wing.haze(0, 1.72, 1.092, 1.53, "FFAE5D", 0.286)
     wing.box(0, 1.343, 1.005, 0.78, 0.071, 0.22, "946544")
@@ -149,6 +152,12 @@ extension Node {
   func shadeJoinery(_ width: Double, bakery: Bool) {
     for part in childNodes {
       guard let box = part.geometry as? SCNBox else { continue }
+      if (abs(box.width - 0.29) < 0.0001 && abs(box.height - 0.30) < 0.0001)
+        || (abs(box.width - 0.15) < 0.0001 && abs(box.height - 0.151) < 0.0001)
+      {
+        box.firstMaterial?.hearthGlass()
+        continue
+      }
       let wall = abs(box.length - 1.77) < 0.0001 && abs(box.height - 1.5) < 0.0001
       let planks = abs(box.width - 0.095) < 0.0001 && abs(box.height - 1.23) < 0.0001
       let shutter = abs(box.width - 0.18) < 0.0001 && abs(box.length - 0.066) < 0.0001
@@ -163,13 +172,31 @@ extension Node {
         float3 coat=chalk*(1.0+0.091*drift+0.055*patches);
         float2 pane=abs(face-float2(0.62,1.05))-float2(0.38,0.36);
         float2 glass=abs(face-float2(-0.552,1.16))-float2(0.17,0.17);
-        float glow=1.0-smoothstep(0.0,0.56,length(max(pane,float2(0.0))));
-        glow+=0.65*(1.0-smoothstep(0.0,0.61,length(max(glass,float2(0.0)))));
+        // Sill and box screen the lower plaster. Let light creep around
+        // the ends of the sill, with a sharper shadow just underneath.
+        float2 offset=max(pane,float2(0.0));
+        float apron=1.0-smoothstep(0.46,0.64,abs(face.x-0.62));
+        float lip=apron*(1.0-smoothstep(0.48,0.65,face.y));
+        float glow=exp(-4.7*dot(offset,offset))*(1.0-0.90*lip);
+        float2 doorOffset=max(glass,float2(0.0));
+        glow+=0.48*exp(-6.8*dot(doorOffset,doorOffset));
         glow*=smoothstep(0.8,0.873,face3.z);
         _surface.diffuse.rgb*=coat;
-        _surface.emission.rgb=(_surface.emission.rgb+patina*(float3(0.072,0.056,0.039)
-          +float3(0.20,0.068,0.009)*glow))*coat;
-        """ : ""
+        _surface.emission.rgb=(_surface.emission.rgb+patina*(float3(0.075,0.059,0.044)
+          +float3(0.235,0.092,0.019)*glow))*coat;
+        """ : """
+        // Door panels and shutters pick up warm light on the edge facing
+        // the glazing. Let crossbars shade the same timber below them.
+        bool doorPanel=face.x<0.0;
+        float2 centre=doorPanel ? float2(-0.55,1.16) : float2(0.62,1.05);
+        float2 halfPane=doorPanel ? float2(0.17) : float2(0.37,0.32);
+        float2 gap=max(abs(face-centre)-halfPane,float2(0.0));
+        float bounce=exp(-8.4*gap.x-6.2*gap.y);
+        float split=abs(0.5-fract((face.x+0.8665)/0.105));
+        float groove=doorPanel ? smoothstep(0.34,0.49,split) : 0.0;
+        _surface.diffuse.rgb*=1.0-0.25*groove;
+        _surface.emission.rgb+=float3(0.203,0.082,0.013)*bounce*(1.0-0.58*groove);
+        """
       shade(part, span: width / 2, mask: """
         \(wash)
         float edgeDist=trimSpan-abs(face.x);
@@ -228,8 +255,10 @@ extension Node {
       } else if abs(box.width - 0.554) < 0.0001 && abs(box.height - 1.485) < 0.0001 {
         shade(part, span: 0.277, mask: """
           float jamb=trimSpan-abs(face.x+1.218);
-          float pool=1.0-smoothstep(0.0,0.88,length(face-float2(-1.111,1.22)));
-          _surface.emission.rgb+=patina*float3(0.36,0.156,0.042)*pool;
+          float2 fromLamp=face-float2(-1.111,1.30);
+          float pool=1.0/(1.0+6.6*dot(fromLamp,fromLamp));
+          float hood=1.0-0.45*smoothstep(0.13,0.31,fromLamp.y);
+          _surface.emission.rgb+=patina*float3(0.53,0.238,0.054)*pool*hood;
           float occlusion=0.28*(1.0-smoothstep(0.0,0.135,jamb))+0.42*smoothstep(1.25,1.69,face.y);
           occlusion+=0.33*(1.0-smoothstep(0.19,0.46,face.y+0.05*patches));
           """)

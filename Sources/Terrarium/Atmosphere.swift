@@ -56,8 +56,8 @@ extension Node {
       }
     }
     shadeJoinery(width, bakery: bakery)
-    haze(0.62, 1.07, 1.23, 2.15, "FF922C", 0.22)
-    haze(-0.56, 1.08, 1.13, 1.4, "FF9D34", 0.14)
+    haze(0.62, 1.07, 1.23, 2.04, "FF942E", 0.16)
+    haze(-0.56, 1.08, 1.13, 1.32, "FF9D34", 0.10)
     if bakery {
       haze(0.19, 1.24, 1.91, 3.1, "FF8B22", 0.07)
       haze(-0.79, 0.73, 1.91, 1.9, "FFB456", 0.05)
@@ -66,6 +66,24 @@ extension Node {
 }
 
 extension SCNMaterial {
+  /// Give each pane a darker putty edge and a soft core. The small-scale
+  /// waviness is fixed to the glass, including in the pond reflection.
+  func hearthGlass() {
+    shaderModifiers = [
+      .surface: """
+      #pragma body
+      float2 paneUV=_surface.diffuseTexcoord;
+      float2 rim=abs(paneUV-0.5);
+      float lead=smoothstep(0.34,0.51,max(rim.x,rim.y));
+      float roll=sin(15.0*paneUV.x+0.85*cos(8.0*paneUV.y))*sin(9.0*paneUV.y);
+      float core=1.0-smoothstep(0.08,0.59,length(rim));
+      _surface.emission.rgb*=(0.90+0.34*core+0.046*roll)
+        *mix(float3(1.0),float3(0.54,0.32,0.19),lead);
+      _surface.diffuse.rgb*=0.91-0.42*lead;
+      """
+    ]
+  }
+
   func grain() {
     shaderModifiers = [
       .surface: """

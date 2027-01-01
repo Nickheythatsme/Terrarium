@@ -148,7 +148,9 @@ final class Soundscape {
     let sky = world.weather
     let day = min(1, max(0, 0.36 - 0.65 * sin(world.time * .pi / 600)))
     let mild = (1 - sky.frost) * (1 - min(1, sky.drizzle * 1.5))
-    let river = Point(Mill.x, Mill.z)
+    let mill = Point(Mill.x, Mill.z)
+    let falls = Point(Ground.channel(-4.64), -4.64)
+    let river = close && listener.distance(falls) < listener.distance(mill) ? falls : mill
     let distance = listener.distance(river)
     let flow = close ? 0.25 + 0.66 / (1 + 0.21 * distance) : 0.57
     let swell = 0.5 + 0.26 * sin(elapsed * 0.29) + 0.23 * sin(elapsed * 0.077)

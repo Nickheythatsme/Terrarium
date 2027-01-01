@@ -153,7 +153,7 @@ final class Landscape {
   private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
   private var atWorkshop = false
   var following: Int? { didSet { if following != nil { viewMode = .pond } } }
-  enum ViewMode { case pond, landing, building, bench, lilies }
+  enum ViewMode { case pond, landing, building, bench, lilies, brook }
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
@@ -179,6 +179,8 @@ final class Landscape {
   var sites = [Node]()
   var stages = [Int]()
   var raising: Raising?
+  let mist = ValleyMist()
+  let darters = Darters()
   var stream: SCNMaterial?
   var spill: SCNMaterial?
   let wheel = Node()
@@ -249,7 +251,10 @@ final class Landscape {
     // Scatter the brook stones and the valley woodland from the saved seed.
     let arrangement = seed
     if let plantingSeed { seed = plantingSeed }
-    brook()
+    brook(&line)
+    marshFlowers(line)
+    root.addChildNode(mist.node)
+    root.addChildNode(darters.node)
     seed = arrangement
     ridges()
     var houseIndex = 0
@@ -407,6 +412,8 @@ final class Landscape {
       water.setValue(Float(0), forKey: "strength")
     }
     let weather = world.weather
+    mist.update(t, daylight: daylight, weather: weather)
+    darters.update(world)
     water.setValue(Float(weather.drizzle), forKey: "rainfall")
     let seasonTime = t.truncatingRemainder(dividingBy: 4800)
     let growth = Ground.fade((seasonTime + 48) / 110) * (1 - Ground.fade((seasonTime - 2190) / 635))
@@ -597,7 +604,7 @@ final class Landscape {
       if following == nil { framePond() }
       reflection.nextTime = -1
     }
-    if viewMode == .bench || viewMode == .lilies {
+    if viewMode == .bench || viewMode == .lilies || viewMode == .brook {
       if detailView != viewMode {
         detailView = viewMode
         tracked = nil
@@ -605,15 +612,16 @@ final class Landscape {
         trackedBuild = nil
         foregroundBranches.isHidden = true
         let flowers = viewMode == .lilies
-        let eye = flowers ? SCNVector3(-1.95, 2.69, 10.30) : SCNVector3(5.76, 3.37, 2.95)
-        let aim = flowers ? SCNVector3(3.15, 0.13, 5.41)
+        let upstream = viewMode == .brook
+        let eye = upstream ? SCNVector3(5.8, 2.84, 1.24) : flowers ? SCNVector3(-1.95, 2.69, 10.30) : SCNVector3(5.76, 3.37, 2.95)
+        let aim = upstream ? SCNVector3(5.04, 1.21, -5.24) : flowers ? SCNVector3(3.15, 0.13, 5.41)
           : SCNVector3(World.benchPoint.x, 0.66, World.benchPoint.z)
         camera.position = eye
         camera.look(at: aim)
         reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
         reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
-        camera.camera?.fieldOfView = 23
-        reflection.eye.camera?.fieldOfView = 23
+        camera.camera?.fieldOfView = upstream ? 32 : 23
+        reflection.eye.camera?.fieldOfView = upstream ? 32 : 23
         reflection.nextTime = -1
       }
     } else if watchBuild, let site = world.projects.last {
@@ -718,7 +726,7 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : 10
+      let distance: CGFloat = crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position

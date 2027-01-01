@@ -232,7 +232,11 @@ extension Landscape {
       // Let the brook cut a sightline through the broadleaf canopy to the high firs.
       let valley = exp(-pow((x - 6.2) / 4.4, 2))
       let h = 1.9 + rand() * (hill ? 3.69 : 1.42)
-      oak(x, z, h * (1 - 0.58 * valley), (0.97 + rand() * 0.74) * (1 - 0.35 * valley))
+      // Let the crowns overhang the water but root the trees on dry land.
+      let bank = Ground.channel(z)
+      let edge = Ground.streamWidth(z) + 0.83
+      let trunk = abs(x - bank) < edge ? bank + (x < bank ? -edge : edge) : x
+      oak(trunk, z, h * (1 - 0.58 * valley), (0.97 + rand() * 0.74) * (1 - 0.35 * valley))
     }
     for (x, z, h, w) in [
       (-7.1, -5.6, 5.25, 1.67), (-2.1, -9.74, 5.62, 1.88), (12.75, -5.74, 4.45, 1.48),
@@ -296,6 +300,36 @@ extension Landscape {
         tuft(bx, Ground.height(bx, bz), bz, 0.21 + 0.18 * rand())
       }
     }
+    // Tufts tuck between the exposed ledges of the falls. Bind each clump
+    // to the sampled shelf so the leaves cannot hover over a cascade.
+    let brookSeed = seed
+    for i in 0..<73 {
+      let z = -1.85 - Double(i) * 0.106
+      for side in [-1.0, 1.0] {
+        let edge = Ground.streamWidth(z)
+        let offset = edge + 0.14 + 0.23 * rand()
+        let x = Ground.channel(z) + side * offset
+        let y = max(Ground.height(x, z), Ground.shelf(z) + 0.025)
+        tuft(x, y, z, 0.14 + 0.19 * rand(), rand() < 0.44)
+        if i % 4 == 1 {
+          let reach = 0.18 + 0.19 * rand()
+          let bushX = x + side * 0.17
+          let bushY = Ground.height(bushX, z)
+          fan(P(Float(bushX), Float(bushY + 0.51 * reach), Float(z)), reach)
+        }
+      }
+    }
+    // Tie the low crowns to the sides of the headwater gorge. Keep a
+    // narrow opening uphill where the last step spills into view.
+    for j in 0..<36 {
+      let side = j % 2 == 0 ? 1.0 : -1.0
+      let z = -8.16 - 3.02 * rand()
+      let x = Ground.channel(z) + side * (0.81 + 1.19 * rand())
+      let width = 0.36 + 0.37 * rand()
+      let y = Ground.shelf(z) + 0.1 + 0.94 * (abs(x - Ground.channel(z)) - 0.81)
+      fan(P(Float(x), Float(y), Float(z)), width)
+    }
+    seed = brookSeed
     // A shaw of hazel and grass borders the wheat. Leave the workshop
     // terrace and the walk up from the bridge clear for future deliveries.
     if let plantingSeed { seed = plantingSeed ^ 0xC9409C517AC70FC5 }

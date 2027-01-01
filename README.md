@@ -37,7 +37,11 @@ Run `swift run Terrarium --preview --raising-frame` for the landing under constr
 
 Watch the brook side of the cottages as weather rolls in. The shutters close at different times as the rain or snow thickens. For new buildings, the stone delivery lays the foundation, the timber trusses carry the attic vents and the glass delivery brings matching casements. The design brief determines the painted shutters, carvings, lights or flower boxes.
 
-Try `swift run Terrarium --preview --shutters --seconds 140` for the brook view. Use `--seconds 970` for rain or `--seconds 3800` for snow. Each preview checks shutter travel and restores the weather pose.
+Press U to look upstream from the bridge. U or Esc returns to the pond. Drag or zoom to see the falls, the marsh marigolds and two dragonflies. Each dragonfly returns to its own rush in heavy rain. Flight depends on the village seed, season and clock, so it pauses with the world and resumes after reopening. The water sound shifts toward the falls as you move upstream.
+
+Try `swift run Terrarium --preview --brook` for the falls. This checks flight and perching across a full village year and tests switching back to the pond. Add `--seconds 970` to see rain or `--seconds 3800` for a winter view.
+
+Try `swift run Terrarium --preview --shutters --seconds 140` for a close view of the cottage beside the falls. Use `--seconds 970` for rain or `--seconds 3800` for snow. Each preview checks shutter travel and restores the weather pose.
 
 For a repeatable boathouse screenshot and in-engine picking checks, run `swift run Terrarium --preview --landing`. This disposable scenario requests the landing and gives blue pigment. Ordinary worlds choose their own first project. The default preview uses the local rules without gifts. Neither preview reads or updates your save.
 
