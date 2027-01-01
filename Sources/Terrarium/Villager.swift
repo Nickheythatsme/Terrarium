@@ -349,6 +349,8 @@ final class Villager {
       crossing
       ? Bridge.deck(a.x - Bridge.centre)
       : (a.z > 0.92 ? 0.135 : Ground.height(a.x, lane) * (1 - deck) + 0.151 * deck)
+    // The lower rush grows beside a raised mossy lip.
+    rise += 0.143 * Ground.fade(1 - a.distance(World.brookPoint) / 0.51)
     // Both the walk in and the return route use the same landing boards.
     // The seat reservation is already released on the way out.
     if (4.45...6.231).contains(a.x), (-1.76 ... -0.39).contains(a.z),
@@ -562,5 +564,25 @@ final class Villager {
       }
     }
     if let task = p.lampWork { tendLight(task, p, phase: phase, walking: walking) }
+  }
+}
+
+extension Villager {
+  /// Follow the actual flight, including the return to a reed during rain.
+  func watch(_ dragonfly: Node, time: Double, remaining: Double) {
+    let focus = Ground.fade((26 - remaining) / 1.2) * Ground.fade(remaining / 1.2)
+    let to = dragonfly.worldPosition
+    root.eulerAngles.y = -1.33
+    let headPos = head.worldPosition
+    let dx = to.x - headPos.x, dz = to.z - headPos.z
+    let yaw = atan2(dx, dz) - root.eulerAngles.y
+    let pitch = atan2(headPos.y - to.y, hypot(dx, dz))
+    let lean = (0.21 + 0.045 * sin(1.7 * time)) * focus
+    body.eulerAngles.x = lean
+    head.eulerAngles.y = max(-0.68, min(0.68, yaw)) * focus
+    head.eulerAngles.x = (min(0.45, max(-0.29, pitch)) - lean) * focus
+    head.eulerAngles.z = 0.115 * sin(time * 1.16) * focus
+    arms[0].eulerAngles.x = -lean - 0.18 * focus
+    arms[1].eulerAngles.x = -lean
   }
 }

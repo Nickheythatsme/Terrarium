@@ -313,7 +313,7 @@ extension Landscape {
         tuft(x, y, z, 0.14 + 0.19 * rand(), rand() < 0.44)
         if i % 4 == 1 {
           let reach = 0.18 + 0.19 * rand()
-          let bushX = x + side * 0.17
+          let bushX = x + side * (side > 0 && z > -4.25 ? 0.61 : 0.17)
           let bushY = Ground.height(bushX, z)
           fan(P(Float(bushX), Float(bushY + 0.51 * reach), Float(z)), reach)
         }
@@ -337,7 +337,8 @@ extension Landscape {
       let z = -3.28 - Double(j) * 0.21
       let x = 6.42 + 0.21 * rand()
       let h = Ground.height(x, z)
-      let r = 0.33 + 0.29 * rand()
+      // Leave room to stand between the hedge and the lower rushes.
+      let r = (0.33 + 0.29 * rand()) * (j < 6 ? 0.36 : 1)
       fan(P(Float(x), Float(h + r * 0.43), Float(z)), r)
     }
     for _ in 0..<172 {

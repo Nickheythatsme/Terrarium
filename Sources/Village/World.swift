@@ -93,6 +93,7 @@ public struct World: Codable {
   public var projects = [Project]()
   public var time = 0.0
   public var day: Int { 1 + Int(time / 1200) }
+  var observations: [BrookNote]?
   var winter: WinterTradition?
   var chronicle: [ChronicleEntry]?
   public internal(set) var lastVisit: Double?
@@ -271,6 +272,7 @@ public struct World: Codable {
       if p.life?.benchSeat != nil && p.life?.benchSeat?.arrived == nil {
         p.life?.benchSeat?.arrived = time
       }
+      if p.activity == Self.brookAction { observeBrook(&p) }
       if p.activity == "fishing" { angle(&p) }
       serveLunch(&p)
       p.wait -= dt

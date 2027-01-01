@@ -533,6 +533,9 @@ final class Landscape {
         root.addChildNode(rig.root)
       }
       rigs[i].animate(p, world, i)
+      if p.activity == World.brookAction && p.position.distance(World.brookPoint) < 0.001 {
+        rigs[i].watch(darters.blue, time: t, remaining: p.wait)
+      }
       if let skiff, p.activity == "rowing", let pose = world.boatPose, pose.boarding == 1,
         pose.point.z > 4.01
       {
@@ -583,6 +586,10 @@ final class Landscape {
         }) {
         desired.x += (actors[other].position.x - desired.x) * 0.5
       }
+      if person.activity == World.brookAction && person.position.distance(World.brookPoint) < 0.1 {
+        desired.x -= 0.35
+        desired.y += 0.056
+      }
       if person.cast != nil {
         desired.x += 0.61
         desired.z += 0.57
@@ -593,9 +600,15 @@ final class Landscape {
         desired.x += 0.46
       }
     }
+    let watching = following.map { i in
+      world.people[i].activity == World.brookAction &&
+        world.people[i].position.distance(World.brookPoint) < 0.08
+    } ?? false
     let crafting = following.map { i in
       let p = world.people[i]
-      return p.lampWork?.phase == .crafting && p.position.distance(p.destination) < 0.08
+      let atBench = p.position.distance(Point(8.77, -2.90)) < 1.18
+      return (p.lampWork?.phase == .crafting || (p.activity == "making lanterns" && atBench))
+        && p.position.distance(p.destination) < 0.08
     } ?? false
     if atWorkshop != crafting {
       atWorkshop = crafting
@@ -689,7 +702,7 @@ final class Landscape {
     trackedAt = t
     let target = focus
 
-    if following != nil && !crafting {
+    if following != nil && !crafting && !watching {
       // Look over the wheel as we enter the wood yard. Keep the pair in frame
       // and clip the near side of the mill, which sits between us and the logs.
       let approach = max(0, min(1, (-target.x - 4.5) / 2.2))
@@ -710,23 +723,27 @@ final class Landscape {
       reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
       reflection.eye.look(at: SCNVector3(target.x, -0.46 - aimHeight, target.z))
     } else if !crafting {
-      camera.camera?.zNear = 1
+      // The orchard canopy grows between the bridge and the lower pool.
+      camera.camera?.zNear = viewMode == .brook ? 4.07 : 1
     }
-    if crafting {
-      let eye = SCNVector3(target.x - 3.35, target.y + 1.55, target.z + 2.02)
+    if crafting || watching {
+      let eye = watching ? SCNVector3(5.20, 1.51, -1.86)
+        : SCNVector3(target.x - 2.83, target.y + 1.55, target.z + 2.69)
+      camera.camera?.zNear = watching ? 0.3 : 3.22
+      if abs(eye.z - camera.position.z) > 0.01 { reflection.nextTime = -1 }
       camera.position = eye
       camera.look(at: SCNVector3(target.x, target.y + 0.45, target.z), up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
       reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
       reflection.eye.look(at: SCNVector3(target.x, -0.91 - target.y, target.z), up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
-      camera.camera?.fieldOfView = 26
-      reflection.eye.camera?.fieldOfView = 26
+      camera.camera?.fieldOfView = watching ? 42 : 26
+      reflection.eye.camera?.fieldOfView = watching ? 42 : 26
     }
     let nav = navigation
     if nav.zoom != 1 || nav.x != 0 || nav.y != 0 {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : 10
+      let distance: CGFloat = watching ? 2.1 : crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position

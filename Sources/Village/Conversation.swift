@@ -15,6 +15,7 @@ public struct Conversation: Codable, Equatable {
   public let started: Double
   public let opening, reply: String
   public internal(set) var dedication: WinterLamp?
+  public internal(set) var sighting: BrookNote?
   public let preferences: [BreadMemory]
   public static let duration = 4.0
   public func speaker(at time: Double) -> String {
@@ -63,6 +64,11 @@ extension World {
       }
       let chat = Conversation(first: listener.name, second: maker.name, started: time,
         opening: words.0, reply: words.1, dedication: lamp, preferences: [])
+      people[i].life?.conversation = chat
+      people[j].life?.conversation = chat
+      return
+    }
+    if let chat = brookTalk(a, b) {
       people[i].life?.conversation = chat
       people[j].life?.conversation = chat
       return
@@ -142,6 +148,18 @@ extension World {
     for i in people.indices {
       guard let chat = people[i].life?.conversation, time >= chat.started + Conversation.duration
       else { continue }
+      if let note = chat.sighting,
+        let j = people.indices.first(where: { $0 != i && people[$0].life?.conversation == chat }) {
+        people[i].life?.conversation = nil
+        people[j].life?.conversation = nil
+        guard people[i].position.distance(people[j].position) < 1 else { continue }
+        let friend = people[i].name == chat.second ? i : j
+        people[friend].life?.brookTip = note
+        let story = chat.first + " told " + chat.second + " where to look for a blue dragonfly."
+        people[friend].remember(story)
+        record("Brook", "Word of a dragonfly", story + "\n“" + chat.reply + "”", [chat.first, chat.second])
+        continue
+      }
       if let lamp = chat.dedication,
         let j = people.indices.first(where: { $0 != i && people[$0].life?.conversation == chat }) {
         people[i].life?.conversation = nil

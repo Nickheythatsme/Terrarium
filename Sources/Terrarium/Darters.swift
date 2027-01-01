@@ -13,6 +13,7 @@ final class Darters {
     let reach: SCNVector3
   }
   private var insects = [Insect]()
+  var blue: Node { insects[0].body }
 
   init() {
     let rushes = Node()
@@ -82,10 +83,16 @@ final class Darters {
     for tick in 0..<9600 {
       sample.time = Double(tick) * 0.5
       update(sample)
-      for insect in insects {
+      for (i, insect) in insects.enumerated() {
+        let state = sample.darter(i)
+        precondition(insect.body.isHidden == (state.activity == 0))
         if sample.season == .winter { precondition(insect.body.isHidden) }
         guard !insect.body.isHidden else { continue }
+        precondition(abs(insect.body.opacity - state.activity) < 0.001)
         let away = abs(insect.body.position.x - insect.perch.x)
+        let span = abs(insect.reach.x - insect.perch.x)
+        precondition(away + 0.001 >= (span - 0.26) * state.flight)
+        precondition(away <= (span + 0.26) * state.flight + 0.001)
         if sample.weather.drizzle > 0.36 {
           precondition(away < 0.001)
           soughtShelter = true
@@ -98,21 +105,14 @@ final class Darters {
   }
 
   func update(_ world: World) {
-    let t = world.time
-    let season = t.truncatingRemainder(dividingBy: 4800)
-    let active = Ground.fade((season - 76) / 50) * Ground.fade((2660 - season) / 210)
-    let fair = 1 - Ground.fade(world.weather.drizzle / 0.36)
-    let seed = Double((world.landscapeSeed ?? 0) % 127) * 0.19
     for (i, insect) in insects.enumerated() {
+      let state = world.darter(i)
       let rig = insect.body
-      rig.isHidden = active == 0
+      rig.isHidden = state.activity == 0
       if rig.isHidden { continue }
-      rig.opacity = active
+      rig.opacity = state.activity
       let sign = i == 0 ? 1.0 : -1.0
-      let clock = t + seed + 5.3 * Double(i)
-      let phase = clock.truncatingRemainder(dividingBy: i == 0 ? 13.7 : 17.4)
-      let flight = Ground.fade(phase / 1.7) * Ground.fade((10.1 - phase) / 1.9) * fair
-      let beat = Ground.fade(phase / 0.35) * Ground.fade((10.54 - phase) / 0.51) * fair
+      let clock = state.clock, flight = state.flight, beat = state.beat
       let dart = tanh(2.8 * sin(clock * 1.35))
       let x = insect.reach.x - sign * 0.26 * dart
       let z = insect.reach.z + 0.27 * cos(1.41 * clock) + 0.044 * sin(4.2 * clock)

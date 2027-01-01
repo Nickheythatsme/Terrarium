@@ -46,7 +46,7 @@ final class App: NSObject, NSApplicationDelegate {
     let args = Set(CommandLine.arguments)
     if args.contains("--bench") { return World(seed: 608) }
     if args.contains("--pennants") {
-      return World(seed: args.contains("--paired") || args.contains("--embroidery") ? 2 : 1)
+      return World(seed: args.contains("--paired") ? 4 : args.contains("--embroidery") ? 14 : 1)
     }
     if !args.isDisjoint(with: ["--voyage", "--companions", "--lilies"]) { return World(seed: 1) }
     let inputs = CommandLine.arguments
@@ -816,14 +816,30 @@ final class App: NSObject, NSApplicationDelegate {
           }
         }
       }
+      let sighting = CommandLine.arguments.contains("--sighting")
+      let tip = CommandLine.arguments.contains("--tip")
+      if sighting {
+        world = World(seed: 2)
+        world.give("blue pigment")
+        for _ in 0..<150000 {
+          world.tick(0.2)
+          guard let note = world.brookNotes.last, note.time == world.time,
+            !CommandLine.arguments.contains("--guided") || note.guide != nil else { continue }
+          land.following = world.people.firstIndex { $0.name == note.observer }
+          print(note.story)
+          break
+        }
+        precondition(land.following != nil)
+      }
       let thanks = CommandLine.arguments.contains("--thanks")
-      if thanks || CommandLine.arguments.contains("--chat") {
-        if thanks { world = World(seed: 2); world.give("blue pigment") }
-        for _ in 0..<(thanks ? 120000 : 30000) {
-          world.tick(thanks ? 0.2 : 0.1)
+      if tip || thanks || CommandLine.arguments.contains("--chat") {
+        if tip || thanks { world = World(seed: 2); world.give("blue pigment") }
+        for _ in 0..<(tip || thanks ? 120000 : 30000) {
+          world.tick(tip || thanks ? 0.2 : 0.1)
           guard
             let actor = world.people.firstIndex(where: { p in
               guard let chat = world.conversation(with: p) else { return false }
+              if tip { return chat.first == p.name && chat.sighting != nil }
               if thanks { return chat.first == p.name && chat.dedication != nil }
               return chat.first == p.name && !chat.preferences.isEmpty && abs(p.position.z) < 0.86
             }), let chat = world.conversation(with: world.people[actor])
@@ -1149,7 +1165,7 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(land.reflection.failed == 0 && land.reflection.displayed > 3)
         }
         updateSubtitle()
-        if thanks { precondition(!subtitle.isHidden) }
+        if thanks || tip { precondition(!subtitle.isHidden) }
         let scene = view.snapshot()
         var snapshot = scene
         if let book = reading ? (chronicle as NSView?) : (subtitle.isHidden ? nil : subtitle) {
@@ -1254,7 +1270,7 @@ final class App: NSObject, NSApplicationDelegate {
             selectedBakery && panel?.string.contains("sourdough starter from day 1") == true)
           print("Picked bakery", world.time, shop.ledger)
         }
-        if thanks || CommandLine.arguments.contains("--chat"), let i = land.following,
+        if tip || thanks || CommandLine.arguments.contains("--chat"), let i = land.following,
           let chat = world.conversation(with: world.people[i])
         {
           selectedPerson = i
@@ -1299,6 +1315,16 @@ final class App: NSObject, NSApplicationDelegate {
           inspect(NSPoint(x: portrait.x, y: portrait.y))
           precondition(selectedPerson == 0 && panel?.string.hasPrefix(world.people[0].name) == true)
           print("Picked resident from rendered scene.")
+        }
+        if sighting {
+          let note = world.brookNotes.last!
+          precondition(!land.darters.blue.isHidden && world.darter(0).flight > 0.5)
+          let point = view.projectPoint(land.darters.blue.worldPosition)
+          precondition(view.bounds.contains(NSPoint(x: point.x, y: point.y)))
+          selectedPerson = world.people.firstIndex { $0.name == note.observer }
+          togglePanel()
+          precondition(panel?.string.contains(note.story) == true)
+          togglePanel()
         }
         if upstream {
           view.key?("u")
@@ -1450,6 +1476,23 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
         outing.options(for: guest).contains(reply.action)
       else { exit(6) }
       print("Invitation for", guest.name, "· model chose", reply.action)
+      var brook = World(seed: 2)
+      brook.give("blue pigment")
+      var heard = false
+      for _ in 0..<64000 {
+        brook.tick(0.2)
+        guard let walker = brook.people.first(where: {
+          $0.life?.brookTip?.year == brook.year && $0.name != brook.petition?.author
+            && brook.options(for: $0).contains(World.brookAction)
+        }), let tip = walker.life?.brookTip else { continue }
+        guard brook.brookContext(walker)?.contains(tip.observer) == true,
+          let thought = try await deliberate(brook, person: walker),
+          brook.options(for: walker).contains(thought.action) else { exit(9) }
+        print("After a tip from", tip.observer, walker.name, "chose", thought.action)
+        heard = true
+        break
+      }
+      guard heard else { exit(10) }
       var snowy = World(seed: 2)
       snowy.give("blue pigment")
       for _ in 0..<74000 {

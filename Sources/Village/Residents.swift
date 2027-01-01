@@ -13,6 +13,8 @@ public struct Keepsake: Codable, Equatable {
 }
 
 public struct Life: Codable {
+  public var lastDarter: BrookNote?
+  public var brookTip: BrookNote?
   public var benchSeat: BenchSeat?
   public var lastBenchVisit: BenchVisit?
   public var conversation: Conversation?
@@ -93,7 +95,7 @@ extension Person {
     return [
       temperament, life.feeling + " · " + life.intention, wish,
       "Practice · " + String(life.practice) + " sessions", life.made.last?.story,
-      life.received.last?.story, life.lastOuting?.story, life.lastBenchVisit?.story,
+      life.received.last?.story, life.lastOuting?.story, life.lastBenchVisit?.story, life.lastDarter?.story,
     ].compactMap { $0 }.joined(separator: "\n\n")
   }
   mutating func passSecond() {
@@ -124,6 +126,7 @@ extension World {
     var result = options + ["resting", "lunch"]
     if season == .winter { result += lampChoices(person).map(\.action) }
     if let lamp = thanksVisit(person) { result.append(lamp.thanksAction) }
+    if canWatch(person) { result.append(Self.brookAction) }
     if benchChoice(person) != nil { result.append(Self.benchAction) }
     if let task = millWork(for: person) { result.append(task.rawValue) }
     if let bakery, mill?.stores.isEmpty == false, bakery.count < Bakehouse.capacity {
@@ -272,6 +275,7 @@ extension World {
     if season == .winter && startLamp(&p) { return true }
     if inviteBack(&p) { return true }
     if startPennant(&p) { return true }
+    if visitBrook(&p) { return true }
     if canMake(p) && (p.plan == "making a keepsake" || random() < 0.28),
       let name = p.nextRecipient, let other = people.first(where: { $0.name == name })
     {

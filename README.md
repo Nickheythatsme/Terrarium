@@ -39,6 +39,10 @@ Watch the brook side of the cottages as weather rolls in. The shutters close at 
 
 Press U to look upstream from the bridge. U or Esc returns to the pond. Drag or zoom to see the falls, the marsh marigolds and two dragonflies. Each dragonfly returns to its own rush in heavy rain. Flight depends on the village seed, season and clock, so it pauses with the world and resumes after reopening. The water sound shifts toward the falls as you move upstream.
 
+From the second spring, once all four projects are open, villagers can take a break by the falls in mild spring or summer weather. Follow a visitor with C to see them track the blue dragonfly. They must spend time at the pool and see it in flight before they can tell a neighbour. The neighbour may go looking later. The chronicle credits the friend who shared the tip.
+
+Try `swift run Terrarium --preview --sighting` for the first sighting, `--preview --tip` for the conversation or `--preview --sighting --guided` for the next visitor. Add `--brook` to see the visitor from the bridge.
+
 Try `swift run Terrarium --preview --brook` for the falls. This checks flight and perching across a full village year and tests switching back to the pond. Add `--seconds 970` to see rain or `--seconds 3800` for a winter view.
 
 Try `swift run Terrarium --preview --shutters --seconds 140` for a close view of the cottage beside the falls. Use `--seconds 970` for rain or `--seconds 3800` for snow. Each preview checks shutter travel and restores the weather pose.
@@ -167,7 +171,7 @@ In a later year, a passenger who learned to row may invite their original rower 
 
 Run `swift run Terrarium --preview --pennants --paired` to watch for the first return in a village given blue pigment. This writes a separate preview save to `.build/paired-preview.json`. Repeat with `--resume-paired` to inspect the same landing in a fresh process.
 
-Run `swift run Terrarium --preview --pennants` for a seeded village given blue pigment and no building suggestion. Add `--stitching`, `--worker` or `--raising` to see the three stages. Use `--embroidery` for a close view of a second village where Alden remembers the flowers. Use `--collection` to wait for three passengers' pennants, with `--wide` for the view from across the pond.
+Run `swift run Terrarium --preview --pennants` for a seeded village given blue pigment and no building suggestion. Add `--stitching`, `--worker` or `--raising` to see the three stages. Use `--embroidery` for a close view of a second village where Bram remembers the flowers. Use `--collection` to wait for three passengers' pennants, with `--wide` for the view from across the pond.
 
 ### Roof construction
 
