@@ -5,6 +5,11 @@ import Village
 let preview = CommandLine.arguments.contains("--preview")
 let saveURL = URL.applicationSupportDirectory.appending(path: "Terrarium/village.json")
 final class PondView: SCNView {
+  var pick: ((NSPoint) -> Void)?
+  override func mouseDown(with event: NSEvent) {
+    window?.makeFirstResponder(self)
+    pick?(convert(event.locationInWindow, from: nil))
+  }
   var key: ((String) -> Void)?
   override func keyDown(with event: NSEvent) { key?(event.charactersIgnoringModifiers ?? "") }
 }
@@ -21,15 +26,61 @@ final class App: NSObject, NSApplicationDelegate {
   var turn = 0
   var modelStatus = "Routine decisions"
   var panel: NSTextView?
+  var scroll: NSScrollView?
+  var selectedSite: Int?
+  var selectedPerson: Int?
+  func inspect(_ point: NSPoint) {
+    selectedSite = nil
+    selectedPerson = nil
+    for hit in view.hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue]) {
+      var node: Node? = hit.node
+      while let current = node {
+        if let index = land.sites.firstIndex(of: current) {
+          selectedSite = index
+          break
+        }
+        if let index = land.actors.firstIndex(of: current) {
+          selectedPerson = index
+          break
+        }
+        node = current.parent
+      }
+      if selectedSite != nil || selectedPerson != nil { break }
+    }
+    if selectedSite != nil || selectedPerson != nil {
+      if panel == nil { togglePanel() }
+      scroll?.frame.origin.x = point.x < view.bounds.midX ? max(12, view.bounds.width - 376) : 18
+      scroll?.autoresizingMask = point.x < view.bounds.midX ? [.height, .minXMargin] : [.height]
+      updatePanel()
+      panel?.scrollToBeginningOfDocument(nil)
+    } else if panel != nil {
+      togglePanel()
+    }
+  }
   var lastUpdate = 0.0
   func togglePanel() {
-    if let panel {
-      panel.removeFromSuperview()
+    if panel != nil {
+      scroll?.removeFromSuperview()
+      scroll = nil
+      selectedSite = nil
+      selectedPerson = nil
       self.panel = nil
       return
     }
-    let text = NSTextView(frame: NSRect(x: 18, y: 18, width: 358, height: view.bounds.height - 64))
-    text.autoresizingMask = [.height]
+    let holder = NSScrollView(
+      frame: NSRect(x: 18, y: 18, width: 358, height: view.bounds.height - 64))
+    holder.autoresizingMask = [.height]
+    holder.hasVerticalScroller = true
+    holder.autohidesScrollers = true
+    holder.drawsBackground = false
+    holder.wantsLayer = true
+    holder.layer?.cornerRadius = 14
+    let text = NSTextView(frame: holder.bounds)
+    text.isVerticallyResizable = true
+    text.autoresizingMask = [.width]
+    text.textContainer?.widthTracksTextView = true
+    holder.documentView = text
+    scroll = holder
     text.isEditable = false
     text.isSelectable = false
     text.textContainerInset = NSSize(width: 16, height: 12)
@@ -38,12 +89,29 @@ final class App: NSObject, NSApplicationDelegate {
     text.font = NSFont.systemFont(ofSize: 14)
     text.wantsLayer = true
     text.layer?.cornerRadius = 14
-    view.addSubview(text)
+    view.addSubview(holder)
     self.panel = text
     updatePanel()
   }
   func updatePanel() {
     guard let panel else { return }
+    if let index = selectedSite {
+      let site = world.projects[index]
+      let description =
+        "MILLPOND    /    Building history" + String(repeating: "\n", count: 2) + site.history
+        + "\n\nI  Close"
+      if panel.string != description { panel.string = description }
+      return
+    }
+    if let index = selectedPerson {
+      let p = world.people[index]
+      let friends = p.friends.keys.sorted().map { "\($0) · \(p.friends[$0]!) conversations" }
+      let description =
+        ([p.name, p.job.capitalized + "  /  loves " + p.love, "Now " + p.activity] + friends
+        + Array(p.memories.suffix(5)) + ["I  Close"]).joined(separator: "\n\n")
+      if panel.string != description { panel.string = description }
+      return
+    }
     let residents = world.people.map { p in
       "\(p.name)  ·  \(p.activity)\n\(p.job.capitalized)  /  loves \(p.love)"
     }
@@ -66,6 +134,7 @@ final class App: NSObject, NSApplicationDelegate {
     view.antialiasingMode = .multisampling4X
     view.preferredFramesPerSecond = 30
     view.isPlaying = true
+    view.pick = { [weak self] point in self?.inspect(point) }
     view.key = { [weak self] key in
       guard let self else { return }
       switch key {
@@ -74,6 +143,13 @@ final class App: NSObject, NSApplicationDelegate {
       case "b": world.give("blue pigment")
       case "a": world.give("apple seeds")
       case "i": togglePanel()
+      case "1", "2", "3", "4":
+        if let number = Int(key), world.projects.count >= number {
+          selectedPerson = nil
+          selectedSite = number - 1
+          if panel == nil { togglePanel() }
+          updatePanel()
+        }
       case "s":
         world.proposal = "Orchard Cottage"
         world.log("You suggested an orchard cottage.")
@@ -92,12 +168,30 @@ final class App: NSObject, NSApplicationDelegate {
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(view)
     if preview {
-      for _ in 0..<2000 { world.tick(0.1) }
+      let boat = CommandLine.arguments.contains("--landing")
+      if boat {
+        world.proposal = "Reed Boathouse"
+        world.give("blue pigment")
+      }
+      for _ in 0..<(boat ? 4800 : 2000) { world.tick(0.1) }
+      if boat { print(world.projects.first?.history ?? "No site") }
       land.draw(world)
       DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
         let data = NSBitmapImageRep(data: view.snapshot().tiffRepresentation!)!.representation(
           using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
+        if boat, let site = world.projects.first {
+          let pick = view.projectPoint(SCNVector3(site.site.x, 2.14, site.site.z + 1.13))
+          inspect(NSPoint(x: pick.x, y: pick.y))
+          precondition(selectedSite == 0 && panel?.string.contains(site.name) == true)
+          print("Picked boathouse from rendered scene.")
+          togglePanel()
+          let person = land.actors[0].position
+          let portrait = view.projectPoint(SCNVector3(person.x, person.y + 0.65, person.z))
+          inspect(NSPoint(x: portrait.x, y: portrait.y))
+          precondition(selectedPerson != nil && panel != nil)
+          print("Picked resident from rendered scene.")
+        }
         NSApp.terminate(nil)
       }
       return

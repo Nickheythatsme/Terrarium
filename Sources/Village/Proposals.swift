@@ -1,0 +1,124 @@
+import Foundation
+
+public struct Delivery: Codable {
+  public let worker: String
+  public let day: Int
+  public let slot: Int
+  public let material: String
+}
+
+extension Project {
+  public var isBoathouse: Bool { name == "Reed Boathouse" }
+  public var supplies: [String] {
+    if isBoathouse {
+      return Array(repeating: "timber", count: 10) + [
+        "shingles", "shingles", "timber", "glass", "rope", "timber",
+      ]
+    }
+    return ["stone"] + Array(repeating: "timber", count: 6) + [
+      "plaster", "timber", "shingles", "shingles", "stone", "timber", "glass", "stone", "flowers",
+    ]
+  }
+  public var work: String {
+    if completed != nil { return "Open since day \(completed!)" }
+    let steps =
+      isBoathouse
+      ? [
+        "Driving piles", "Decking the landing", "Setting posts", "Raising the arcade",
+        "Joining beams", "Framing the gables", "Fixing rafters", "Cladding the back",
+        "Boarding the sides", "Laying battens", "Shingling west", "Shingling east",
+        "Fitting shutters", "Glazing the loft", "Rigging the mooring", "Launching the skiff",
+      ]
+      : [
+        "Laying foundations", "Raising posts", "Raising posts", "Raising posts", "Joining beams",
+        "Adding lintels", "Framing walls", "Plastering", "Closing gables", "Tiling", "Tiling",
+        "Building chimney", "Hanging door", "Glazing", "Laying steps", "Planting flowers",
+      ]
+    return steps[min(pieces, 15)]
+  }
+  public var history: String {
+    var lines = [name, work, reason]
+    let loads = deliveries ?? []
+    if !loads.isEmpty {
+      let grouped = Dictionary(grouping: loads, by: { $0.worker })
+      for person in grouped.keys.sorted() {
+        let counts = Dictionary(grouping: grouped[person]!, by: { $0.material })
+        lines.append(
+          person + " brought "
+            + counts.keys.sorted().map { "\(counts[$0]!.count) × \($0)" }.joined(separator: ", "))
+      }
+    } else if !builders.isEmpty {
+      lines.append("Built by " + builders.joined(separator: ", "))
+    }
+    lines += changes ?? []
+    if let visits { lines.append("\(visits) visits for " + custom) }
+    return lines.joined(separator: "\n\n")
+  }
+
+  // A runner may beat the mason back. Store that delivery until its prerequisites arrive.
+  mutating func receive(_ load: Delivery) {
+    guard supplies.indices.contains(load.slot), load.material == supplies[load.slot],
+      load.slot >= pieces,
+      !(deliveries ?? []).contains(where: { $0.slot == load.slot })
+    else { return }
+    deliveries = (deliveries ?? []) + [load]
+    if !builders.contains(load.worker) { builders.append(load.worker) }
+    while deliveries!.contains(where: { $0.slot == pieces }) { pieces += 1 }
+    if pieces == supplies.count { completed = load.day }
+  }
+}
+
+extension World {
+  public static let depot = [
+    "timber": timber, "stone": Point(-5, 0), "glass": Point(-1, -1), "rope": Point(-4, 1),
+    "shingles": Point(-7, 0), "plaster": Point(-5, 0), "flowers": Point(3, -0.1),
+  ]
+  public func interest(_ title: String) -> String {
+    [
+      "Reed Boathouse": "fishing", "Orchard Cottage": "gardening",
+      "Lantern Workshop": "woodworking", "Honeysuckle Lodge": "meeting",
+    ][title] ?? "walking"
+  }
+  public func supporters(_ title: String) -> [Person] {
+    let subject = interest(title)
+    return people.filter { $0.job == subject || $0.love == subject }.sorted {
+      let lhs = $0.outings?[subject] ?? 0
+      let rhs = $1.outings?[subject] ?? 0
+      return lhs == rhs ? $0.name < $1.name : lhs > rhs
+    }
+  }
+  public func evidence(_ title: String) -> String {
+    let group = supporters(title)
+    let subject = interest(title)
+    let names = group.map(\.name).joined(separator: " and ")
+    let count = group.reduce(0) { $0 + ($1.outings?[subject] ?? 0) }
+    var result =
+      count > 0
+      ? "\(names) spent \(count) \(count==1 ? "session" : "sessions") \(subject) between them."
+      : "\(names) share an interest in \(subject)."
+    for p in group {
+      if let friend = group.first(where: { (p.friends[$0.name] ?? 0) > 0 }) {
+        result += " \(p.name) remembers talking with \(friend.name)."
+        break
+      }
+    }
+    return result
+  }
+  func priority(_ title: String) -> Double {
+    let group = supporters(title)
+    var total = 0.0
+    for p in group {
+      let sessions = Double(p.outings?[interest(title)] ?? 0)
+      let ties = group.reduce(0) { $0 + (p.friends[$1.name] ?? 0) }
+      total += sqrt(sessions) + 0.35 * sqrt(Double(ties))
+    }
+    return total / Double(max(1, group.count))
+  }
+  func nextSlot(_ project: Project) -> Int? {
+    var taken = Set((project.deliveries ?? []).map(\.slot))
+    for person in people {
+      if let slot = person.slot { taken.insert(slot) }
+    }
+    return (project.pieces..<project.supplies.count).first { !taken.contains($0) }
+  }
+}

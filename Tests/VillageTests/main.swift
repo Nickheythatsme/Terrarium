@@ -34,3 +34,30 @@ for seed in 1...12 {
   precondition(town.projects.allSatisfy { ($0.visits ?? 0) > 0 })
 }
 print("Simulation checks passed")
+
+if let file = CommandLine.arguments.dropFirst().first {
+  var legacy = try JSONDecoder().decode(
+    World.self, from: Data(contentsOf: URL(fileURLWithPath: file)))
+  let current = legacy.projects[0]
+  for _ in 0..<36000 { legacy.tick(0.1) }
+  precondition(legacy.projects.count == 4 && legacy.projects.allSatisfy { $0.completed != nil })
+  precondition(legacy.projects[0].deliveries?.count == 16 - current.pieces)
+  precondition(legacy.projects[0].roof == current.roof)
+  print("Legacy construction resumed")
+}
+
+var starts = Set<String>()
+for seed in 1...32 {
+  var town = World(seed: UInt64(seed))
+  for _ in 0..<460 { town.tick(0.1) }
+  starts.insert(town.projects[0].name)
+}
+print("Unprompted first projects", starts.sorted())
+precondition(starts.count >= 3 && starts.contains("Reed Boathouse"))
+for site in w.projects {
+  let loads = site.deliveries ?? []
+  precondition(loads.count == site.supplies.count)
+  precondition(Set(loads.map(\.slot)).count == loads.count)
+  precondition(
+    loads.allSatisfy { site.supplies[$0.slot] == $0.material && site.history.contains($0.worker) })
+}

@@ -23,6 +23,8 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
     context = """
       You are a village council deciding what to build next. Consider the villagers' tastes and friendships.
       \(village.people.map{"\($0.name): \($0.job), likes \($0.love), friends \($0.friends)"}.joined(separator:"\n"))
+      Here is what residents actually did. Prefer meeting a demonstrated need.
+      \(village.available.map { $0+" — "+village.evidence($0) }.joined(separator:"\n"))
       Gift available: \(village.gift ?? "none"). Suggestion: \(village.proposal ?? "none").
       """
   }
@@ -48,11 +50,14 @@ extension App {
     guard #available(macOS 26.0, *), !thinking, world.time >= nextThought else { return }
     let council =
       !world.available.isEmpty && (world.projects.isEmpty || world.projects.last?.completed != nil)
-      && world.proposal == nil
+      && world.proposal == nil && world.nextCouncil - world.time <= 32
     let person: Person? = council ? nil : world.people[turn % world.people.count]
     if person != nil { turn += 1 }
     thinking = true
     nextThought = world.time + 48
+    if !council, world.proposal == nil, world.nextCouncil > world.time + 32 {
+      nextThought = min(nextThought, world.nextCouncil - 30)
+    }
     Task { @MainActor [self, snapshot = world] in
       defer { thinking = false }
       do {

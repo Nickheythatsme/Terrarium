@@ -14,3 +14,7 @@ Run `swift run VillageTests` for headless simulation checks and `swift run Terra
 Press I for the village inspector. S suggests an orchard cottage. The macOS 26 SDK is needed to compile the Foundation Models integration. On supported systems with Apple Intelligence available, the council and individual villagers use the on-device model to choose from valid actions. Otherwise the simulation runs on local rules. Test model availability and response parsing with `swift run Terrarium --think`. Model explanations are diagnostic only.
 
 [Visual direction](Docs/ArtDirection.md)
+
+Click a villager for recent memories or a new building to inspect deliveries, uses and alterations. Number keys 1–4 also reveal projects in order. Click empty space or press I to dismiss.
+
+For a repeatable boathouse screenshot and in-engine picking checks, run `swift run Terrarium --preview --landing`. This disposable scenario requests the landing and gives blue pigment. Ordinary worlds choose their own first project. The default preview uses the local rules without gifts. Neither preview reads or updates your save.

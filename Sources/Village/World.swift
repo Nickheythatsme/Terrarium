@@ -18,6 +18,9 @@ public struct Person: Codable {
   public var memories = [String]()
   public var friends = [String: Int]()
   public var plan: String?
+  public var slot: Int?
+  public var load: String?
+  public var outings: [String: Int]?
   mutating func remember(_ s: String) {
     memories = Array((memories + [s]).suffix(15))
   }
@@ -38,6 +41,7 @@ public struct Project: Codable {
     default: return "sharing supper"
     }
   }
+  public var deliveries: [Delivery]?
   public var width: Double
   public var story: String {
     reason + (changes?.last.map { " " + $0 } ?? "")
@@ -112,15 +116,20 @@ public struct World: Codable {
   }
   mutating func council() {
     guard projects.last?.completed != nil || projects.isEmpty, !available.isEmpty else { return }
-    let preferred = gift == "apple seeds" ? "Orchard Cottage" : "Reed Boathouse"
+    let preferred =
+      gift == "apple seeds" ? "Orchard Cottage" : available.max { priority($0) < priority($1) }
     let title =
       [proposal, preferred].compactMap { $0 }.first(where: available.contains) ?? available[0]
     let index = Self.titles.firstIndex(of: title)!
     let site = [Point(8, -0.86), Point(-9, -2.6), Point(9, -4.1), Point(0, -5.2)][index]
-    let reason = [
-      "Kit wants a dry place to mend the nets.", "Elowen wants a home beside the fruit trees.",
-      "Alden needs room for an apprentice.", "Rose dreams of hosting long summer suppers.",
-    ][index]
+    let reason =
+      evidence(title) + " "
+      + [
+        "The landing will give fishing crews shelter for their nets.",
+        "A garden plot will make room for fruit trees.",
+        "The workshop will give woodworkers space for lantern frames.",
+        "The lodge will give neighbours a place to share supper.",
+      ][index]
     let color =
       gift == "blue pigment" ? "386B89" : ["924733", "586575", "636545"][Int(random() * 3)]
     projects.append(
@@ -157,12 +166,23 @@ public struct World: Codable {
       }
       p.wait -= dt
       if p.wait > 0 { continue }
+      if Self.places[p.activity] != nil {
+        if p.outings == nil { p.outings = [:] }
+        p.outings![p.activity, default: 0] += 1
+      }
       finishVisit(&p)
       let j = projects.count - 1
       if j >= 0 && projects[j].completed == nil {
-        if p.activity == "collecting timber" {
+        // Migrate carriers from saves made before material reservations.
+        if p.slot == nil && (p.carrying || p.activity == "collecting timber"),
+          let slot = nextSlot(projects[j])
+        {
+          p.slot = slot
+          p.load = projects[j].supplies[slot]
+        }
+        if p.slot != nil && !p.carrying {
           p.carrying = true
-          p.activity = "hauling timber"
+          p.activity = "hauling " + (p.load ?? "timber")
           p.destination = Point(
             projects[j].site.x, projects[j].site.z > 0 ? 0 : projects[j].site.z + 1.15)
           p.wait = 2
@@ -170,11 +190,13 @@ public struct World: Codable {
         }
         if p.carrying {
           p.carrying = false
-          projects[j].pieces += 1
-          if !projects[j].builders.contains(p.name) { projects[j].builders.append(p.name) }
-          p.remember("Helped build " + projects[j].name)
-          if projects[j].pieces == 16 {
-            projects[j].completed = day
+          if let slot = p.slot, let material = p.load {
+            projects[j].receive(Delivery(worker: p.name, day: day, slot: slot, material: material))
+            p.remember("Brought " + material + " to " + projects[j].name)
+          }
+          p.slot = nil
+          p.load = nil
+          if projects[j].completed != nil {
             log(projects[j].name + " is ready.")
             nextCouncil = time + 240
           }
@@ -182,12 +204,14 @@ public struct World: Codable {
           p.wait = 5
           continue
         }
-        let reserved = people.filter { $0.carrying || $0.activity == "collecting timber" }.count
-        if (p.job == "woodworking" || p.love == "woodworking" || random() < 0.14)
-          && projects[j].pieces + reserved < 16
+        if let slot = nextSlot(projects[j]),
+          p.job == "woodworking" || p.love == "woodworking" || random() < 0.14
         {
-          p.activity = "collecting timber"
-          p.destination = Self.timber
+          let material = projects[j].supplies[slot]
+          p.load = material
+          p.slot = slot
+          p.activity = "collecting " + material
+          p.destination = Self.depot[material] ?? Self.timber
           p.wait = 3
           continue
         }

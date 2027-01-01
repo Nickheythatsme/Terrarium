@@ -1,0 +1,148 @@
+import SceneKit
+import Village
+
+extension Node {
+  func cargo(_ kind: String) {
+    switch kind {
+    case "timber": box(0, 0, 0, 0.16, 0.16, 1.6, "BC8557")
+    case "rope":
+      for j in 0...2 {
+        add(0, Double(j) * 0.046, 0, SCNTorus(ringRadius: 0.15, pipeRadius: 0.032), "D7B480")
+      }
+    case "glass":
+      box(0, 0, 0, 0.09, 0.45, 0.54, "A2DCDE")
+      for sign in [-1.0, 1] { box(0, 0, 0.27 * sign, 0.1, 0.52, 0.05, "B98752") }
+    case "shingles", "stone":
+      let n = kind == "stone" ? 2 : 4
+      for j in 0..<n {
+        box(
+          0, Double(j) * 0.24 / Double(n) - 0.05, 0, 0.28, 0.21 / Double(n), 0.47,
+          n == 2 ? "B8AFA2" : "526780")
+      }
+    default:
+      box(0, 0, 0, 0.28, 0.19, 0.46, "BB7845")
+      for i in 0..<5 {
+        ball(
+          0, 0.12, Double(i) * 0.08 - 0.16, 0.1, 0.09, 0.08, kind == "flowers" ? "E48489" : "DDD8BE"
+        )
+      }
+    }
+  }
+
+  func boatHouse(_ project: Project) {
+    let stage = project.pieces
+    let half = project.width / 2
+    let oak = "77472F"
+    let pine = "B97A48"
+    let dark = "493128"
+    let slope = atan(0.9 / half)
+    for sign in [-1.0, 1] {
+      let x = sign * half
+      box(x, 0.15, 1, 0.09, 0.35, 0.09, pine)
+      if stage >= 1 {
+        for z in [0.0, 1, 2.4, 3.8] {
+          add(x * 0.82, 0, z, SCNCylinder(radius: 0.098, height: 0.85), dark)
+          add(x * 0.82, 0.427, z, SCNCylinder(radius: 0.101, height: 0.04), pine)
+        }
+      }
+      if stage >= 2 {
+        for i in 0..<14 {
+          box(x * 0.82, 0.115, 1.18 + Double(i) * 0.204, 0.58, 0.13, 0.197, i % 3 == 0 ? oak : pine)
+        }
+      }
+      guard stage >= 3 else { continue }
+      for z in [-0.83, 1.04] {
+        if z > 0 && stage < 4 { continue }
+        box(x, 0.91, z, 0.156, 1.82, 0.156, oak)
+        if stage >= 5 {
+          box(x - sign * 0.25, 1.52, z, 0.115, 0.7, 0.12, oak).eulerAngles.z = sign * Double.pi / 4
+        }
+      }
+      if stage >= 5 { box(x, 1.76, 0, 0.18, 0.17, 2.56, dark) }
+      if stage >= 6 {
+        for z in [-0.92, 1.12] {
+          box(x / 2, 2.2, z, hypot(half, 0.9) + 0.46, 0.16, 0.15, pine).eulerAngles.z =
+            -sign * slope
+        }
+      }
+      if stage >= 7 {
+        for z in [-0.54, 0, 0.54] {
+          box(x / 2, 2.2, z, hypot(half, 0.9) + 0.46, 0.11, 0.12, oak).eulerAngles.z = -sign * slope
+        }
+      }
+      if stage >= 9 {
+        for k in 0..<10 {
+          box(x, 0.9, Double(k) * 0.18 - 0.8, 0.08, 1.62, 0.17, k % 3 == 0 ? oak : pine)
+        }
+      }
+      if stage >= 10 {
+        for i in 1...5 {
+          let f = Double(i) / 5
+          box(x * f, 2.73 - 0.9 * f, 0, 0.07, 0.09, 2.36, dark)
+        }
+      }
+      if stage >= (sign < 0 ? 11 : 12) {
+        let side = add(x / 2, 2.31, 0)
+        side.eulerAngles.z = -sign * slope
+        side.eulerAngles.y = 0
+        let courses = side.add(0, 0, 0)
+        courses.eulerAngles.y = -sign * Double.pi / 2
+        let length = hypot(half, 0.9) + 0.47
+        courses.scale.z = length / 1.72
+        courses.box(0, 0, 0, 2.6, 0.12, 1.72, project.roof)
+        courses.tiles(width: 2.6, tint: project.roof)
+      }
+      if stage >= 13 {
+        for k in 0..<4 {
+          box(x - sign * Double(k) * 0.119, 0.93, 1.16, 0.115, 1.58, 0.09, project.roof)
+        }
+        for y in [0.31, 1.48] { box(x - sign * 0.18, y, 1.22, 0.49, 0.07, 0.054, pine) }
+      }
+    }
+    if stage >= 5 {
+      for z in [-0.85, 1.08] { box(0, 1.77, z, half * 2 + 0.25, 0.16, 0.17, dark) }
+    }
+    if stage >= 6 { box(0, 2.63, 0, 0.17, 0.15, 2.55, oak) }
+    if stage >= 8 {
+      for k in 0...14 {
+        let f = Double(k - 7) / 7
+        let h = 0.9 * (1 - abs(f))
+        box(f * half, 0.9 + h / 2, -0.87, half / 7, 1.8 + h, 0.12, oak)
+        if h > 0 { box(f * half, 1.8 + h / 2, 1, half / 7, h, 0.08, pine) }
+      }
+    }
+    if stage >= 14 {
+      for z in [-0.76, 1.13] {
+        let y = z < 0 ? 0.98 : 2.14
+        let radius = z < 0 ? 0.4 : 0.217
+        add(0, y, z, SCNCylinder(radius: radius, height: 0.066), "FFD487").eulerAngles.x =
+          Double.pi / 2
+        add(0, y, z + 0.04, SCNTorus(ringRadius: radius, pipeRadius: 0.037), dark).eulerAngles.x =
+          Double.pi / 2
+        box(0, y, z + 0.06, 0.04, 2 * radius, 0.04, oak)
+        box(0, y, z + 0.06, 2 * radius, 0.04, 0.04, oak)
+      }
+    }
+    if stage >= 15 {
+      for i in 0...3 {
+        add(
+          -half * 0.82, 0.23 + Double(i) * 0.04, 3.8, SCNTorus(ringRadius: 0.14, pipeRadius: 0.03),
+          "E6BB79")
+      }
+    }
+    if stage >= 16 {
+      let hull = add(0, -0.065, 2.9)
+      hull.name = "skiff"
+      for i in 0...16 {
+        let t = Double(i - 8) / 8
+        let beam = 0.46 * (1 - 0.89 * t * t)
+        hull.box(0, 0.09 * t * t, t * 1.37, 2 * beam, 0.14, 0.18, oak)
+        for sign in [-1.0, 1] {
+          hull.box(sign * beam, 0.11 + t * t * 0.15, t * 1.37, 0.065, 0.28, 0.19, project.roof)
+          hull.box(sign * beam, 0.25 + t * t * 0.15, t * 1.37, 0.079, 0.045, 0.19, pine)
+        }
+      }
+      for z in [-0.51, 0.34] { hull.box(0, 0.195, z, 0.82, 0.066, 0.2, pine) }
+    }
+  }
+}

@@ -277,7 +277,7 @@ final class Landscape {
         n.add(0, 0.4, 0, SCNCone(topRadius: 0.15, bottomRadius: 0.21, height: 0.35), p.coat)
         n.ball(0, 0.69, 0, 0.175, 0.18, 0.17, "ECAC78")
         n.ball(0, 0.8, -0.02, 0.21, 0.13, 0.21, p.coat)
-        n.box(0, 0.46, 0.24, 0.16, 0.16, 1.6, "BC8557")
+        n.add(0, 0.46, 0.29)
         for x in [-0.065, 0.065] { n.ball(x, 0.7, 0.16, 0.017, 0.024, 0.017, "342527") }
         for sign in [-1.0, 1] {
           let arm = n.add(sign * 0.177, 0.51, 0)
@@ -303,7 +303,13 @@ final class Landscape {
       n.eulerAngles.y = walking ? atan2(b.x - a.x, b.z - a.z) : 0
       n.childNodes[0].eulerAngles.x = stride * 0.6
       n.childNodes[1].eulerAngles.x = -stride * 0.6
-      n.childNodes[5].isHidden = !p.carrying
+      let load = n.childNodes[5]
+      if let material = p.load, p.carrying && load.name != material {
+        load.childNodes.forEach { $0.removeFromParentNode() }
+        load.cargo(material)
+        load.name = material
+      }
+      load.isHidden = !p.carrying
       let fishing = !walking && p.activity == "fishing"
       n.childNodes[10].isHidden = !fishing
       for j in 0...1 {
@@ -319,9 +325,17 @@ final class Landscape {
         stages.append(-1)
       }
       let detail = b.changes?.count ?? 0
-      if stages[i] != b.pieces + detail {
+      let signature = b.pieces + detail + 32 * (b.deliveries?.count ?? 0)
+      if stages[i] != signature {
         sites[i].childNodes.forEach { $0.removeFromParentNode() }
-        sites[i].house(b.width, b.roof, b.pieces)
+        if b.isBoathouse {
+          sites[i].boatHouse(b)
+        } else {
+          sites[i].house(b.width, b.roof, b.pieces)
+        }
+        for (k, d) in (b.deliveries ?? []).filter({ $0.slot >= b.pieces }).enumerated() {
+          sites[i].add(-0.7, 0.25 + Double(k) * 0.2, 0.65).cargo(d.material)
+        }
         let site = sites[i]
         if detail >= 1 { site.box(-1.03, 1.32, 1.06, 0.15, 0.24, 0.16, "FFD487") }
         if detail >= 2 {
@@ -342,7 +356,11 @@ final class Landscape {
               0.05, "FFD487")
           }
         }
-        stages[i] = b.pieces + detail
+        stages[i] = signature
+      }
+      if b.isBoathouse, let boat = sites[i].childNode(withName: "skiff", recursively: false) {
+        boat.position.y = -0.065 + 0.024 * sin(t * 1.77)
+        boat.eulerAngles.z = 0.044 * sin(t * 1.4)
       }
     }
   }
