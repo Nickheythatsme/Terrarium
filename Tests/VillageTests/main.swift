@@ -96,3 +96,36 @@ for _ in 0..<36000 {
 }
 precondition(traffic.projects.allSatisfy { ($0.visits ?? 0) > 0 })
 print("Hill routes clear")
+
+for seed in [2, 403, 777, 821] {
+  var night = World(seed: UInt64(seed))
+  night.give("apple seeds")
+  var savedBasket = false
+  var savedFeast = false
+  for step in 0..<144000 {
+    night.tick(0.2)
+    if step == 24000 { night.give("blue pigment") }
+    if !savedBasket && night.people.contains(where: { $0.basket != nil }) {
+      night = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(night))
+      savedBasket = true
+    }
+    if !savedFeast && night.orchard?.feast != nil {
+      night = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(night))
+      savedFeast = true
+    }
+  }
+  let orchard = night.orchard!
+  print(
+    "Eight hours", seed, "trees", orchard.trees.count, "fruit baskets", orchard.harvests,
+    "celebrations", orchard.records.map { $0.occasion })
+  precondition(savedBasket && savedFeast)
+  precondition(orchard.trees.first?.gifted == true && orchard.trees.count == 5)
+  precondition(orchard.records.count >= 5 && orchard.records.contains { $0.blue })
+  precondition(
+    orchard.records.allSatisfy { $0.guests.count >= 2 && !$0.sources.isEmpty && $0.baker == "Bram" }
+  )
+  precondition(
+    orchard.harvests == orchard.used + orchard.baskets.count
+      + night.people.filter { $0.basket != nil }.count)
+  precondition(orchard.trees.allSatisfy { $0.reservedBy == nil })
+}

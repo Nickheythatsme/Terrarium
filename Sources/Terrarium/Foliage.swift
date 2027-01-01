@@ -35,6 +35,7 @@ private struct Leaves {
     let m = SCNMaterial()
     m.lightingModel = .lambert
     m.isDoubleSided = true
+    m.name = "canopy" + tint
     m.diffuse.contents = color(tint)
     m.emission.contents = color(tint).blended(withFraction: 0.7, of: .black)
     m.shaderModifiers = [

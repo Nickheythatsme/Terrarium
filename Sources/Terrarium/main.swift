@@ -35,6 +35,10 @@ final class App: NSObject, NSApplicationDelegate {
     for hit in view.hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue]) {
       var node: Node? = hit.node
       while let current = node {
+        if current === land.harvest.node {
+          selectedSite = world.projects.firstIndex { $0.name == "Orchard Cottage" }
+          break
+        }
         if let index = land.sites.firstIndex(of: current) {
           selectedSite = index
           break
@@ -97,8 +101,10 @@ final class App: NSObject, NSApplicationDelegate {
     guard let panel else { return }
     if let index = selectedSite {
       let site = world.projects[index]
+      let garden = site.name == "Orchard Cottage" ? (world.orchard?.history ?? "") : ""
       let description =
         "MILLPOND    /    Building history" + String(repeating: "\n", count: 2) + site.history
+        + (garden.isEmpty ? "" : "\n\nHARVEST BOOK\n\n" + garden)
         + "\n\nI  Close"
       if panel.string != description { panel.string = description }
       return
@@ -117,11 +123,16 @@ final class App: NSObject, NSApplicationDelegate {
       "\(p.name)  ·  \(p.activity)\n\(p.job.capitalized)  /  loves \(p.love)"
     }
     let sites = world.projects.map { "\($0.name)  ·  \($0.pieces)/16\n\($0.story)" }
-    panel.string =
-      (["MILLPOND     Day \(world.day)    ×\(Int(speed))\n\(modelStatus)"] + residents
-      + sites.suffix(1) + Array(world.journal.suffix(2)) + [
-        "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest a cottage"
-      ]).joined(separator: "\n\n")
+    let summary =
+      "MILLPOND  /  " + world.season.rawValue.capitalized + " · Year " + String(world.year + 1)
+    let detail = world.weather.description + "  ·  ×" + String(Int(speed)) + "  ·  " + modelStatus
+    let orchard = world.orchard.map { [$0.mostRecent] } ?? []
+    let hints =
+      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nO  Orchard & harvest book"
+    let info =
+      ([summary, detail] + orchard + residents + sites.suffix(1) + world.journal.suffix(3) + [hints])
+      .joined(separator: "\n\n")
+    if panel.string != info { panel.string = info }
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
     if !preview, let data = try? Data(contentsOf: saveURL) {
@@ -151,10 +162,13 @@ final class App: NSObject, NSApplicationDelegate {
           if panel == nil { togglePanel() }
           updatePanel()
         }
-      case "s":
-        world.proposedDesign = nil
-        world.proposal = "Orchard Cottage"
-        world.log("You suggested an orchard cottage.")
+      case "s": world.suggest()
+      case "o":
+        selectedPerson = nil
+        selectedSite = world.projects.firstIndex { $0.name == "Orchard Cottage" }
+        if panel == nil { togglePanel() }
+        updatePanel()
+        panel?.scrollToBeginningOfDocument(nil)
       case "q": NSApp.terminate(nil)
       default: break
       }
@@ -289,6 +303,16 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
         scene.sites[0].childNode(withName: design.eaves.rawValue, recursively: false) != nil)
       precondition(site.roof == design.tint)
       print("Verified scene graph for", site.name, design.eaves.rawValue, site.width)
+      for _ in 0..<48000 {
+        w.tick(0.2)
+        if !w.harvestAgenda.isEmpty { break }
+      }
+      guard !w.harvestAgenda.isEmpty, let meal = try await deliberate(w, person: nil) else {
+        exit(4)
+      }
+      w.chooseOccasion(meal.action)
+      precondition(w.orchard?.choice == meal.action)
+      print("Council harvest choice", meal.action)
       exit(0)
     } catch {
       print(error)

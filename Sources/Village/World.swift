@@ -21,6 +21,7 @@ public struct Person: Codable {
   public var plan: String?
   public var slot: Int?
   public var load: String?
+  public var basket: String?
   public var outings: [String: Int]?
   mutating func remember(_ s: String) {
     memories = Array((memories + [s]).suffix(15))
@@ -62,6 +63,7 @@ public struct World: Codable {
   public var time = 0.0
   public var day: Int { 1 + Int(time / 1200) }
   public var journal = [String]()
+  public var orchard: Orchard?
   public var gift: String?
   public var proposedDesign: Design?
   public var proposal: String?
@@ -86,7 +88,14 @@ public struct World: Codable {
     journal = Array((journal + ["Day \(day) · " + s]).suffix(100))
   }
   public mutating func give(_ item: String) {
-    gift = item
+    if orchard != nil && item == "apple seeds" {
+      orchard!.seedParcels += 1
+      orchard!.nextPlanting = time
+    } else if orchard != nil && available.isEmpty && item == "blue pigment" {
+      orchard!.pigmentParcels += 1
+    } else {
+      gift = item
+    }
     log("A parcel arrived containing " + item + ".")
   }
   public static let titles = [
@@ -97,6 +106,7 @@ public struct World: Codable {
   }
   public var options: [String] {
     Self.places.keys.sorted() + projects.filter { $0.completed != nil }.map { $0.custom }
+      + gardenChoices
   }
   mutating func finishVisit(_ p: inout Person) {
     guard let index = projects.firstIndex(where: { $0.completed != nil && $0.custom == p.activity })
@@ -156,7 +166,9 @@ public struct World: Codable {
   }
   // Fixed time steps keep travel and construction independent of the frame rate.
   public mutating func tick(_ dt: Double) {
+    let previousSecond = Int(time)
     time += dt
+    if Int(time) != previousSecond { cycleGarden() }
     if time >= nextCouncil {
       council()
       nextCouncil = time + 60
@@ -176,6 +188,7 @@ public struct World: Codable {
         p.outings![p.activity, default: 0] += 1
       }
       finishVisit(&p)
+      if p.slot == nil && !p.carrying && gardenTask(&p) { continue }
       let j = projects.count - 1
       if j >= 0 && projects[j].completed == nil {
         // Migrate carriers from saves made before material reservations.
@@ -236,6 +249,11 @@ public struct World: Codable {
         }
         let choices = fond.isEmpty || random() < 0.3 ? destinations : fond
         p.plan = choices[Int(random() * Double(choices.count))].custom
+      }
+      if p.plan == nil && (weather.drizzle > 0.22 || weather.snowfall > 0.35) && random() < 0.55 {
+        p.plan =
+          p.job == "fishing" && destinations.contains(where: { $0.isBoathouse })
+          ? "mending nets" : "baking"
       }
       let choice = p.plan ?? (random() < 0.5 ? p.job : random() < 0.8 ? p.love : "meeting")
       p.plan = nil

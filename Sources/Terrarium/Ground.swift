@@ -48,9 +48,13 @@ enum Ground {
       sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals)],
       elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
     let grass = SCNMaterial()
+    grass.name = "meadow"
     grass.lightingModel = .lambert
     grass.shaderModifiers = [
       .surface: """
+      #pragma arguments
+      float frost;
+      float russet;
       #pragma body
       float3 pt=(scn_frame.inverseViewTransform * float4(_surface.position,1)).xyz;
       float2 uv=pt.xz;
@@ -60,7 +64,9 @@ enum Ground {
       float road=1.0-smoothstep(0.29,0.51,path+0.046*mottling+0.06*grain);
       float3 meadow=mix(float3(0.06,0.121,0.036),float3(0.287,0.36,0.095),0.52+0.22*mottling+0.14*cos(1.7*uv.x));
       float3 clay=float3(0.42,0.256,0.117)*(1.0+0.08*mottling);
-      _surface.diffuse.rgb=mix(meadow,clay,road)*(0.81+0.38*grain);
+      meadow=mix(meadow,float3(0.32,0.14,0.03)*(0.77+0.17*mottling),russet*0.58);
+      float3 ground=mix(meadow,clay,road)*(0.81+0.38*grain);
+      _surface.diffuse.rgb=mix(ground,float3(0.75,0.83,0.96)*(0.93+0.055*mottling),frost*(1.0-0.64*road));
       """
     ]
     mesh.materials = [grass]

@@ -10,7 +10,9 @@ struct Choice {
 @available(macOS 26.0, *)
 func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   guard SystemLanguageModel.default.availability == .available else { return nil }
-  let choices = person == nil ? village.available : village.options
+  let harvest = person == nil && !village.harvestAgenda.isEmpty
+  let choices =
+    harvest ? village.harvestAgenda : (person == nil ? village.available : village.options)
   guard !choices.isEmpty else { return nil }
   let context: String
   if let p = person {
@@ -18,6 +20,13 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       You are \(p.name), a villager who works at \(p.job) but prefers \(p.love).
       Recent experiences: \(p.memories.suffix(4)). Friends: \(p.friends).
       You have been \(p.activity). Decide how to spend your next break.
+      """
+  } else if harvest {
+    context = """
+      The orchard is bearing fruit. Choose how to share the harvest according to the villagers' friendships and habits.
+      \(village.people.map{"\($0.name) enjoys \($0.love), and remembers \($0.memories.suffix(2))"}.joined(separator:"\n"))
+      Consider the visitor's suggestion of \(village.orchard?.suggestion ?? "nothing specific"). The market has a canopy for rain.
+      Prior gatherings: \(village.orchard?.records.suffix(2).map(\.recollection) ?? []).
       """
   } else {
     context = """
@@ -30,14 +39,16 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   }
   let request = """
     \(context)
+    Weather: \(village.weather.description). Seek shelter in heavy rain or snow when it makes sense.
+    It is \(village.season.rawValue), year \(village.year+1). The bakery has \(village.orchard?.baskets.count ?? 0) baskets of apples.
     Village events: \(village.journal.suffix(5)).
-    \(person==nil ? "Choose a project and a design that suits its users." : "Choose your next activity.")
+    \(harvest ? "Choose a harvest gathering." : person==nil ? "Choose a project and a design that suits its users." : "Choose your next activity.")
     """
   func field(_ name: String, _ options: [String]) -> DynamicGenerationSchema.Property {
     .init(name: name, schema: .init(name: name.capitalized, anyOf: options))
   }
   var fields = [field("action", choices)]
-  if person == nil {
+  if person == nil && !harvest {
     fields.append(field("trim", ["carved", "flowering", "lanterns"]))
     fields.append(field("roof", ["slate", "moss", "clay"]))
     fields.append(field("footprint", ["compact", "generous"]))
@@ -48,7 +59,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   let action = try output.value(String.self, forProperty: "action")
   guard choices.contains(action) else { return nil }
   var design: Design?
-  if person == nil {
+  if person == nil && !harvest {
     design = Design(
       tokens: try ["trim", "roof", "footprint"].map {
         try output.value(String.self, forProperty: $0)
@@ -61,8 +72,10 @@ extension App {
   func consider() {
     guard #available(macOS 26.0, *), !thinking, world.time >= nextThought else { return }
     let council =
-      !world.available.isEmpty && (world.projects.isEmpty || world.projects.last?.completed != nil)
-      && world.proposal == nil && world.nextCouncil - world.time <= 32
+      !world.harvestAgenda.isEmpty
+      || !world.available.isEmpty
+        && (world.projects.isEmpty || world.projects.last?.completed != nil)
+        && world.proposal == nil && world.nextCouncil - world.time <= 32
     let person: Person? = council ? nil : world.people[turn % world.people.count]
     if person != nil { turn += 1 }
     thinking = true
@@ -81,6 +94,8 @@ extension App {
           let index = world.people.firstIndex(where: { $0.name == name })
         {
           world.people[index].plan = choice.action
+        } else if world.harvestAgenda.contains(choice.action), snapshot.year == world.year {
+          world.chooseOccasion(choice.action)
         } else if world.available.contains(choice.action), snapshot.gift == world.gift,
           snapshot.proposal == world.proposal, world.projects.count == snapshot.projects.count
         {

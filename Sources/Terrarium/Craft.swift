@@ -7,6 +7,7 @@ extension Node {
     let size = width / Double(count)
     let shades = [tint, tint, tint, tint, tint].enumerated().map { index, hex in
       let material = SCNMaterial()
+      material.name = "shingle" + hex
       material.diffuse.contents = color(hex).blended(
         withFraction: Double(index) * 0.027, of: .white)
       material.lightingModel = .lambert
@@ -81,6 +82,7 @@ extension Landscape {
     let grove = Node()
     let greens = ["3E6857", "285248", "314E40", "638452", "546E47", "48674A"].map { c in
       let material = SCNMaterial()
+      material.name = "canopy" + c
       material.diffuse.contents = color(c)
       material.lightingModel = .lambert
       material.grain()

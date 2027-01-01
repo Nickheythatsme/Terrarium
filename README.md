@@ -20,3 +20,11 @@ Click a villager for recent memories or a new building to inspect deliveries, us
 For a repeatable boathouse screenshot and in-engine picking checks, run `swift run Terrarium --preview --landing`. This disposable scenario requests the landing and gives blue pigment. Ordinary worlds choose their own first project. The default preview uses the local rules without gifts. Neither preview reads or updates your save.
 
 Use `swift run Terrarium --preview --seconds 3850` for the developed village at dusk. The preview accepts 0–86400 elapsed seconds. Add `--timed` to measure the update loop and asynchronous Metal reflection refreshes. The reported tick interval is a CPU timer measurement, not a GPU frame rate.
+
+### Life after construction
+
+The calendar advances through four 20-minute seasons. Once Orchard Cottage opens, villagers raise trees, tend the orchard, carry picked fruit to the bakery and gather for a harvest celebration. The council can keep choosing occasions after the last construction job. In the absence of the on-device model, local rules weigh visitor suggestions and weather.
+
+Click a fruit tree or press O for the orchard ledger once construction starts. S suggests the cottage, then cycles harvest suggestions after opening. A contributes seeds for planting or grafting. B supplies blue pigment for roofs, then table linen once the village has commissioned all four buildings. The inspector shows the current season and weather.
+
+Use `swift run Terrarium --preview --seconds 2550` to inspect the first autumn and `--seconds 3850` for winter. The regular simulation tests include four eight-hour runs and a round trip through a save during harvest and supper.

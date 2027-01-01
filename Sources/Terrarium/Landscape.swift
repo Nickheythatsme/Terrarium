@@ -18,6 +18,11 @@ extension Node {
     if let shape {
       let m = SCNMaterial()
       m.diffuse.contents = color(paint)
+      if ["34594C", "516F42", "748340", "355849", "56743E", "366150", "355541", "374B37"].contains(
+        paint)
+      {
+        m.name = "canopy" + paint
+      }
       m.lightingModel = .lambert
       if shape is SCNBox && paint != "FFD487" { m.grain() }
       if paint == "FFD487" { m.emission.contents = color("FFB552") }
@@ -95,6 +100,8 @@ extension Node {
 }
 final class Landscape {
   let scene = SCNScene()
+  let harvest = HarvestScene()
+  let seasons = Seasons()
   var root: Node { scene.rootNode }
   let camera = Node()
   var skyLight: SCNLight!
@@ -264,10 +271,13 @@ final class Landscape {
       )
     }
     foliage()
+    root.addChildNode(harvest.node)
+    root.addChildNode(seasons.fall)
     millrace()
   }
   func draw(_ world: World) {
     let t = world.time
+    harvest.update(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }
     let daylight = max(0, min(1, 0.36 - 0.65 * sin(t * Double.pi / 600)))
     skyLight.intensity = 350 + daylight * 280
@@ -289,7 +299,7 @@ final class Landscape {
     water.setValue(Float(t), forKey: "phase")
     water.setValue(Float(daylight), forKey: "sun")
     wheel.eulerAngles.z = -t * 0.17
-    animatePond(t, daylight)
+    animatePond(t, world.season == .winter ? 1 : daylight)
     for (i, p) in world.people.enumerated() {
       if actors.count <= i {
         let n = root.add(0, 0, 0)
@@ -330,18 +340,33 @@ final class Landscape {
       n.eulerAngles.y = walking ? atan2(b.x - a.x, b.z - a.z) : 0
       n.childNodes[0].eulerAngles.x = stride * 0.6
       n.childNodes[1].eulerAngles.x = -stride * 0.6
+      if p.activity == "joining the table" || p.activity == "eating pie" {
+        if !walking { n.eulerAngles.y = -0.53 * (a.x + 0.9) }
+      }
       let load = n.childNodes[5]
-      if let material = p.load, p.carrying && load.name != material {
+      let cargo = p.basket == nil ? p.load : "apples"
+      if let material = cargo, load.name != material {
         load.childNodes.forEach { $0.removeFromParentNode() }
         load.cargo(material)
         load.name = material
       }
-      load.isHidden = !p.carrying
+      load.isHidden = !p.carrying && p.basket == nil
       let fishing = !walking && p.activity == "fishing"
       n.childNodes[10].isHidden = !fishing
       for j in 0...1 {
         n.childNodes[8 + j].eulerAngles.x =
-          p.carrying || fishing ? -1.23 : (j == 0 ? stride : -stride) * 0.48
+          p.carrying || p.basket != nil || fishing ? -1.23 : (j == 0 ? stride : -stride) * 0.48
+      }
+      if !walking
+        && ["picking apples", "planting a tree", "watering the orchard", "grafting a tree"]
+          .contains(p.activity)
+      {
+        n.eulerAngles.y = 1.35
+        n.eulerAngles.x = 0.29 + 0.21 * sin(t * 2)
+        n.childNodes[8].eulerAngles.x = -1.42 + 0.57 * sin(t * 3)
+        n.childNodes[9].eulerAngles.x = -1.57 - 0.33 * sin(t * 3)
+      } else {
+        n.eulerAngles.x = 0
       }
       if fishing {
         n.eulerAngles.y = 0.88
@@ -422,6 +447,7 @@ final class Landscape {
         boat.eulerAngles.z = 0.044 * sin(t * 1.4)
       }
     }
+    seasons.update(scene, world: world, stages: stages)
     reflection.refresh(scene: scene, time: t, stages: stages, aspect: aspect)
   }
 }

@@ -4,6 +4,14 @@ import Village
 extension Node {
   func cargo(_ kind: String) {
     switch kind {
+    case "apples":
+      add(0, 0, 0, SCNCone(topRadius: 0.184, bottomRadius: 0.14, height: 0.22), "C48D4E")
+      for i in 0..<5 {
+        let a = Double(i) * 1.257
+        ball(
+          cos(a) * 0.103, 0.127, sin(a) * 0.103, 0.071, 0.077, 0.071,
+          i % 2 == 0 ? "DD452B" : "F5B23D")
+      }
     case "timber": box(0, 0, 0, 0.16, 0.16, 1.6, "BC8557")
     case "rope":
       for j in 0...2 {
