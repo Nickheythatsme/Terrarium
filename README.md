@@ -143,9 +143,9 @@ Use `swift run Terrarium --preview --chat` and `swift run Terrarium --preview --
 
 ### Pennants at the landing
 
-A passenger who remembers a shared voyage can stitch a pennant at the green, take the folded cloth over the bridge and rig it at the boathouse. Each passenger gets one place on the line. The field matches their coat and the border matches the rower's. A forked tail marks the lily beds and a point marks the mill pool. Click a pennant to read about the trip, the invitation and any saved pigment on the hull. These stories survive after the voyage falls out of the recent log.
+A passenger who remembers a shared voyage can stitch a pennant at the green, take the folded cloth over the bridge and rig it at the boathouse. Each passenger gets one place on the line. The field matches their coat and the border matches the rower's. A forked tail marks the lily beds and a point marks the mill pool. When the pair saw open flowers, the guest embroiders their ivory or rose petals into the cloth. Click a pennant to read about the trip, the invitation and any saved pigment on the hull. These stories survive after the voyage falls out of the recent log.
 
-Run `swift run Terrarium --preview --pennants` for a seeded village given blue pigment and no building suggestion. Add `--stitching`, `--worker` or `--raising` to see the three stages. Use `--collection` to wait for three passengers' pennants, with `--wide` for the view from across the pond.
+Run `swift run Terrarium --preview --pennants` for a seeded village given blue pigment and no building suggestion. Add `--stitching`, `--worker` or `--raising` to see the three stages. Use `--embroidery` for a close view of a second village where Alden remembers the flowers. Use `--collection` to wait for three passengers' pennants, with `--wide` for the view from across the pond.
 
 ### Roof construction
 

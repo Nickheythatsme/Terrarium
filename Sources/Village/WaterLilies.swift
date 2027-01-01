@@ -43,15 +43,14 @@ extension World {
 extension Crossing {
   /// At halfway the skiff is alongside the inner beds. Only record flowers
   /// within view there, never blooms that appeared later on the trip home.
-  public var lilySighting: String? {
+  public var observedBlooms: [String]? {
     guard !farBank, let launch else { return nil }
     let instant = launch + duration / 2
     let stop = pose(at: instant).point
     let open = LilyBed.beds.filter {
       $0.centre.distance(stop) < 2.65 && $0.flower(at: instant) > 0.55
     }
-    guard let first = open.first else { return nil }
-    let hues = Set(open.map(\.colour)).count > 1 ? "ivory and rose" : first.colour
-    return "The \(hues) water lilies were open by the skiff."
+    guard !open.isEmpty else { return nil }
+    return Set(open.map(\.colour)).sorted()
   }
 }

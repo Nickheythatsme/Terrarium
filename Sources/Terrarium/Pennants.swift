@@ -1,6 +1,23 @@
 import SceneKit
 import Village
 
+// Half of a counted-thread pattern, read from the centre fold outwards.
+// The two rows of petals take their thread colours from the remembered bloom.
+private let lilyStitches = [
+  "i.......",
+  "ii..o...",
+  "ii.oo...",
+  "iiioo...",
+  "iiiooo.o",
+  "gii.oooo",
+  "ggii.ooo",
+  "ggiiioo.",
+  "iiiioo..",
+  "ooo...pp",
+  ".pppppp.",
+  "ppppp...",
+].map { Array($0) }
+
 extension Node {
   func foldedPennant(_ field: String, _ edge: String) {
     for j in 0...2 {
@@ -48,20 +65,50 @@ extension Node {
       let w = span * 0.168
       let h = w * 1.22
       let fork = flag.passage.turningPoint == "the lily beds"
-      // Cut the same strips for both routes, with a swallowtail for the lilies.
+      let colours = flag.passage.lilyColours
+      let embroidery = !colours.isEmpty
+      let scale = embroidery ? 2 : 1
+      let count = 12 * scale
+      var threads = [flag.field, flag.edging, "FFE3A0"]
+      if embroidery {
+        let ivory = "FFFBE0", rose = "FF91AC"
+        threads += [
+          colours.contains("ivory") ? ivory : rose,
+          colours.contains("rose") ? rose : ivory, "A0CC86", "FFAD27",
+        ]
+      }
+      // The stitches replace the cloth cells so the bloom follows the folds
+      // without a second surface that could flicker at pond distance.
       func point(_ i: Int, _ j: Int) -> SCNVector3 {
-        let u = Double(i) / 12
-        let v = Double(j) / 12
+        let u = Double(i) / Double(count)
+        let v = Double(j) / Double(count)
         let hem = fork ? 0.69 + 0.31 * abs(2 * u - 1) : 1 - 0.42 * abs(2 * u - 1)
         let drop = v < 0.5 ? v : 0.5 + (v - 0.5) * (hem - 0.5) * 2
         return SCNVector3((u - 0.5) * w, -drop * h, 0.024 * sin(10 * u + v) * v)
       }
-      var parts = Array(repeating: [SCNVector3](), count: 3)
-      for i in 0..<12 {
-        for j in 0..<12 {
-          let edge = i == 0 || i == 11 || j == 0 || j >= 10
-          let diamond = abs(2 * i - 11) + abs(2 * j - 9)
-          let tint = diamond == 4 || j == 9 ? 2 : edge || diamond < 4 ? 1 : 0
+      var parts = Array(repeating: [SCNVector3](), count: threads.count)
+      for i in 0..<count {
+        for j in 0..<count {
+          let col = i / scale, row = j / scale
+          let edge = col == 0 || col == 11 || row == 0 || row >= 10
+          var tint = row == 9 ? 2 : edge ? 1 : 0
+          if embroidery {
+            let x = i < 12 ? 11 - i : i - 12
+            let y = j - 3
+            if lilyStitches.indices.contains(y), lilyStitches[y].indices.contains(x) {
+              switch lilyStitches[y][x] {
+              case "g": tint = 6
+              case "i": tint = 3
+              case "o": tint = 4
+              case "p": tint = 5
+              default: break
+              }
+            }
+          } else {
+            let diamond = abs(2 * i - 11) + abs(2 * j - 9)
+            if diamond == 4 { tint = 2 }
+            if diamond < 4 { tint = 1 }
+          }
           let a = point(i, j)
           let b = point(i + 1, j)
           let c = point(i, j + 1)
@@ -75,8 +122,8 @@ extension Node {
           elements: [
             SCNGeometryElement(indices: vertices.indices.map(Int32.init), primitiveType: .triangles)
           ])
-        let tint = [flag.field, flag.edging, "FFE3A0"][i]
-        let part = cloth.add(0, 0, 0, geo, tint)
+        let part = cloth.add(0, 0, 0, geo, threads[i])
+        if i == 3 { part.name = "Lily embroidery" }
         let mat = geo.firstMaterial!
         mat.lightingModel = .constant
         mat.isDoubleSided = true

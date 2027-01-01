@@ -480,8 +480,9 @@ final class App: NSObject, NSApplicationDelegate {
       let lilies = CommandLine.arguments.contains("--lilies")
       let voyage = CommandLine.arguments.contains("--voyage") || companions || lilies
       let pennants = CommandLine.arguments.contains("--pennants")
+      let embroidery = pennants && CommandLine.arguments.contains("--embroidery")
       if voyage || pennants {
-        world = World(seed: 1)
+        world = World(seed: embroidery ? 2 : 1)
         world.give("blue pigment")
       }
       let boat = !voyage && CommandLine.arguments.contains("--landing")
@@ -574,7 +575,7 @@ final class App: NSObject, NSApplicationDelegate {
           for _ in 0..<144000 {
             world.tick(0.2)
             guard let trip = world.crossing, let start = trip.launch, !trip.farBank,
-              abs(world.time - start - trip.duration / 2) < 0.11, let sighting = trip.lilySighting
+              abs(world.time - start - trip.duration / 2) < 0.11, let sighting = trip.observedBlooms
             else { continue }
             print("At the beds", world.time, trip.rower, sighting)
             reached = true
@@ -661,7 +662,7 @@ final class App: NSObject, NSApplicationDelegate {
               print("Pennant", world.time, world.people[i].activity, world.people[i].name)
               break
             }
-          } else if flags.count >= wanted {
+          } else if flags.count >= wanted && (!embroidery || flags.last?.passage.lilies != nil) {
             if !CommandLine.arguments.contains("--wide") {
               land.following = world.people.firstIndex(where: { $0.name == flags.last?.maker })
             }
@@ -841,6 +842,19 @@ final class App: NSObject, NSApplicationDelegate {
           expected.append(person.name)
         }
         precondition(children == expected)
+        let line = land.sites[i].childNode(withName: "Landing line", recursively: false)!
+        for flag in flags {
+          let cloth = line.childNode(withName: flag.maker, recursively: false)!
+          let flower = cloth.childNode(withName: "Lily embroidery", recursively: false)
+          precondition((flower != nil) == !flag.passage.lilyColours.isEmpty)
+        }
+        if embroidery {
+          precondition(flags.last?.passage.lilyColours == ["ivory", "rose"])
+          let aim = line.convertPosition(SCNVector3(-0.85, -0.25, 0), to: nil)
+          land.camera.position = SCNVector3(aim.x + 0.23, aim.y - 0.15, aim.z + 1.8)
+          land.camera.look(at: aim)
+          land.camera.camera?.fieldOfView = 30
+        }
         if let actor = land.following, let task = world.people[actor].pennantWork {
           let rig = land.rigs[actor]
           switch task.phase {

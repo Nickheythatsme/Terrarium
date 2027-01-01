@@ -109,7 +109,7 @@ extension World {
     }
     let passage = Passage(
       rower: trip.rower, day: day, turningPoint: trip.stop, weather: trip.conditions ?? "Calm",
-      guest: invited, invitation: trip.reason, lilies: trip.lilySighting)
+      guest: invited, invitation: trip.reason, blooms: trip.observedBlooms)
     recordPassage(passage)
     for (i, j) in [(host, guest), (guest, host)] {
       let other = people[j].name

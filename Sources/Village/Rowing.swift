@@ -7,7 +7,22 @@ public struct Passage: Codable, Equatable {
   public let weather: String
   public var guest: String?
   public var invitation: String?
-  public var lilies: String?
+  // Older journals stored only a sentence. Preserve it across save upgrades.
+  private(set) var liliesLegacy: String?
+  public var blooms: [String]?
+  public var lilyColours: [String] {
+    if let blooms { return blooms }
+    guard let liliesLegacy else { return [] }
+    return ["ivory", "rose"].filter { liliesLegacy.contains($0) }
+  }
+  public var lilies: String? {
+    guard let blooms, !blooms.isEmpty else { return liliesLegacy }
+    return "The \(blooms.joined(separator: " and ")) water lilies were open by the skiff."
+  }
+  enum CodingKeys: String, CodingKey {
+    case rower, day, turningPoint, weather, guest, invitation, blooms
+    case liliesLegacy = "lilies"
+  }
   public var story: String {
     let sighting = lilies.map { " " + $0 } ?? ""
     if let guest {
@@ -166,7 +181,7 @@ extension World {
     if p.wait <= 0 {
       let passage = Passage(
         rower: p.name, day: day, turningPoint: trip.stop, weather: trip.conditions ?? "Calm",
-        lilies: trip.lilySighting)
+        blooms: trip.observedBlooms)
       recordPassage(passage)
       p.remember(passage.story)
       p.activity = "tying up the skiff"

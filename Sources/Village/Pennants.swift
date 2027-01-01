@@ -12,6 +12,9 @@ public struct Pennant: Codable, Equatable {
     if let lilies = passage.lilies { text += " " + lilies }
     if let invitation = passage.invitation { text += " " + invitation }
     text += " On day \(stitched), \(maker) stitched their two coat colours into a pennant."
+    if !passage.lilyColours.isEmpty {
+      text += " \(maker) embroidered the lilies they saw that day."
+    }
     if let raised { text += " It went up on day \(raised)." }
     return text
   }

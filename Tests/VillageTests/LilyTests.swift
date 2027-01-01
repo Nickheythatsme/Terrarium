@@ -8,6 +8,9 @@ func testLilies() throws {
     precondition(bed.growth(at: 3700) == 0 && bed.flower(at: 3700) == 0)
     precondition(bed.growth(at: 200) == bed.growth(at: 5000))
   }
+  let old = #"{"rower":"Kit","day":6,"turningPoint":"the lily beds","weather":"Clear","lilies":"The rose water lilies were open by the skiff."}"#
+  let saved = try JSONDecoder().decode(Passage.self, from: Data(old.utf8))
+  precondition(saved.lilyColours == ["rose"])
   var town = World(seed: 1)
   town.give("blue pigment")
   var choseRoute = false
@@ -44,6 +47,7 @@ func testLilies() throws {
       $0.centre.distance(trip.pose(at: t).point) < 2.65 && $0.flower(at: t) > 0.55
     }
     precondition(open.isEmpty == (passage.lilies == nil))
+    precondition(passage.lilyColours == Set(open.map(\.colour)).sorted())
     if open.isEmpty {
       passedBuds = true
     } else {

@@ -68,12 +68,12 @@ final class BakeShop {
       places.append(slot)
     }
     shelf.addChildNode(jar)
-    jar.position = SCNVector3(-0.159, 0.805, 1.707)
+    jar.position = SCNVector3(-0.159, 0.805, 1.851)
     jar.add(0, -0.024, 0, SCNCylinder(radius: 0.093, height: 0.19), "B0744A")
     jar.ball(0, 0.07, 0, 0.106, 0.043, 0.102, "FFE1AD")
     jar.add(0, 0.044, 0, SCNTorus(ringRadius: 0.095, pipeRadius: 0.012), "93432C")
     jar.box(0, -0.024, 0.093, 0.094, 0.068, 0.009, "F8DAA1")
-    shelf.box(-0.156, 0.66, 1.698, 0.267, 0.047, 0.283, "804B28")
+    shelf.box(-0.156, 0.66, 1.773, 0.267, 0.047, 0.433, "804B28")
     shelf.addChildNode(steam)
     for _ in 0..<6 { steam.haze(0, 0, 0, 0.18, "FFE7B4", 0.15) }
     awning()
@@ -92,12 +92,12 @@ final class BakeShop {
       let stripe = canvas.add(x, 2.046, 1.034)
       for j in 0..<8 {
         let u = (Double(j) + 0.5) / 8
-        let y = -0.318 * u - 0.062 * sin(u * Double.pi)
+        let y = -0.198 * u - 0.052 * sin(u * Double.pi)
         let segment = stripe.box(0, y, u * 0.92, 0.244, 0.034, 0.136, tone)
-        segment.eulerAngles.x = atan((0.318 + 0.062 * Double.pi * cos(u * Double.pi)) / 0.92)
+        segment.eulerAngles.x = atan((0.198 + 0.052 * Double.pi * cos(u * Double.pi)) / 0.92)
       }
-      stripe.box(0, -0.362, 0.922, 0.242, 0.113, 0.034, tone)
-      stripe.ball(0, -0.407, 0.922, 0.121, 0.069, 0.018, tone)
+      stripe.box(0, -0.242, 0.922, 0.242, 0.113, 0.034, tone)
+      stripe.ball(0, -0.287, 0.922, 0.121, 0.069, 0.018, tone)
       for part in stripe.childNodes {
         part.geometry?.firstMaterial?.emission.contents = color(i % 2 == 0 ? "8A3520" : "BB9064")
       }

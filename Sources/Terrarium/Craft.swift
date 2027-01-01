@@ -70,16 +70,21 @@ extension Node {
         srgbRed: tint.redComponent * 0.69, green: tint.greenComponent * 0.42,
         blue: tint.blueComponent * 0.23, alpha: 1)
     }
-    let lantern = add(-1.094, 1.185, 1.205)
-    lantern.box(0, 0, 0, 0.155, 0.265, 0.146, "FFD487")
-    for y in [-0.147, 0.147] { lantern.box(0, y, 0, 0.237, 0.045, 0.225, "4C3124") }
-    lantern.add(0, 0.221, 0, SCNTorus(ringRadius: 0.065, pipeRadius: 0.018), "734529").eulerAngles
-      .x = .pi / 2
-    lantern.haze(0, 0, 0.15, 1.65, "FFB54D", 0.22)
-    lantern.box(0, 0.317, -0.065, 0.046, 0.045, 0.434, "442D20")
+    // A forged bracket brings the light clear of the eaves and the climbing vine.
+    let lantern = add(-1.111, 1.22, 1.409)
+    lantern.box(0, 0, 0, 0.179, 0.236, 0.17, "FFD487")
+    lantern.box(0, -0.133, 0, 0.24, 0.045, 0.222, "382419")
+    lantern.box(0, 0.129, 0, 0.291, 0.041, 0.27, "33231D")
+    let cap = SCNCone(topRadius: 0.046, bottomRadius: 0.182, height: 0.088)
+    cap.radialSegmentCount = 8
+    lantern.add(0, 0.193, 0, cap, "59331F")
+    lantern.ball(0, 0.246, 0, 0.044, 0.045, 0.044, "DB9638")
+    lantern.box(0, 0.303, -0.187, 0.045, 0.045, 0.504, "34251B")
+    lantern.box(0, 0.263, 0, 0.036, 0.088, 0.036, "34251B")
     for side in [-1.0, 1] {
-      lantern.box(side * 0.078, 0, 0.078, 0.016, 0.284, 0.018, "553526")
+      lantern.box(side * 0.089, 0, 0.09, 0.031, 0.256, 0.029, "31211B")
     }
+    lantern.haze(0, 0, 0.16, 1.51, "FFB54D", 0.34)
     let wall = box(-1.218, 0.935, 0.968, 0.554, 1.485, 0.074, "EDC98F")
     wall.geometry?.firstMaterial?.limewash()
     wall.geometry?.firstMaterial?.emission.contents = color("8E4F23")
@@ -133,6 +138,36 @@ extension Node {
       box(0.59, y, 1.407, 1.538, 0.062, 0.47, "6B3720")
       box(0.59, y + 0.01, 1.65, 1.564, 0.03, 0.031, "CA8952")
     }
+    // The starter bay spans one loaf. A low basket arch shelters the other three.
+    // Align the tenon with the gap between the live shelf slots.
+    for (left, right, rise) in [(-0.168, 0.233, 0.212), (0.233, 1.348, 0.151)] {
+      let half = (right - left) / 2
+      let path = NSBezierPath()
+      path.move(to: NSPoint(x: -half, y: 0.086))
+      path.line(to: NSPoint(x: -half, y: -rise))
+      for i in 0...24 {
+        let a = Double(i) * .pi / 24
+        path.line(to: NSPoint(x: -(half - 0.035) * cos(a), y: rise * (sin(a) - 1)))
+      }
+      path.line(to: NSPoint(x: half, y: -rise))
+      path.line(to: NSPoint(x: half, y: 0.086))
+      path.close()
+      let arch = SCNShape(path: path, extrusionDepth: 0.091)
+      arch.chamferRadius = 0.006
+      add(left + half, 1.563, 1.661, arch, "67391F").geometry?.firstMaterial?.emission.contents =
+        color("3F2013")
+    }
+    for x in [-0.168, 0.233, 1.348] {
+      let width = x == 0.233 ? 0.061 : 0.091
+      box(x, 1.051, 1.661, width, 0.898, 0.101, "62361F")
+      box(x - width * 0.29, 1.051, 1.715, 0.012, 0.844, 0.012, "BE7644")
+      for y in [0.669, 1.362] {
+        box(x, y, 1.664, width + 0.045, 0.063, 0.135, "754125")
+        ball(x, y, 1.735, 0.017, 0.017, 0.011, "D79B49")
+      }
+    }
+    box(0.59, 0.606, 1.63, 1.637, 0.069, 0.145, "522D1A")
+    box(0.59, 0.639, 1.701, 1.668, 0.024, 0.04, "BE7845")
     haze(0.63, 1.04, 1.68, 2.31, "FF9E28", 0.12)
     haze(-0.46, 0.18, 1.47, 1.81, "FFAA40", 0.076)
   }
