@@ -1,0 +1,126 @@
+import Foundation
+
+public struct Point: Codable, Equatable {
+    public var x,z: Double
+    public init(_ x: Double,_ z: Double) { self.x=x; self.z=z }
+    public func distance(_ p: Point) -> Double { hypot(x-p.x,z-p.z) }
+}
+public struct Person: Codable {
+    public let name, job, love, coat: String
+    public var position: Point
+    public var destination: Point
+    public var activity = "wandering"
+    public var wait = 0.0
+    public var carrying = false
+    public var memories = [String]()
+    public var friends = [String:Int]()
+    public var plan: String?
+    mutating func remember(_ s:String) {
+        memories = Array((memories+[s]).suffix(15))
+    }
+}
+public struct Project: Codable {
+    public var name, reason, roof: String
+    public var site: Point
+    public var pieces = 0
+    public var builders = [String]()
+    public var completed: Int?
+    public var width: Double
+    public var story: String {
+        reason + (builders.isEmpty ? "" : "\nBuilt by " + builders.joined(separator:", ")) + (completed.map{" · Day \($0)"} ?? "")
+    }
+}
+public struct World: Codable {
+    public static let timber = Point(-8,0)
+    public static let places = ["fishing":Point(-4,3),"gardening":Point(3,-0.1),"baking":Point(-1,-1),"woodworking":timber,"walking":Point(7,0),"meeting":Point(-2,0)]
+    public var people: [Person]
+    public var projects = [Project]()
+    public var time = 0.0
+    public var day: Int { 1 + Int(time/1200) }
+    public var journal = [String]()
+    public var gift: String?
+    public var proposal: String?
+    public var nextCouncil = 45.0
+    public var seed: UInt64
+    public init(seed:UInt64 = .random(in:1...UInt64.max)) {
+        self.seed=seed
+        people = [("Alden","woodworking","fishing","B65833"),("Elowen","gardening","walking","829638"),("Bram","baking","meeting","EAAC42"),("Kit","fishing","woodworking","477785"),("Rose","gardening","meeting","BB5261")].enumerated().map { i,v in
+            let p = Point(Double(i*2-5),0)
+            return Person(name:v.0,job:v.1,love:v.2,coat:v.3,position:p,destination:p)
+        }
+    }
+    mutating func random() -> Double {
+        seed = seed &* 6364136223846793005 &+ 1442695040888963407
+        return Double(seed >> 11)/9007199254740992
+    }
+    public mutating func log(_ s:String) { journal=Array((journal+["Day \(day) · "+s]).suffix(100)) }
+    public mutating func give(_ item:String) {
+        gift=item
+        log("A parcel arrived containing "+item+".")
+    }
+    public static let titles = ["Reed Boathouse","Orchard Cottage","Lantern Workshop","Honeysuckle Lodge"]
+    public var available: [String] { Self.titles.filter { title in !projects.contains{$0.name == title} } }
+    mutating func council() {
+        guard projects.last?.completed != nil || projects.isEmpty, !available.isEmpty else {return}
+        let preferred = gift == "apple seeds" ? "Orchard Cottage" : "Reed Boathouse"
+        let title = [proposal,preferred].compactMap{$0}.first(where:available.contains) ?? available[0]
+        let index = Self.titles.firstIndex(of:title)!
+        let site = [Point(7,1),Point(-9,-4),Point(9,-5),Point(1,-6)][index]
+        let reason = ["Kit wants a dry place to mend the nets.","Elowen wants a home beside the fruit trees.","Alden needs room for an apprentice.","Rose dreams of hosting long summer suppers."][index]
+        let color = gift == "blue pigment" ? "386B89" : ["924733","586575","636545"][Int(random()*3)]
+        projects.append(Project(name:title,reason:reason+(gift.map{" The village set aside your "+$0+" for this project."} ?? ""),roof:color,site:site,width:2.3+random()*0.8))
+        log("Work begins on "+title+". "+reason)
+        gift=nil; proposal=nil
+    }
+    // Fixed time steps keep travel and construction independent of the frame rate.
+    public mutating func tick(_ dt:Double) {
+        time += dt
+        if time >= nextCouncil { council(); nextCouncil=time+60 }
+        for i in people.indices {
+            var p=people[i]
+            defer { people[i]=p }
+            let d=p.position.distance(p.destination)
+            if d>0.001 {
+                let step=min(1,dt*(p.carrying ? 0.64 : 0.92)/d)
+                p.position.x += (p.destination.x-p.position.x)*step
+                p.position.z += (p.destination.z-p.position.z)*step
+                continue
+            }
+            p.wait -= dt
+            if p.wait>0 {continue}
+            let j=projects.count-1
+            if j>=0 && projects[j].completed == nil {
+                if p.activity=="collecting timber" {
+                    p.carrying=true; p.activity="hauling timber"
+                    p.destination=Point(projects[j].site.x,projects[j].site.z+1.15)
+                    p.wait=2; continue
+                }
+                if p.carrying {
+                    p.carrying=false
+                    projects[j].pieces+=1
+                    if !projects[j].builders.contains(p.name) { projects[j].builders.append(p.name) }
+                    p.remember("Helped build "+projects[j].name)
+                    if projects[j].pieces==16 {
+                        projects[j].completed=day
+                        log(projects[j].name+" is ready.")
+                        nextCouncil=time+240
+                    }
+                    p.activity="building"; p.wait=5; continue
+                }
+                let reserved=people.filter{$0.carrying || $0.activity=="collecting timber"}.count
+                if (p.job=="woodworking" || p.love=="woodworking" || random()<0.14) && projects[j].pieces+reserved<16 {
+                    p.activity="collecting timber"; p.destination=Self.timber; p.wait=3; continue
+                }
+            }
+            for other in people where other.name != p.name && other.position.distance(p.position)<0.9 {
+                p.friends[other.name,default:0]+=1
+                p.remember("Talked with "+other.name+" while "+p.activity)
+            }
+            let choice=p.plan ?? (random()<0.5 ? p.job : random()<0.8 ? p.love : "meeting")
+            p.plan=nil; p.activity=choice
+            p.destination=Self.places[choice] ?? Point(0,0)
+            p.destination.x += random()*0.7-0.35
+            p.wait=8+random()*22
+        }
+    }
+}
