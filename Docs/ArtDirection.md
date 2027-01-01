@@ -43,3 +43,9 @@ The woodwork belongs to the timber load. Leave dark recesses until the glazing a
 ### Supper plates
 
 Run the lodge rehearsal above with `--plates`, then add `--reunion` to wait for a later year. Both rehearsals let villagers choose their own activities. Compare the dates in the log with the three dishes in view. Look for the apple stalk above the fruit, the coloured rim, paired brass clips and a gold star on the returning plate. Keep the complete lower edge of every dish clear of the stone footing and any bench. The window box should still read as a planter, with flowers rising above the rail.
+
+### The bow of the skiff
+
+Run `swift run Terrarium --preview --voyage --bow` to follow the first voyage. The only intervention in this rehearsal is a parcel of blue pigment. Add `--logbook` to pick the carving and check its account against the visible leaf count, or `--moored` to inspect it between the dock piles. The lantern needs a warm core with the brass guard legible against it. Grain should follow the hull through the turn. Keep the horizon steady while the stem rises and falls.
+
+Check the moving reflections with `--voyage --bow --timed`, then compare the scale of the skiff and oars in `--voyage --wide` against the pier and waterwheel. Recheck the original pond at dusk with `--fishing --waiting --wide`.

@@ -372,7 +372,7 @@ public struct World: Codable {
           p.job == "woodworking" || p.love == "woodworking" || random() < 0.14
         {
           let material = projects[j].supplies[slot]
-          if material == "timber" && !reserveTimber(&p) {
+          if (material == "timber" || material == "blue hull planks") && !reserveTimber(&p) {
             p.activity = "waiting for timber"
             p.wait = 4
             continue

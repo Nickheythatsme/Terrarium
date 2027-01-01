@@ -94,6 +94,9 @@ extension World {
       add(load.day, "Wood for the skiff", delivery)
     }
     if let opening = site.completed {
+      if let mark = site.bowMark {
+        add(opening, "The mark on the bow", mark.story)
+      }
       let launch = hull?.installedBy.map { "\($0) launched the skiff." } ?? "The skiff was ready."
       add(opening, "Reed Boathouse opens", launch)
     }

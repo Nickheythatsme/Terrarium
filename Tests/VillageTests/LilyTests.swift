@@ -66,13 +66,15 @@ func testLilies() throws {
 
 func testReturnTrip() throws {
   // Simulate both an unflowered first crossing and a remembered display.
-  try returnTrip(seed: 4, maker: "Alden", originalBlooms: [])
-  try returnTrip(seed: 14, maker: "Elowen", originalBlooms: [])
-  try returnTrip(seed: 19, maker: "Alden", originalBlooms: ["ivory", "rose"])
-  try returnTrip(seed: 39, maker: "Bram", originalBlooms: [])
+  try returnTrip(seed: 37, maker: "Alden", originalBlooms: [])
+  try returnTrip(seed: 46, maker: "Elowen", originalBlooms: [])
+  try returnTrip(seed: 22, maker: "Alden", originalBlooms: ["ivory", "rose"])
+  try returnTrip(seed: 39, maker: "Bram", originalBlooms: [], kitEarnsOars: true)
 }
 
-private func returnTrip(seed: UInt64, maker: String, originalBlooms: [String]) throws {
+private func returnTrip(
+  seed: UInt64, maker: String, originalBlooms: [String], kitEarnsOars: Bool = false
+) throws {
   var town = World(seed: seed)
   town.give("blue pigment")
   var refused = false
@@ -121,7 +123,7 @@ private func returnTrip(seed: UInt64, maker: String, originalBlooms: [String]) t
       precondition(original.time < sequel.time && !original.text.contains("crossed oars"))
       precondition(sequel.text.contains("ivory and rose") && sequel.text.contains("Kit"))
       let memory = saved.recollection(for: saved.people.first { $0.name == maker }!)
-      if seed == 39 {
+      if kitEarnsOars {
         // This outing also earns Kit the right to row, the last entry on this tick.
         precondition(entries.last?.time == sequel.time && memory?.contains("Kit can take the oars") == true)
       } else {

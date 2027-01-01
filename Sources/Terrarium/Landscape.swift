@@ -172,7 +172,7 @@ final class Landscape {
   private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
   private var atWorkshop = false
   var following: Int? { didSet { if following != nil { viewMode = .pond } } }
-  enum ViewMode { case pond, landing, building, bench, lilies, brook, nest, mill }
+  enum ViewMode { case pond, landing, building, bench, lilies, brook, nest, mill, skiff }
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
@@ -737,7 +737,29 @@ final class Landscape {
       if following == nil { framePond() }
       reflection.nextTime = -1
     }
-    if viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest || viewMode == .mill {
+    if viewMode == .skiff, let skiff {
+      if detailView != .skiff { reflection.nextTime = -1 }
+      detailView = .skiff
+      tracked = nil
+      trackedBuild = nil
+      atLanding = false
+      foregroundBranches.isHidden = true
+      // Follow the keel but keep the horizon level as the boat rocks.
+      let yaw = skiff.eulerAngles.y
+      let centre = skiff.worldPosition
+      func along(_ x: CGFloat, _ y: CGFloat, _ z: CGFloat) -> SCNVector3 {
+        SCNVector3(centre.x + x * cos(yaw) + z * sin(yaw), y, centre.z + z * cos(yaw) - x * sin(yaw))
+      }
+      let eye = along(2.55, 0.98, 2.38)
+      let aim = along(0, 0.34, 0.86)
+      let up = SCNVector3(0, 1, 0), front = SCNVector3(0, 0, -1)
+      camera.position = eye
+      camera.look(at: aim, up: up, localFront: front)
+      reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+      reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z), up: up, localFront: front)
+      camera.camera?.fieldOfView = 25
+      reflection.eye.camera?.fieldOfView = 25
+    } else if viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest || viewMode == .mill {
       if detailView != viewMode {
         detailView = viewMode
         tracked = nil
@@ -929,7 +951,7 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? trackingDistance : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : doorstep && trackedBuild != "Reed Boathouse" ? 4.7 : 10
+      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? trackingDistance : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : viewMode == .skiff ? 3 : doorstep && trackedBuild != "Reed Boathouse" ? 4.7 : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position
@@ -939,6 +961,7 @@ final class Landscape {
       reflection.eye.camera?.fieldOfView = field
     }
     seasons.update(scene, world: world, stages: stages)
-    reflection.refresh(scene: scene, time: t, stages: stages, aspect: aspect)
+    reflection.refresh(scene: scene, time: t, stages: stages, aspect: aspect,
+      trackingBoat: viewMode == .skiff && world.crossing?.launch != nil)
   }
 }

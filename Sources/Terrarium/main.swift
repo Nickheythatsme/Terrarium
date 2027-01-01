@@ -46,7 +46,7 @@ final class App: NSObject, NSApplicationDelegate {
     let args = Set(CommandLine.arguments)
     if args.contains("--bench") { return World(seed: 608) }
     if args.contains("--pennants") {
-      return World(seed: args.contains("--paired") ? 4 : args.contains("--embroidery") ? 14 : 1)
+      return World(seed: args.contains("--paired") ? 37 : args.contains("--embroidery") ? 28 : 1)
     }
     if !args.isDisjoint(with: ["--voyage", "--companions", "--lilies"]) { return World(seed: 1) }
     let inputs = CommandLine.arguments
@@ -103,7 +103,10 @@ final class App: NSObject, NSApplicationDelegate {
   var selectedBakery = false
   var selectedPennant: String?
   var selectedBench = false
-  var selectedSite: Int? { didSet { selectedPennant = nil; selectedBench = false } }
+  var selectedSkiff = false
+  var selectedSite: Int? {
+    didSet { selectedPennant = nil; selectedBench = false; selectedSkiff = false }
+  }
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
     closeChronicle()
@@ -150,6 +153,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
         if current === land.harvest.node {
           selectedSite = world.projects.firstIndex { $0.name == "Orchard Cottage" }
+          break
+        }
+        if current.name == "skiff", let index = world.projects.firstIndex(where: { $0.isBoathouse && $0.completed != nil }) {
+          selectedSite = index
+          selectedSkiff = true
           break
         }
         if current.parent?.name == "Landing line", let maker = current.name,
@@ -212,6 +220,10 @@ final class App: NSObject, NSApplicationDelegate {
     holder.drawsBackground = false
     holder.wantsLayer = true
     holder.layer?.cornerRadius = 14
+    holder.layer?.masksToBounds = true
+    holder.layer?.backgroundColor = color("1E201D").withAlphaComponent(0.96).cgColor
+    holder.layer?.borderWidth = 1
+    holder.layer?.borderColor = color("EDC384").withAlphaComponent(0.29).cgColor
     let text = NSTextView(frame: holder.bounds)
     text.isVerticallyResizable = true
     text.autoresizingMask = [.width]
@@ -220,8 +232,8 @@ final class App: NSObject, NSApplicationDelegate {
     scroll = holder
     text.isEditable = false
     text.isSelectable = false
-    text.textContainerInset = NSSize(width: 16, height: 12)
-    text.backgroundColor = NSColor.black.withAlphaComponent(0.78)
+    text.textContainerInset = NSSize(width: 18, height: 18)
+    text.backgroundColor = color("1E201D").withAlphaComponent(0.96)
     text.textColor = .white
     text.font = NSFont.systemFont(ofSize: 14)
     text.wantsLayer = true
@@ -235,12 +247,12 @@ final class App: NSObject, NSApplicationDelegate {
     if selectedPier {
       let book = (world.fishery ?? Fishery()).history
       let text = "MILLPOND    /    Fishing book\n\n" + book + "\n\nI  Close"
-      if panel.string != text { panel.string = text }
+      panel.displayRecord(text)
       return
     }
     if selectedMill, let mill = world.mill {
       let text = "MILLPOND    /    The watermill\n\n" + mill.history + "\n\nI  Close"
-      if panel.string != text { panel.string = text }
+      panel.displayRecord(text)
       return
     }
     if selectedBakery, let shop = world.bakery {
@@ -248,18 +260,36 @@ final class App: NSObject, NSApplicationDelegate {
         "MILLPOND    /    The bakery\n\n"
         + "Flour for \(world.mill?.flour ?? 0) loaves · M  Mill book\n\n" + shop.ledger
         + "\n\nR  Send sourdough starter    I  Close"
-      if panel.string != text { panel.string = text }
+      panel.displayRecord(text)
       return
     }
     if selectedHive, let garden = world.meadow {
       let text =
         "MILLPOND    /    The bee garden\n\n" + garden.almanac
         + "\n\nW  Send wildflower seeds    I  Close"
-      if panel.string != text { panel.string = text }
+      panel.displayRecord(text)
       return
     }
     if let index = selectedSite {
       let site = world.projects[index]
+      if selectedSkiff {
+        var lines = ["REED BOATHOUSE\nThe skiff", world.crossing?.description ?? "Tied up at the slip"]
+        if let mark = site.bowMark {
+          lines.append(mark.story)
+          if let plan = site.commission, plan.sponsorColour != nil {
+            lines.append("The inset matches " + plan.sponsor + "’s coat.")
+          }
+        }
+        if let paint = site.commission?.savedPaint, let source = site.commission?.paintSource {
+          lines.append("Your " + paint.label + " coloured the roof of " + source + ". The builders saved enough for these planks.")
+        }
+        if let note = site.hullMemory { lines.append(note.story) }
+        if let last = site.passages?.last { lines.append("Last voyage\n" + last.story) }
+        lines.append("X  Skiff view    T  Read the story    I  Close")
+        let text = lines.joined(separator: "\n\n")
+        panel.displayRecord(text)
+        return
+      }
       if selectedBench {
         let inlays = world.benchGifts.map(\.story)
         let visits = (world.benchVisits ?? []).reversed().filter {
@@ -269,7 +299,7 @@ final class App: NSObject, NSApplicationDelegate {
         let text = (["BROOKSIDE    /    Alden’s bench", "Each diamond matches a friend’s coat."]
           + inlays + ["Recent visits"] + (visits.isEmpty ? ["Waiting for the first visitor."] : visits)
           + ["N  Bench view    I  Close"]).joined(separator: "\n\n")
-        if panel.string != text { panel.string = text }
+        panel.displayRecord(text)
         return
       }
       if let maker = selectedPennant, let flag = site.pennants?.first(where: { $0.maker == maker })
@@ -284,7 +314,7 @@ final class App: NSObject, NSApplicationDelegate {
             + ". The centre matches " + maker + "’s coat, the border " + flag.passage.rower + "’s.",
           colour, "I  Close",
         ].compactMap { $0 }.joined(separator: "\n\n")
-        if panel.string != words { panel.string = words }
+        panel.displayRecord(words)
         return
       }
       let projects = world.people.flatMap { $0.life?.made ?? [] }.filter { $0.place == site.name }
@@ -295,7 +325,7 @@ final class App: NSObject, NSApplicationDelegate {
         + (projects.isEmpty ? "" : "\n\n" + projects.joined(separator: "\n"))
         + (garden.isEmpty ? "" : "\n\nHARVEST BOOK\n\n" + garden)
         + "\n\nI  Close"
-      if panel.string != description { panel.string = description }
+      panel.displayRecord(description)
       return
     }
     if let index = selectedPerson {
@@ -323,7 +353,7 @@ final class App: NSObject, NSApplicationDelegate {
         ]
         + friends
         + Array(p.memories.suffix(5)) + ["I  Close"]).joined(separator: "\n\n")
-      if panel.string != description { panel.string = description }
+      panel.displayRecord(description)
       return
     }
     let residents = world.people.map { p in
@@ -353,7 +383,7 @@ final class App: NSObject, NSApplicationDelegate {
       ([summary, detail, "K  Village chronicle    T  Boathouse story"] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
       .joined(separator: "\n\n")
-    if panel.string != info { panel.string = info }
+    panel.displayRecord(info)
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
     if !preview {
@@ -512,6 +542,11 @@ final class App: NSObject, NSApplicationDelegate {
         if world.projects.contains(where: { $0.shelf != nil }) || world.people.contains(where: { $0.shelfTask?.phase == .fitting }) {
           land.following = nil
           land.viewMode = land.viewMode == .nest ? .pond : .nest
+        }
+      case "x":
+        if world.projects.contains(where: { $0.isBoathouse && $0.completed != nil }) {
+          land.following = nil
+          land.viewMode = land.viewMode == .skiff ? .pond : .skiff
         }
       case "l":
         if world.projects.contains(where: { $0.isBoathouse }) {
@@ -1448,6 +1483,32 @@ final class App: NSObject, NSApplicationDelegate {
           world.crossing?.launch != nil && world.projects[slot].commission?.savedPaint != nil)
         precondition(hull.childNode(withName: "dyed strake", recursively: true) != nil)
         precondition(abs(hull.worldPosition.x - world.boatPose!.point.x) < 0.002)
+        guard let mark = world.projects[slot].bowMark else { preconditionFailure("Unmarked skiff") }
+        precondition(hull.childNode(withName: "Bow mark", recursively: false) != nil)
+        precondition(hull.childNode(withName: "Skiff lantern", recursively: false) != nil)
+        print("Bow", mark.story)
+        if CommandLine.arguments.contains("--bow") {
+          view.key?("x")
+          land.draw(world)
+          precondition(land.viewMode == .skiff)
+          let start = land.camera.position
+          for _ in 0..<5 { world.tick(0.1) }
+          land.draw(world)
+          precondition(abs(land.camera.position.x - start.x) > 0.01)
+          precondition(abs(land.camera.position.y + land.reflection.eye.position.y + 0.46) < 0.001)
+          view.zoom?(log(2))
+          land.draw(world)
+          precondition(land.camera.camera!.fieldOfView < 15)
+          view.key?("x")
+          land.draw(world)
+          precondition(land.viewMode == .pond && land.navigation.zoom == 1)
+          if CommandLine.arguments.contains("--moored") {
+            while world.crossing != nil { world.tick(0.1) }
+          }
+          view.key?("x")
+          if CommandLine.arguments.contains("--inlay") { view.zoom?(log(1.85)) }
+          land.draw(world)
+        }
       }
       let landingBook = CommandLine.arguments.contains("--story")
       let reading = landingBook || CommandLine.arguments.contains("--chronicle")
@@ -1491,7 +1552,7 @@ final class App: NSObject, NSApplicationDelegate {
             "Ticks", samples.count, "median interval", samples.sorted()[samples.count / 2],
             "p95 update ms", updates.sorted()[updates.count * 95 / 100], "reflections",
             land.reflection.displayed)
-          if land.following == nil {
+          if land.following == nil && land.viewMode == .pond {
             precondition(
               land.reflection.displayed < 35, "Stationary pond camera refreshing too frequently")
           }
@@ -1501,14 +1562,27 @@ final class App: NSObject, NSApplicationDelegate {
         if thanks || tip || (paintTalk && !reading && land.following != nil) { precondition(!subtitle.isHidden) }
         let scene = view.snapshot()
         var snapshot = scene
-        if let book = reading ? (chronicle as NSView?) : (subtitle.isHidden ? nil : subtitle) {
+        let showSkiff = CommandLine.arguments.contains("--logbook")
+        if land.viewMode == .skiff, !reading, !timed {
+          let slot = world.projects.firstIndex { $0.isBoathouse }!
+          let hull = land.sites[slot].childNode(withName: "skiff", recursively: false)!
+          let point = view.projectPoint(hull.convertPosition(SCNVector3(0, 0.465, 1.34), to: nil))
+          inspect(NSPoint(x: point.x, y: point.y))
+          precondition(selectedSkiff && panel?.string.contains(world.projects[slot].bowMark!.story) == true)
+          if let paint = world.projects[slot].commission?.savedPaint {
+            precondition(panel?.string.contains(paint.label) == true)
+          }
+          if !showSkiff { togglePanel() }
+        }
+        let overlay: NSView? = showSkiff ? scroll : (subtitle.isHidden ? nil : subtitle)
+        if let book = reading ? (chronicle as NSView?) : overlay {
           book.layoutSubtreeIfNeeded()
           let rep = book.bitmapImageRepForCachingDisplay(in: book.bounds)!
           book.cacheDisplay(in: book.bounds, to: rep)
           let combined = NSImage(size: view.bounds.size)
           combined.lockFocus()
           scene.draw(in: view.bounds)
-          rep.draw(in: book.frame)
+          rep.draw(in: book.frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
           combined.unlockFocus()
           snapshot = combined
           if reading { view.key?(landingBook ? "t" : "k") }
@@ -1710,6 +1784,7 @@ final class App: NSObject, NSApplicationDelegate {
       case .lilies: focus = LilyBed.beds[0].centre
       case .building: focus = land.buildingIndex(in: world).map { world.projects[$0].site }
       case .nest: focus = world.projects.first(where: { $0.isBoathouse })?.shelfPost
+      case .skiff: focus = world.boatPose?.point ?? Point(8, 2.04)
       case .landing: focus = Point(8, 1)
       }
       sounds?.update(world, focus: focus, following: land.following, speed: speed,

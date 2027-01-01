@@ -79,6 +79,7 @@ extension Project {
           + design.eaves.rawValue + " trim")
     }
     if let plates { lines.append(contentsOf: plates.reversed().map(\.story)) }
+    if let bowMark { lines.append(bowMark.story) }
     if let frontStory { lines.append(frontStory) }
     if let shelf { lines.insert(shelf.history, at: min(2, lines.count)) }
     if let addition { lines.insert(addition.history, at: min(2, lines.count)) }

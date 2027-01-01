@@ -21,6 +21,9 @@ extension World {
   public func hullMemory(for person: Person) -> String? {
     guard let note = projects.first(where: { $0.isBoathouse })?.hullMemory,
       note.sailor == person.name || note.carrier == person.name else { return nil }
+    if let mark = projects.first(where: { $0.isBoathouse })?.bowMark {
+      return note.story + " " + mark.story
+    }
     return note.story
   }
 

@@ -17,6 +17,10 @@ Press **K** to open the village chronicle. Read about the first boat trip, the t
 
 Press **T** for the illustrated story of Reed Boathouse. The drawing follows construction and the book grows as the village changes. Read who backed the building, which trout inspired the carving, where your pigment went and who took the first voyage. When someone who has sailed in the skiff meets the carrier of the blue planks, the two may talk about the roof the paint came from. They both remember it once the reply is finished. The book keeps their words even after the chronicle moves on. T or Esc closes it. K switches to the village chronicle.
 
+Once the skiff is launched, press **X** to follow the bow. Drag or zoom to see the lantern and the brass leaves. Press X again or Esc to return to the pond. Click the skiff to read its logbook, including the current outing, the last completed trip and the origin of the boards. Press I to close it.
+
+Count the leaves to find the hazel stool the wood came from, numbered 1–4. Old yard stock earns a plain crest. The inset takes its colour from the sponsor’s coat. Even when leftover pigment supplies the blue, the carrier has to reserve a length of wood and fetch it from the yard. Older skiffs without a timber record retain an unmarked bow.
+
 Try `swift run Terrarium --preview --voyage --story` for a village that received pigment and chose the landing independently. To see the villagers talk, use `--preview --voyage --paint-talk` and add `--reply` for the answer. Use `--preview --voyage --seconds 3150 --story --last-page` to read the exchange later. Compare with `--preview --landing --story` for a suggested landing with fresh roof paint.
 
 Run `swift run Terrarium --preview --pennants --paired --chronicle` and then repeat with `--resume-paired --wide` to see a return voyage after relaunch. The preview uses its own store in .build.
@@ -203,7 +207,7 @@ In a later year, a passenger who learned to row may invite their original rower 
 
 Run `swift run Terrarium --preview --pennants --paired` to watch for the first return in a village given blue pigment. This writes a separate preview save to `.build/paired-preview.json`. Repeat with `--resume-paired` to inspect the same landing in a fresh process.
 
-Run `swift run Terrarium --preview --pennants` for a seeded village given blue pigment and no building suggestion. Add `--stitching`, `--worker` or `--raising` to see the three stages. Use `--embroidery` for a close view of a second village where Bram remembers the flowers. Use `--collection` to wait for three passengers' pennants, with `--wide` for the view from across the pond.
+Run `swift run Terrarium --preview --pennants` for a seeded village given blue pigment and no building suggestion. Add `--stitching`, `--worker` or `--raising` to see the three stages. Use `--embroidery` for a close view of a second village where Rose remembers the flowers. Use `--collection` to wait for three passengers' pennants, with `--wide` for the view from across the pond.
 
 ### Roof construction
 

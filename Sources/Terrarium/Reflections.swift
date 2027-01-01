@@ -25,7 +25,7 @@ final class Reflection {
     texture.wrapT = .clamp
     renderer.pointOfView = eye
   }
-  func refresh(scene: SCNScene, time: Double, stages: [Int], aspect: Double) {
+  func refresh(scene: SCNScene, time: Double, stages: [Int], aspect: Double, trackingBoat: Bool) {
     if let pending {
       guard pending.status == .completed || pending.status == .error else { return }
       if pending.status == .completed {
@@ -74,6 +74,6 @@ final class Reflection {
     }
     lastStage = stages
     lastAspect = aspect
-    nextTime = time + 0.32
+    nextTime = time + (trackingBoat ? 0.085 : 0.32)
   }
 }

@@ -11,7 +11,7 @@ final class ChronicleView: NSView {
   private let brass = color("EDC384")
   private let paper = color("E1D7C4")
 
-  private static func serif(_ size: CGFloat, weight: NSFont.Weight = .regular) -> NSFont {
+  static func serif(_ size: CGFloat, weight: NSFont.Weight = .regular) -> NSFont {
     let base = NSFont.systemFont(ofSize: size, weight: weight)
     guard let face = base.fontDescriptor.withDesign(.serif) else { return base }
     return NSFont(descriptor: face, size: size) ?? base

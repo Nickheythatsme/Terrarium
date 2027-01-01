@@ -203,6 +203,11 @@ extension Landscape {
         float2 offset=w.xz-boat.xy;
         float aft=-dot(offset,fwd);
         float side=abs(dot(offset,float2(fwd.y,-fwd.x)));
+        // The narrow waterline pinches in where the stem rises.
+        float line=side-0.16+0.24*aft*aft+0.008*ripple;
+        float bowFoam=(1.0-smoothstep(0.01,0.054+pixelWidth,abs(line)))
+          *smoothstep(-0.89,-0.64,aft)*(1.0-smoothstep(-0.26,0.66,aft));
+        col+=strength*bowFoam*(0.68+0.19*choppy+0.12*ripple)*float3(0.29,0.42,0.45);
         float crest=side-0.37-0.34*aft+0.034*ripple;
         float wake=(1.0-smoothstep(0.0,0.12,abs(crest)))*smoothstep(-0.86,0.0,aft)*(1.0-smoothstep(0.1,2.84,aft));
         float ring=length(float2(side-1.35,aft+0.05));
