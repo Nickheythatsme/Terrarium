@@ -21,6 +21,8 @@ public struct Person: Codable {
   public var friends = [String: Int]()
   public var plan: String?
   public var slot: Int?
+  public var additionTask: AdditionTask?
+  public var upstairs: Upstairs?
   public var load: String?
   public var packet: Parcel?
   public var honey: Honey?
@@ -31,6 +33,9 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var addition: Addition?
+  public var regulars: [String: Int]?
+  public var wetVisits: [String: Int]?
   public var name, reason, roof: String
   public var site: Point
   public var pieces = 0
@@ -60,6 +65,8 @@ public struct Project: Codable {
   }
 }
 public struct World: Codable {
+  public var petition: Petition?
+  public var nextAddition: Double?
   public static let timber = Point(-8, 0)
   public static let places = [
     "fishing": Point(-4, 4.85), "gardening": Point(3, -0.1), "baking": Point(-1, -1),
@@ -107,13 +114,19 @@ public struct World: Codable {
   }
   public var options: [String] {
     Self.places.keys.sorted() + projects.filter { $0.completed != nil }.map { $0.custom }
-      + gardenChoices
+      + gardenChoices + rooms
   }
   mutating func finishVisit(_ p: inout Person) {
     guard let index = projects.firstIndex(where: { $0.completed != nil && $0.custom == p.activity })
     else { return }
     let count = (projects[index].visits ?? 0) + 1
     projects[index].visits = count
+    if projects[index].regulars == nil { projects[index].regulars = [:] }
+    projects[index].regulars![p.name, default: 0] += 1
+    if weather.drizzle > 0.15 || weather.snowfall > 0.15 {
+      if projects[index].wetVisits == nil { projects[index].wetVisits = [:] }
+      projects[index].wetVisits![p.name, default: 0] += 1
+    }
     if count == 1 {
       log(
         p.name + " was the first to spend time " + p.activity + " at " + projects[index].name + ".")
@@ -175,6 +188,7 @@ public struct World: Codable {
         time, trees: orchard?.trees ?? [], clear: clear,
         sowing: people.contains { $0.packet != nil })
       updateNeedsAndFriendships()
+      if Int(time) % 10 == 0 { discussAdditions() }
     }
     if time >= nextCouncil {
       council()
@@ -188,7 +202,9 @@ public struct World: Codable {
           p.life!.settled = 0
           if p.slot != nil || p.activity == "building" {
             p.life!.intention = "Helping with " + (projects.last?.name ?? "construction")
-          } else if p.life!.intention == people[i].life?.intention && p.life!.promise == nil {
+          } else if p.additionTask == nil && p.upstairs == nil
+            && p.life!.intention == people[i].life?.intention && p.life!.promise == nil
+          {
             p.life!.intention = p.activity.capitalized
           }
         }
@@ -201,6 +217,14 @@ public struct World: Codable {
       p.wait -= dt
       if p.wait > 0 { continue }
       if sail(&p) { continue }
+      if p.additionTask != nil {
+        advanceAddition(&p)
+        continue
+      }
+      if p.upstairs != nil {
+        useRoom(&p)
+        continue
+      }
       if Self.places[p.activity] != nil {
         if p.outings == nil { p.outings = [:] }
         p.outings![p.activity, default: 0] += 1
@@ -213,6 +237,8 @@ public struct World: Codable {
       if p.slot == nil && !p.carrying && tendMeadow(&p) { continue }
       if p.slot == nil && !p.carrying && gardenTask(&p) { continue }
       if p.slot == nil && !p.carrying && personalChoice(&p) { continue }
+      if p.slot == nil && !p.carrying && (helpBuild(&p) || visitRoom(&p)) { continue }
+      if let plan = p.plan, rooms.contains(plan) { p.plan = nil }
       let j = projects.count - 1
       if j >= 0 && projects[j].completed == nil {
         // Migrate carriers from saves made before material reservations.

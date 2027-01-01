@@ -50,3 +50,11 @@ Press W to send wildflower seeds. In spring and summer a gardener can collect a 
 Click the hive, a bee or a flower bed, or press H, for the garden ledger. The baker can bring a jar of honey to the bakery for apple pies. Its flowers, gardeners and visitor parcels stay in the harvest record. Try `swift run Terrarium --preview --honey` for the feast, or add `--seconds 850 --follow Alden` for a close view of the spring planting.
 
 Spring flights to mature apple trees increase the number of apples set that year, up to twelve per tree. The orchard ledger records each tree’s most recent picker and crop. The bakery still measures recipe quantities in baskets.
+
+### Upstairs
+
+From the second spring, regular visitors can petition for an upstairs room. Each building has two possible uses. The designer weighs their own visits, weather, friendships and craft preferences. The on-device model can choose the use, trim, roofing and footprint. Local rules take over if no valid answer arrives in 96 village seconds.
+
+Neighbours collect supplies one load at a time and install beams, decking, a gable, tiles, optional glazing, a ladder and furniture. Residents can then climb up to spend time there. Click the building to read the proposal, delivery history and first use. Each of the four buildings currently supports one addition.
+
+Run `swift run Terrarium --preview --rooms` to see a resident upstairs and check the stage geometry. Add `--seconds 9803` for a spring view of the mature village.

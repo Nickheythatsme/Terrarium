@@ -151,12 +151,16 @@ final class App: NSObject, NSApplicationDelegate {
       world.crossing.map {
         [$0.rower + ($0.launch == nil ? " is heading to the skiff" : " is rowing to " + $0.stop)]
       } ?? []
+    let building =
+      world.petition.map { [$0.caseForChange] } ?? world.renovation?.addition.map {
+        [$0.room.rawValue.capitalized + " · " + $0.progress]
+      } ?? []
     let stock = world.waitingParcels.isEmpty ? [] : ["In store · " + world.inventory]
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
       "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
     let info =
-      ([summary, detail] + voyage + stock + orchard + residents + sites.suffix(1)
+      ([summary, detail] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
       .joined(separator: "\n\n")
     if panel.string != info { panel.string = info }
@@ -261,6 +265,30 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       for _ in 0..<ticks { world.tick(0.1) }
+      if CommandLine.arguments.contains("--rooms") {
+        if !CommandLine.arguments.contains("--seconds") {
+          for _ in 0..<150000 {
+            world.tick(0.1)
+            if world.rooms.count == 4
+              && world.people.contains(where: { $0.upstairs?.ascent(at: world.time) == 1 })
+            {
+              break
+            }
+          }
+          precondition(world.rooms.count == 4)
+        }
+        print("Room preview", world.time)
+        for project in world.projects {
+          if let job = project.addition {
+            print(job.room.rawValue, job.petition.author, job.progress)
+          }
+        }
+        for person in world.people {
+          if let stay = person.upstairs {
+            print(person.name, stay.site, stay.ascent(at: world.time))
+          }
+        }
+      }
       if let i = CommandLine.arguments.firstIndex(of: "--follow"),
         i + 1 < CommandLine.arguments.count
       {
@@ -277,6 +305,18 @@ final class App: NSObject, NSApplicationDelegate {
       }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      if CommandLine.arguments.contains("--rooms") {
+        for (i, site) in world.projects.enumerated() {
+          guard let job = site.addition else { continue }
+          let room = land.sites[i].childNode(withName: job.room.rawValue, recursively: false)!
+          precondition(room.childNodes.map { $0.name! } == Array(job.steps.prefix(job.loads.count)))
+        }
+        for (i, p) in world.people.enumerated() where p.upstairs?.ascent(at: world.time) == 1 {
+          let id = world.projects.firstIndex { $0.name == p.upstairs!.site }!
+          let point = land.sites[id].convertPosition(land.actors[i].worldPosition, from: nil)
+          precondition(abs(point.y - 1.82) < 0.001 && abs(point.x) < 0.001)
+        }
+      }
       if voyage && ticks == 22840 {
         let slot = world.projects.firstIndex { $0.isBoathouse }!
         let hull = land.sites[slot].childNode(withName: "skiff", recursively: false)!
@@ -408,6 +448,23 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
       w.chooseOccasion(meal.action)
       precondition(w.orchard?.choice == meal.action)
       print("Council harvest choice", meal.action)
+      for _ in 0..<58000 {
+        if w.petition != nil { break }
+        w.tick(0.2)
+      }
+      guard let request = w.petition,
+        let architect = w.people.first(where: { $0.name == request.author }),
+        let selection = try await deliberate(w, person: architect), let design = selection.design,
+        let room = Room(rawValue: selection.action),
+        w.accept(request, room: room, design: design, fromModel: true)
+      else { exit(5) }
+      for _ in 0..<4000 { w.tick(0.2) }
+      scene.draw(w)
+      let index = w.projects.firstIndex { $0.name == request.site }!
+      precondition(
+        w.projects[index].addition?.finished != nil
+          && scene.sites[index].childNode(withName: room.rawValue, recursively: false) != nil)
+      print("Verified", architect.name, room.rawValue, design.tint)
       exit(0)
     } catch {
       print(error)

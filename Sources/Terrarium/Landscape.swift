@@ -343,6 +343,66 @@ final class Landscape {
     stream?.setValue(Float(t), forKey: "flow")
     spill?.setValue(Float(t), forKey: "clockTime")
     animatePond(t, world.season == .winter ? 1 : daylight)
+    for (i, b) in world.projects.enumerated() {
+      if sites.count <= i {
+        sites.append(
+          root.add(b.site.x, b.isBoathouse ? 0 : Ground.height(b.site.x, b.site.z) - 0.03, b.site.z)
+        )
+        if b.name == "Honeysuckle Lodge" { sites[i].scale.y = 1.21 }
+        if b.name == "Lantern Workshop" { sites[i].scale.y = 1.16 }
+        if b.name == "Orchard Cottage" {
+          sites[i].scale = SCNVector3(0.79, 0.81, 0.84)
+          sites[i].eulerAngles.y = 0.12
+        }
+        stages.append(-1)
+      }
+      let detail = b.changes?.count ?? 0
+      let signature =
+        1024 * (b.addition.map { $0.loads.count + 1 } ?? 0) + b.pieces + detail + 32
+        * (b.deliveries?.count ?? 0)
+      if stages[i] != signature {
+        sites[i].childNodes.forEach { $0.removeFromParentNode() }
+        if b.isBoathouse {
+          sites[i].boatHouse(b)
+        } else {
+          sites[i].house(b.width, b.roof, b.pieces)
+          if b.pieces >= 14 { sites[i].frontage(b.width, false) }
+          if b.pieces > 0 { sites[i].box(0, -0.42, 0, b.width, 0.89, 2, "817571") }
+          if b.pieces >= 12 && (b.name == "Honeysuckle Lodge" || b.name == "Lantern Workshop") {
+            sites[i].loft(b.roof, wide: b.name == "Honeysuckle Lodge", glazed: b.pieces >= 14)
+          }
+        }
+        for (k, d) in (b.deliveries ?? []).filter({ $0.slot >= b.pieces }).enumerated() {
+          sites[i].add(-0.7, 0.25 + Double(k) * 0.2, 0.65).cargo(d.material)
+        }
+        let site = sites[i]
+        site.personalize(b)
+        site.upperRoom(b)
+        if detail >= 1 { site.box(-1.03, 1.32, 1.06, 0.15, 0.24, 0.16, "FFD487") }
+        if detail >= 2 {
+          for j in 0..<17 {
+            site.ball(
+              b.width / 2 + sin(Double(j)) * 0.11, Double(j) * 0.1, 1, 0.14, 0.12, 0.1,
+              j % 4 == 0 ? "DA6C79" : "679458")
+          }
+        }
+        if detail >= 3 {
+          site.box(0.71, 0.26, 1.49, 0.96, 0.07, 0.29, "BC8052")
+          for x in [0.32, 1.1] { site.box(x, 0.12, 1.49, 0.08, 0.25, 0.18, "8A532F") }
+        }
+        if detail >= 4 {
+          for j in 0..<13 {
+            site.ball(
+              Double(j) * 0.19 - 1.14, 1.74 - 0.15 * sin(Double(j) * 0.26), 1.35, 0.044, 0.052,
+              0.05, "FFD487")
+          }
+        }
+        stages[i] = signature
+      }
+      if b.isBoathouse, let boat = sites[i].childNode(withName: "skiff", recursively: false) {
+        boat.floatSkiff(world, site: b.site)
+      }
+    }
     for (i, p) in world.people.enumerated() {
       if rigs.count <= i {
         let rig = Villager(p)
@@ -354,6 +414,11 @@ final class Landscape {
         root.addChildNode(rig.root)
       }
       rigs[i].animate(p, world, i)
+      if let visit = p.upstairs, visit.entered != nil,
+        let index = world.projects.firstIndex(where: { $0.name == visit.site })
+      {
+        rigs[i].climb(visit, at: t, site: sites[index], project: world.projects[index])
+      }
       if i < 5 {
         earth.geometry?.firstMaterial?.setValue(
           NSValue(scnVector3: actors[i].position), forKey: "resident" + String(i))
@@ -390,63 +455,6 @@ final class Landscape {
     if following != nil {
       camera.position = SCNVector3(target.x, 7.15 + target.y, 24 + target.z)
       reflection.eye.position = SCNVector3(target.x, -7.61 - target.y, 24 + target.z)
-    }
-    for (i, b) in world.projects.enumerated() {
-      if sites.count <= i {
-        sites.append(
-          root.add(b.site.x, b.isBoathouse ? 0 : Ground.height(b.site.x, b.site.z) - 0.03, b.site.z)
-        )
-        if b.name == "Honeysuckle Lodge" { sites[i].scale.y = 1.21 }
-        if b.name == "Lantern Workshop" { sites[i].scale.y = 1.16 }
-        if b.name == "Orchard Cottage" {
-          sites[i].scale = SCNVector3(0.79, 0.81, 0.84)
-          sites[i].eulerAngles.y = 0.12
-        }
-        stages.append(-1)
-      }
-      let detail = b.changes?.count ?? 0
-      let signature = b.pieces + detail + 32 * (b.deliveries?.count ?? 0)
-      if stages[i] != signature {
-        sites[i].childNodes.forEach { $0.removeFromParentNode() }
-        if b.isBoathouse {
-          sites[i].boatHouse(b)
-        } else {
-          sites[i].house(b.width, b.roof, b.pieces)
-          if b.pieces >= 14 { sites[i].frontage(b.width, false) }
-          if b.pieces > 0 { sites[i].box(0, -0.42, 0, b.width, 0.89, 2, "817571") }
-          if b.pieces >= 12 && (b.name == "Honeysuckle Lodge" || b.name == "Lantern Workshop") {
-            sites[i].loft(b.roof, wide: b.name == "Honeysuckle Lodge", glazed: b.pieces >= 14)
-          }
-        }
-        for (k, d) in (b.deliveries ?? []).filter({ $0.slot >= b.pieces }).enumerated() {
-          sites[i].add(-0.7, 0.25 + Double(k) * 0.2, 0.65).cargo(d.material)
-        }
-        let site = sites[i]
-        site.personalize(b)
-        if detail >= 1 { site.box(-1.03, 1.32, 1.06, 0.15, 0.24, 0.16, "FFD487") }
-        if detail >= 2 {
-          for j in 0..<17 {
-            site.ball(
-              b.width / 2 + sin(Double(j)) * 0.11, Double(j) * 0.1, 1, 0.14, 0.12, 0.1,
-              j % 4 == 0 ? "DA6C79" : "679458")
-          }
-        }
-        if detail >= 3 {
-          site.box(0.71, 0.26, 1.49, 0.96, 0.07, 0.29, "BC8052")
-          for x in [0.32, 1.1] { site.box(x, 0.12, 1.49, 0.08, 0.25, 0.18, "8A532F") }
-        }
-        if detail >= 4 {
-          for j in 0..<13 {
-            site.ball(
-              Double(j) * 0.19 - 1.14, 1.74 - 0.15 * sin(Double(j) * 0.26), 1.35, 0.044, 0.052,
-              0.05, "FFD487")
-          }
-        }
-        stages[i] = signature
-      }
-      if b.isBoathouse, let boat = sites[i].childNode(withName: "skiff", recursively: false) {
-        boat.floatSkiff(world, site: b.site)
-      }
     }
     seasons.update(scene, world: world, stages: stages)
     reflection.refresh(scene: scene, time: t, stages: stages, aspect: aspect)

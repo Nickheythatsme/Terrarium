@@ -142,6 +142,24 @@ final class Villager {
     ring.position = SCNVector3(0, -0.813, 1.44)
     ring.add(0, 0, 0, SCNTorus(ringRadius: 0.46, pipeRadius: 0.009), "ABC8D6")
   }
+  func climb(_ visit: Upstairs, at time: Double, site: Node, project: Project) {
+    let f = visit.ascent(at: time)
+    let high = min(1, f / 0.78)
+    let across = max(0, (f - 0.78) / 0.22)
+    let x = project.ladderOffset * (1 - across)
+    let top = site.convertPosition(SCNVector3(x, 1.82, 2.34 - 0.57 * across), to: root.parent)
+    let base = root.position
+    root.position = SCNVector3(
+      base.x + (top.x - base.x) * high, base.y + (top.y - base.y) * high,
+      base.z + (top.z - base.z) * high)
+    root.eulerAngles.y = Double.pi * (1 - across) + site.eulerAngles.y
+    for j in 0...1 {
+      let step = sin(f * 34) * (j == 0 ? 1.0 : -1.0)
+      arms[j].eulerAngles.x = (-2.15 + 0.64 * step) * (1 - across) - 0.56 * across
+      legs[j].eulerAngles.x = (-0.49 + 0.43 * step) * (1 - across)
+      knees[j].eulerAngles.x = (0.54 - 0.42 * step) * (1 - across)
+    }
+  }
   func animate(_ p: Person, _ world: World, _ index: Int) {
     let a = p.position
     let b = p.nextStep
@@ -159,7 +177,8 @@ final class Villager {
     let fishing = !walking && p.activity == "fishing"
     let working =
       !walking
-      && (p.activity.hasPrefix("making a ") || ["woodworking", "building"].contains(p.activity))
+      && (p.additionTask?.phase == .installing || p.activity.hasPrefix("making a ")
+        || ["woodworking", "building"].contains(p.activity))
     let tending =
       !walking
       && [
@@ -175,7 +194,7 @@ final class Villager {
     } else if tending {
       turn = 1.35
     } else if working {
-      turn = -0.64
+      turn = p.additionTask == nil ? -0.64 : Double.pi
     } else if !walking && !resting,
       let peer = world.people.filter({
         $0.name != p.name && $0.position.distance(a) < 1

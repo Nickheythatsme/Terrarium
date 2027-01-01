@@ -23,6 +23,23 @@ extension Node {
       }
       for z in [-0.46, 0.46] { box(0, 0, z, 0.22, 0.203, 0.039, "DBAD75") }
     case "timber": box(0, 0, 0, 0.16, 0.16, 1.6, "BC8557")
+    case "lanterns":
+      box(0, 0, 0, 0.127, 0.183, 0.127, "FFD487")
+      for s in [-1.0, 1] {
+        box(0, s * 0.102, 0, 0.166, 0.036, 0.166, "52352A")
+        for k in [-1.0, 1] { box(s * 0.063, 0, k * 0.063, 0.014, 0.197, 0.014, "614432") }
+      }
+      add(0, 0.15, 0, SCNTorus(ringRadius: 0.046, pipeRadius: 0.009), "D09B53").eulerAngles.x =
+        Double.pi / 2
+    case "tea set":
+      box(0, -0.069, 0, 0.33, 0.018, 0.213, "AC6939")
+      ball(0, 0, 0, 0.076, 0.068, 0.076, "7AA6A2")
+      ball(0, 0.069, 0, 0.047, 0.021, 0.047, "E5E5CC")
+      for s in [-1.0, 1] {
+        add(
+          s * 0.114, -0.031, 0.05, SCNCone(topRadius: 0.039, bottomRadius: 0.025, height: 0.067),
+          "F4E7D0")
+      }
     case "rope":
       for j in 0...2 {
         add(0, Double(j) * 0.046, 0, SCNTorus(ringRadius: 0.15, pipeRadius: 0.032), "D7B480")

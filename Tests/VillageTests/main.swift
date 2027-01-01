@@ -341,3 +341,52 @@ for (i, tree) in autumn.trees.enumerated() {
       && tree.pickedYear == meadowWorld.year)
 }
 print("Pollination and recorded harvest agree", autumn.trees.compactMap(\.lastCrop))
+
+func testUpperRooms() throws {
+  var town = World(seed: 403)
+  var phases = Set<String>()
+  var selected = false
+  for _ in 0..<78000 {
+    town.tick(0.2)
+    if let brief = town.petition, !selected {
+      let site = town.projects.first { $0.name == brief.site }!
+      precondition(brief.visits >= 3 && site.regulars?[brief.author] == brief.visits)
+      let style = Design(eaves: .flowering, roof: .clay, span: .compact)
+      let wrong = Room.allCases.first { $0.site != brief.site }!
+      precondition(!town.accept(brief, room: wrong, design: style, fromModel: true))
+      precondition(town.accept(brief, room: brief.choices[1], design: style, fromModel: true))
+      precondition(!town.accept(brief, room: brief.choices[0], design: style, fromModel: true))
+      selected = true
+    }
+    var restore = false
+    for person in town.people {
+      if let task = person.additionTask {
+        let job = town.renovation!.addition!
+        precondition(job.loads.count == task.slot)
+        if task.phase == .hauling {
+          precondition(person.carrying && person.load == job.supplies[task.slot])
+        }
+        if phases.insert(task.phase.rawValue).inserted { restore = true }
+      }
+      if let visit = person.upstairs, (0.4...0.6).contains(visit.ascent(at: town.time)),
+        phases.insert("climbing").inserted
+      {
+        restore = true
+      }
+    }
+    if restore { town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town)) }
+  }
+  print("Upstairs", town.rooms, phases)
+  precondition(selected && town.rooms.count == 4 && phases.count == 4)
+  precondition(town.projects.filter { $0.addition?.modelChoice == true }.count == 1)
+  for site in town.projects {
+    let job = site.addition!
+    precondition(
+      job.loads.map(\.material) == job.supplies
+        && job.loads.map(\.slot) == Array(job.supplies.indices))
+    precondition(
+      job.firstUse != nil && !job.users.isEmpty && site.history.contains(job.petition.caseForChange)
+    )
+  }
+}
+try testUpperRooms()

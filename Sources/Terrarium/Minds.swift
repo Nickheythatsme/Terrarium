@@ -11,11 +11,23 @@ struct Choice {
 func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   guard SystemLanguageModel.default.availability == .available else { return nil }
   let harvest = person == nil && !village.harvestAgenda.isEmpty
+  let brief = person.flatMap { p in village.petition.flatMap { $0.author == p.name ? $0 : nil } }
   let choices =
-    harvest ? village.harvestAgenda : (person.map { village.options(for: $0) } ?? village.available)
+    brief?.choices.map(\.rawValue)
+    ?? (harvest
+      ? village.harvestAgenda : (person.map { village.options(for: $0) } ?? village.available))
   guard !choices.isEmpty else { return nil }
   let context: String
-  if let p = person {
+  if let p = person, let brief {
+    context = """
+      You are \(p.name). You work at \(p.job), enjoy \(p.love), and favour \(p.taste).
+      \(p.selfPortrait)
+      \(brief.caseForChange)
+      You remember \(p.memories.suffix(4)). Your neighbours use this building for \(village.projects.first{$0.name==brief.site}?.custom ?? "company").
+      Choose a room for your neighbours upstairs and specify its appearance. Consider local craft traditions and weather.
+      \(brief.choices.map{$0.rawValue + " for " + $0.pastime + ($0.glazed ? " behind glass":" in the open air")}.joined(separator:"\n"))
+      """
+  } else if let p = person {
     context = """
       You are \(p.name), a villager who works at \(p.job) but prefers \(p.love).
       \(p.selfPortrait)
@@ -45,13 +57,13 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
     Weather: \(village.weather.description). Seek shelter in heavy rain or snow when it makes sense.
     It is \(village.season.rawValue), year \(village.year+1). The bakery has \(village.orchard?.baskets.count ?? 0) baskets of apples.
     Village events: \(village.journal.suffix(5)).
-    \(harvest ? "Choose a harvest gathering." : person==nil ? "Choose a project and a design that suits its users." : "Choose your next activity.")
+    \(brief != nil ? "Choose an upstairs room, its trim, roof and footprint." : harvest ? "Choose a harvest gathering." : person==nil ? "Choose a project and a design that suits its users." : "Choose your next activity.")
     """
   func field(_ name: String, _ options: [String]) -> DynamicGenerationSchema.Property {
     .init(name: name, schema: .init(name: name.capitalized, anyOf: options))
   }
   var fields = [field("action", choices)]
-  if person == nil && !harvest {
+  if brief != nil || (person == nil && !harvest) {
     fields.append(field("trim", ["carved", "flowering", "lanterns"]))
     fields.append(field("roof", ["slate", "moss", "clay"]))
     fields.append(field("footprint", ["compact", "generous"]))
@@ -62,7 +74,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   let action = try output.value(String.self, forProperty: "action")
   guard choices.contains(action) else { return nil }
   var design: Design?
-  if person == nil && !harvest {
+  if brief != nil || (person == nil && !harvest) {
     design = Design(
       tokens: try ["trim", "roof", "footprint"].map {
         try output.value(String.self, forProperty: $0)
@@ -79,7 +91,8 @@ extension App {
       || !world.available.isEmpty
         && (world.projects.isEmpty || world.projects.last?.completed != nil)
         && world.proposal == nil && world.nextCouncil - world.time <= 32
-    let person: Person? = council ? nil : world.people[turn % world.people.count]
+    let designer = world.people.first { $0.name == world.petition?.author }
+    let person: Person? = council ? nil : designer ?? world.people[turn % world.people.count]
     if person != nil { turn += 1 }
     thinking = true
     nextThought = world.time + 48
@@ -93,7 +106,11 @@ extension App {
           modelStatus = "Routine decisions"
           return
         }
-        if let name = choice.resident,
+        if let request = snapshot.petition, choice.resident == request.author {
+          guard let room = Room(rawValue: choice.action), let design = choice.design,
+            world.accept(request, room: room, design: design, fromModel: true)
+          else { return }
+        } else if let name = choice.resident,
           let index = world.people.firstIndex(where: { $0.name == name })
         {
           world.people[index].plan = choice.action

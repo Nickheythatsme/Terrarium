@@ -129,7 +129,8 @@ extension World {
     let here = people.indices.filter { i in
       let p = people[i]
       return (p.life?.settled ?? 0) >= 4 && p.position.distance(p.destination) < 0.01 && p.wait > 0
-        && p.slot == nil && p.activity != "rowing" && p.activity != "resting"
+        && p.upstairs == nil && p.additionTask == nil && p.slot == nil && p.activity != "rowing"
+        && p.activity != "resting"
         && p.activity != "eating pie" && p.basket == nil
     }
     var involved = Set<Int>()
@@ -255,7 +256,8 @@ extension World {
         let dist = p.position.distance(other.destination)
         return other.name != p.name && other.activity != "resting"
           && other.position.distance(other.destination) < 0.01 && other.wait > dist / 0.92 + 6
-          && other.slot == nil && abs(other.position.z) < 0.95
+          && other.upstairs == nil && other.additionTask == nil && other.slot == nil
+          && abs(other.position.z) < 0.95
       }
       if let friend = candidates.max(by: {
         p.friends[$0.name, default: 0] < p.friends[$1.name, default: 0]

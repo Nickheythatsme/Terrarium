@@ -62,6 +62,7 @@ extension Project {
         "Village design · " + design.span.rawValue + " footprint, " + finish + " roof, "
           + design.eaves.rawValue + " trim")
     }
+    if let addition { lines.insert(addition.history, at: min(2, lines.count)) }
     let loads = deliveries ?? []
     if !loads.isEmpty {
       let grouped = Dictionary(grouping: loads, by: { $0.worker })
@@ -102,7 +103,7 @@ extension Project {
 extension World {
   public static let depot = [
     "timber": timber, "blue hull planks": timber, "stone": Point(-5, 0), "glass": Point(-1, -1),
-    "rope": Point(-4, 1),
+    "lanterns": Point(8.77, -2.92), "tea set": Point(-1, -1), "rope": Point(-4, 1),
     "shingles": Point(-7, 0), "plaster": Point(-5, 0), "flowers": Point(3, -0.1),
   ]
   public func interest(_ title: String) -> String {
