@@ -27,3 +27,15 @@ Check the mill at two scales. In the fishing view the grain loft window should s
 Use Kit’s blue cap and gold scarf as a silhouette check against the angler in Millpond.png. At pond scale, Rose’s bow, Elowen’s straw brim, Bram’s pleated toque and Alden’s leather peak should still distinguish the other residents. At arm’s length, check the welt on each boot, woven hems, coat fastenings, the blush across the cheeks and the fingers around each tool.
 
 Compare `--preview --chat` with `--preview --chat --reply` at the timber rack. Each neighbour should look at the other’s face. Watch for the hammer turning at the wrist as its owner lifts a free hand. Repeat with `--preview --swallow-talk` and `--reply` by the bridge. These checks project both heads into the actual view, test for obstructions, verify speech and gaze and sample each blink. Keep the low rail out of the way of the close camera. Check `--preview --coppice` and `--preview --grinding` whenever the mill or its rack moves.
+
+### At the doorstep
+
+Keep the pond-level silhouettes legible as you move closer. Check the doorway against the height of the villager on the step, the lit panes against the colour of the plaster and the edges of the projecting bay against the flower box. Watch for roofs between the camera and the upper terrace. Verify the actual G view, zoom reset and return to the pond in each of these rehearsals.
+
+```
+swift run Terrarium --preview --eaves flowering --cottage --moss --stable --front
+swift run Terrarium --preview --eaves lanterns --lodge --generous --clay --round --front
+swift run Terrarium --preview --eaves carved --workshop --panelled --front
+```
+
+The woodwork belongs to the timber load. Leave dark recesses until the glazing arrives. The sponsor’s paint and the supporting neighbour’s accent should stay visible through later changes in fashion and friendship.

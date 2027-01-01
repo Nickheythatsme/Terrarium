@@ -78,6 +78,7 @@ extension Project {
         "Village design · " + design.span.rawValue + " footprint, " + finish + " roof, "
           + design.eaves.rawValue + " trim")
     }
+    if let frontStory { lines.append(frontStory) }
     if let shelf { lines.insert(shelf.history, at: min(2, lines.count)) }
     if let addition { lines.insert(addition.history, at: min(2, lines.count)) }
     let loads = deliveries ?? []
@@ -262,7 +263,9 @@ public struct Design: Codable, Equatable {
   public let eaves: Eaves
   public let roof: Roof
   public let span: Span
-  public init(eaves: Eaves, roof: Roof, span: Span) {
+  public let door: FrontPlan.Door?
+  public init(eaves: Eaves, roof: Roof, span: Span, door: FrontPlan.Door? = nil) {
+    self.door = door
     self.eaves = eaves
     self.roof = roof
     self.span = span

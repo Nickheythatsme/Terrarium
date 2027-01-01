@@ -484,6 +484,17 @@ final class App: NSObject, NSApplicationDelegate {
           land.following = nil
           land.viewMode = land.viewMode == .bench ? .pond : .bench
         }
+      case "g":
+        if land.doorstep {
+          land.doorstep = false
+        } else if let i = (panel == nil ? land.buildingIndex(in: world) : selectedSite),
+          world.projects.indices.contains(i), !world.projects[i].isBoathouse
+        {
+          land.following = nil
+          land.watchBuild = true
+          land.pinnedBuild = i
+          land.doorstep = true
+        }
       case "j":
         if !world.projects.isEmpty {
           land.following = nil
@@ -612,7 +623,8 @@ final class App: NSObject, NSApplicationDelegate {
           : args.contains("--lodge") ? "Honeysuckle Lodge" : "Reed Boathouse"
         world.proposedDesign = Design(eaves: trim,
           roof: args.contains("--clay") ? .clay : args.contains("--moss") ? .moss : .slate,
-          span: args.contains("--generous") ? .generous : .compact)
+          span: args.contains("--generous") ? .generous : .compact,
+          door: FrontPlan.Door.allCases.first { args.contains("--" + $0.rawValue) })
       }
       let boat = !voyage && CommandLine.arguments.contains("--landing")
       if CommandLine.arguments.contains("--landing-pan") {
@@ -685,6 +697,15 @@ final class App: NSObject, NSApplicationDelegate {
           guard site.pieces >= 11 && checked.insert(site.pieces).inserted else { continue }
           land.draw(world)
           let fitted = site.pieces + (site.installation == nil ? 0 : 1)
+          if !site.isBoathouse {
+            precondition(site.frontPlan != nil)
+            for prefix in ["Door", "Window"] {
+              for (stage, suffix) in [(13, " joinery"), (14, " glazing")] {
+                let parts = land.sites[0].childNodes { node, _ in node.name == prefix + suffix }
+                precondition(parts.count == (fitted >= stage ? 1 : 0))
+              }
+            }
+          }
           let detail = land.sites[0].childNode(withName: trim.rawValue, recursively: false)
           precondition((detail != nil) == (fitted >= 13))
           if let detail {
@@ -736,6 +757,29 @@ final class App: NSObject, NSApplicationDelegate {
               }
             }
           }
+        }
+        if CommandLine.arguments.contains("--front") {
+          view.key?("g")
+          land.draw(world)
+          precondition(land.doorstep && land.pinnedBuild == 0)
+          view.key?("g")
+          land.draw(world)
+          precondition(!land.doorstep && land.camera.camera!.fieldOfView == 20)
+          view.key?("g")
+          land.draw(world)
+          view.key?("\u{1b}")
+          land.draw(world)
+          precondition(!land.watchBuild && land.camera.camera!.fieldOfView > 40)
+          view.key?("1")
+          view.key?("g")
+          view.key?("i")
+          land.draw(world)
+          view.zoom?(log(2))
+          land.draw(world)
+          precondition(land.camera.camera!.fieldOfView < 28)
+          view.key?("0")
+          land.draw(world)
+          precondition(land.camera.camera!.fieldOfView == 28)
         }
         print("Trim", trim.rawValue, checked.sorted(), world.time)
       } else if bench {
@@ -1722,6 +1766,9 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
       precondition(
         scene.sites[0].childNode(withName: design.eaves.rawValue, recursively: false) != nil)
       precondition(site.roof == design.tint)
+      if !site.isBoathouse {
+        precondition(design.door != nil && site.frontPlan?.door == design.door)
+      }
       print("Verified scene graph for", site.name, design.eaves.rawValue, site.width)
       for _ in 0..<48000 {
         w.tick(0.2)

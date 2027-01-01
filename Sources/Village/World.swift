@@ -73,6 +73,7 @@ public struct Project: Codable {
   public var commission: Commission?
   public var flowerRope: Bool?
   public var design: Design?
+  public var frontPlan: FrontPlan?
   public var deliveries: [Delivery]?
   public var installation: Installation?
   var queuedInstallations: [Installation]?
@@ -200,7 +201,9 @@ public struct World: Codable {
         reason: reason,
         roof: color, site: site, commission: record,
         flowerRope: title == "Reed Boathouse" && design.eaves == .flowering ? true : nil,
-        design: design, width: width))
+        design: design,
+        frontPlan: index == 0 ? nil : FrontPlan(owner: owner, record: record, design: design, people: people),
+        width: width))
     if let patron = people.firstIndex(where: { $0.name == record.sponsor }) {
       people[patron].remember(
         "The council chose " + title + " after " + String(record.sessions) + " of my "

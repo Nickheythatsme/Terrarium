@@ -35,6 +35,10 @@ Drag the scene to pan. Scroll or pinch to zoom between 1× and 5×. Zoom centres
 
 Press J to watch the latest building site. The camera follows the next project when work begins there. To keep watching one building, open its inspector with 1–4 and press J. Press I to hide the text. Number keys change buildings while you watch. Press J again or Esc to return to the pond.
 
+Select a cottage, workshop or lodge with 1–4 and press G for a close look at the front door. Press I to hide the inspector. You can still pan and zoom. G returns to the building overview and Esc returns to the pond. The boathouse has its own landing view on L.
+
+New house plans record the sponsor’s coat colour and, when a friend joined the commission, an accent from that friend’s coat. The council can choose a round, stable or panelled door. Without a model decision the sponsor’s tastes guide the choice. Carved trim brings diamond panes, other generous plans get a projecting bay, and smaller plans get a fanlight. Timber arrives before the glass. The building history records the wood source and who brought the panes. Older projects retain their original fronts.
+
 Early deliveries wait on site for the preceding joint or course. The worker who unlocks a batch stays to fit its parts in order. Posts rotate around their feet under a rope hoist. Roofers climb a ladder and lay tiles from the eaves up. Press C to follow a roofer for a close view of the climb and the hammer work. Each tap marks a row of shingles settling into place. Saving during a lift preserves the worker, the progress of the lift and the waiting materials.
 
 Run `swift run Terrarium --preview --raising-frame` for the landing under construction. Add `--wide` for the pond view, `--tiles` for the roof or `--all-stages` to check the construction sequence through launch. Choose `--cottage`, `--workshop` or `--lodge` to preview a different building.

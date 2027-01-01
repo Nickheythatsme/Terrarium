@@ -50,7 +50,7 @@ extension Node {
   }
   func house(
     _ w: Double, _ roof: String, _ step: Int = 16, style: Design.Roof? = nil,
-    craft: Design.Eaves? = nil, assembling: Bool = false
+    craft: Design.Eaves? = nil, front: FrontPlan? = nil, assembling: Bool = false
   ) {
     // The moving batch and the fixed frame share one architectural grammar.
     func includes(_ stage: Int) -> Bool { assembling ? step == stage : step >= stage }
@@ -97,7 +97,20 @@ extension Node {
     if includes(9) { gableEnds(width: w, roof: roof) }
     if includes(11) { ridge(w + 0.64, 2.894, roof) }
     if includes(12) { chimney(-w * 0.29) }
-    if includes(13) {
+    if let front {
+      for glass in [false, true] where includes(glass ? 14 : 13) {
+        let door = add(-0.55, 0, 0.883)
+        door.name = glass ? "Door glazing" : "Door joinery"
+        door.entryDoor(front, glass: glass)
+        let light = add(0.59, 1.054, 0.883)
+        light.name = glass ? "Window glazing" : "Window joinery"
+        light.frontWindow(front, glass: glass)
+        if glass {
+          light.haze(0, 0, 0.33, 1.85, "FF942E", 0.16)
+          door.haze(0, 1.14, 0.23, 1.15, "FFAB42", 0.10)
+        }
+      }
+    } else if includes(13) {
       box(-0.55, 0.8, 0.93, 0.62, 1.25, 0.1, "425953")
       ball(-0.35, 0.8, 1, 0.05, 0.05, 0.05, "FFD487")
     }
@@ -108,15 +121,21 @@ extension Node {
         window.position = SCNVector3(side * (w / 2 + 0.04), 1.054, 0)
         addChildNode(window)
       }
-      box(0.62, 1.05, 0.94, 0.82, 0.86, 0.09, wood)
-      for a in [-0.17, 0.17] {
-        for b in [-0.17, 0.17] { box(0.62 + a, 1.05 + b, 1, 0.29, 0.3, 0.03, "FFD487") }
+      if front == nil {
+        box(0.62, 1.05, 0.94, 0.82, 0.86, 0.09, wood)
+        for a in [-0.17, 0.17] {
+          for b in [-0.17, 0.17] { box(0.62 + a, 1.05 + b, 1, 0.29, 0.3, 0.03, "FFD487") }
+        }
       }
     }
     if includes(15) { box(-0.55, 0.12, 1.12, 0.92, 0.2, 0.4, "A99985") }
     if step == 16 {
       if craft == .flowering || (craft == nil && roof == "516B80") { windowGarden(width: w) }
       sillGarden(width: w, roof: roof)
+      if let front {
+        childNode(withName: "Sill garden", recursively: false)?.position =
+          SCNVector3(0.59, 0.56, front.window == .oriel ? 1.20 : 1.1)
+      }
     }
   }
 }
@@ -157,6 +176,7 @@ final class Landscape {
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
+      doorstep = false
       if viewMode != .building { pinnedBuild = nil }
       // At arm’s length the pond-wide occlusion radius darkens whole faces.
       camera.camera?.screenSpaceAmbientOcclusionRadius = (viewMode == .bench || viewMode == .nest) ? 0.095 : 0.32
@@ -172,6 +192,12 @@ final class Landscape {
     set { viewMode = newValue ? .building : .pond }
   }
   private var detailView: ViewMode?
+  var doorstep = false {
+    didSet {
+      if oldValue != doorstep { navigation.reset() }
+    }
+  }
+  private var trackedDoorstep = false
   private var trackedBuild: String?
   var pinnedBuild: Int? { didSet { navigation.reset() } }
   func buildingIndex(in world: World) -> Int? {
@@ -491,11 +517,14 @@ final class Landscape {
           sites[i].landingLine(b, raising: rigger?.pennantWork?.cloth)
           sites[i].mountShelf(b, fitter: fitter, stage: shelfStage)
         } else {
-          sites[i].house(b.width, b.roof, b.pieces, style: b.design?.roof, craft: b.design?.eaves)
+          sites[i].house(b.width, b.roof, b.pieces, style: b.design?.roof, craft: b.design?.eaves, front: b.frontPlan)
           if b.name == "Orchard Cottage" && b.pieces >= 11 {
             sites[i].dormer(b.roof, at: b.width * 0.076, glazed: b.pieces >= 14, round: true)
           }
-          if b.pieces >= 14 { sites[i].frontage(b.width, false) }
+          if b.pieces >= 14 {
+            if b.frontPlan == nil { sites[i].frontage(b.width, false) }
+            else { sites[i].shadeJoinery(b.width, bakery: false) }
+          }
           if b.pieces > 0 { sites[i].box(0, -0.42, 0, b.width, 0.89, 2, "817571") }
           if b.pieces >= 12 && (b.name == "Honeysuckle Lodge" || b.name == "Lantern Workshop") {
             sites[i].loft(b.roof, wide: b.name == "Honeysuckle Lodge", glazed: b.pieces >= 14)
@@ -748,7 +777,8 @@ final class Landscape {
     } else if watchBuild, let index = buildingIndex(in: world) {
       let site = world.projects[index]
       detailView = nil
-      if trackedBuild != site.name {
+      if trackedBuild != site.name || trackedDoorstep != doorstep {
+        trackedDoorstep = doorstep
         trackedBuild = site.name
         tracked = nil
         atLanding = false
@@ -756,17 +786,30 @@ final class Landscape {
         let level = sites[index].position.y
         let x = site.site.x
         let z = site.site.z
-        // Look down past the neighbouring rooftops on the upper terrace.
-        let high = site.name == "Honeysuckle Lodge"
-        let upstream = site.name == "Lantern Workshop"
-        let side = high ? 0.1 : site.isBoathouse ? 7.1 : (x < 0 ? 0.62 : 3.1)
-        let eye = SCNVector3(x + side, level + (high ? 12.7 : upstream ? 8.12 : 5.15), z + (high ? 6.4 : 10.9))
-        camera.position = eye
-        camera.look(at: SCNVector3(x, level + 1.22, z + 0.47))
-        reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
-        reflection.eye.look(at: SCNVector3(x, -0.46 - level - 1.22, z + 0.47))
-        camera.camera?.fieldOfView = 20
-        reflection.eye.camera?.fieldOfView = 20
+        if doorstep && !site.isBoathouse {
+          let building = sites[index]
+          let eye = building.convertPosition(SCNVector3(0.32, 1.38, 5.8), to: nil)
+          let aim = building.convertPosition(SCNVector3(0, 0.95, 1), to: nil)
+          let up = SCNVector3(0, 1, 0), front = SCNVector3(0, 0, -1)
+          camera.position = eye
+          camera.look(at: aim, up: up, localFront: front)
+          reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+          reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z), up: up, localFront: front)
+          camera.camera?.fieldOfView = 28
+          reflection.eye.camera?.fieldOfView = 28
+        } else {
+          // Look down past the neighbouring rooftops on the upper terrace.
+          let high = site.name == "Honeysuckle Lodge"
+          let upstream = site.name == "Lantern Workshop"
+          let side = high ? 0.1 : site.isBoathouse ? 7.1 : (x < 0 ? 0.62 : 3.1)
+          let eye = SCNVector3(x + side, level + (high ? 12.7 : upstream ? 8.12 : 5.15), z + (high ? 6.4 : 10.9))
+          camera.position = eye
+          camera.look(at: SCNVector3(x, level + 1.22, z + 0.47))
+          reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+          reflection.eye.look(at: SCNVector3(x, -0.46 - level - 1.22, z + 0.47))
+          camera.camera?.fieldOfView = 20
+          reflection.eye.camera?.fieldOfView = 20
+        }
         reflection.nextTime = -1
       }
     } else if watchLanding, let site = world.projects.first(where: { $0.isBoathouse }) {
@@ -859,6 +902,9 @@ final class Landscape {
       let hillside = watchBuild && trackedBuild == "Orchard Cottage"
       camera.camera?.zNear = hillside ? 8.4 : viewMode == .brook ? 4.07 : 1
     }
+    if doorstep, let i = buildingIndex(in: world), !world.projects[i].isBoathouse {
+      camera.camera?.zNear = sites[i].scale.z * (world.projects[i].name == "Honeysuckle Lodge" ? 4.16 : 3.85)
+    }
     if crafting || watching || roofing || fishingPair {
       let eye = fishingPair ? SCNVector3(target.x + 2.06, target.y + 1.43, target.z + 2.61)
         : roofing ? SCNVector3(target.x - 1.71, target.y + 1.31, target.z + 2.64)
@@ -878,7 +924,7 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? trackingDistance : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : 10
+      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? trackingDistance : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : doorstep && trackedBuild != "Reed Boathouse" ? 4.7 : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position

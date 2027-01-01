@@ -29,7 +29,7 @@ final class Raising {
     } else {
       batch.house(
         project.width, project.roof, stage, style: project.design?.roof,
-        craft: project.design?.eaves, assembling: true)
+        craft: project.design?.eaves, front: project.frontPlan, assembling: true)
     }
     for node in batch.childNodes {
       parts.append((node, node.position))
@@ -129,6 +129,10 @@ final class Raising {
       } else {
         let local = ease(0.71 * order, 0.29)
         node.isHidden = local <= 0
+        if let name = node.name, name.hasSuffix("joinery") || name.hasSuffix("glazing") {
+          node.position.z = goal.z + 0.62 * (1 - local)
+          node.eulerAngles.y = (name.hasPrefix("Door") ? -0.32 : 0.32) * (1 - local)
+        }
         node.position.y = goal.y + (stage == 1 ? 0.43 : 0.14) * (1 - local)
       }
     }
