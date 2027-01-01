@@ -123,7 +123,25 @@ extension Landscape {
       m.name = "canopy" + tint
       m.diffuse.contents = color(tint)
       m.lightingModel = .lambert
-      m.grain()
+      // Flattened crowns share world-space variation across boughs. Break up
+      // their outline and stipple the shadowed interior between sprays.
+      m.shaderModifiers = [
+        .geometry: """
+        #pragma body
+        float3 p=_geometry.position.xyz;
+        float3 curl=sin(8.7*p.yzx+3.2*sin(5.1*p.zxy));
+        _geometry.position.xyz+=0.086*curl+0.057*sin(21.0*p.zxy);
+        """,
+        .surface: """
+        #pragma body
+        float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
+        float2 q=p.xy+float2(0.53,-0.37)*p.z;
+        float2 a=17.0*q+1.6*sin(8.4*q.yx);
+        float2 b=43.0*q+0.74*sin(21.0*q.yx);
+        float patch=sin(a.x)*cos(a.y)+0.64*sin(b.x)*sin(b.y);
+        _surface.diffuse.rgb*=0.86+0.31*patch+0.21*smoothstep(0.48,0.63,patch);
+        """,
+      ]
       return m
     }
     func fan(_ at: P, _ size: Double, near: Bool = false) {
@@ -141,10 +159,23 @@ extension Landscape {
         let dz = sin(a) * d
         let tint = 8 + min(4, max(0, Int(1.15 + v * 1.96 + rand() * 1.4) + tone))
         let length = size * (0.28 + rand() * 0.29)
-        batches[tint].blade(
-          x + dx * size * 0.78, y + v * size * 0.67, z + dz * size * 0.77,
-          a + rand() - 0.5, length, length * (near ? 0.44 : 0.31),
-          size * (v * 0.26 - 0.19 + rand() * 0.23 + 0.08 * sin(a * 6.3)))
+        let angle = a + rand() - 0.5
+        let lift = size * (v * 0.26 - 0.19 + rand() * 0.23 + 0.08 * sin(a * 6.3))
+        let bx = x + dx * size * 0.71
+        let by = y + v * size * 0.59
+        let bz = z + dz * size * 0.71
+        // Paired lateral leaves catch different light from the long central leaflet.
+        // All pond cameras look up-valley. Retain the silhouette on far
+        // boughs, spending the extra triangles on visible faces.
+        let pairs = near || (dz > 0.05 && z > -8.6) ? 1 : 0
+        for j in -pairs...pairs {
+          let side = Double(j)
+          let span = length * (j == 0 ? 0.89 : 0.62)
+          let shade = min(12, max(8, tint + j))
+          batches[shade].blade(
+            bx, by, bz, angle + side * 0.79, span,
+            span * (near ? 0.4 : 0.36), lift * (j == 0 ? 1.08 : 0.65) + side * span * 0.17)
+        }
       }
     }
     func oak(_ x: Double, _ z: Double, _ h: Double, _ w: Double) {
@@ -170,7 +201,10 @@ extension Landscape {
       let x = Double(i % 15) * 2.29 - 15.7 + rand()
       let z = -7.42 - Double(i / 15) * 2.29 - rand()
       let hill = x < -1.8 || x > 10.3
-      oak(x, z, 1.9 + rand() * (hill ? 3.69 : 1.42), 0.97 + rand() * 0.74)
+      // Let the brook cut a sightline through the broadleaf canopy to the high firs.
+      let valley = exp(-pow((x - 6.2) / 4.4, 2))
+      let h = 1.9 + rand() * (hill ? 3.69 : 1.42)
+      oak(x, z, h * (1 - 0.58 * valley), (0.97 + rand() * 0.74) * (1 - 0.35 * valley))
     }
     for (x, z, h, w) in [
       (-7.1, -5.6, 5.25, 1.67), (-2.1, -7.75, 5.62, 1.88), (10.9, -4.7, 4.45, 1.48),
@@ -200,8 +234,21 @@ extension Landscape {
     }
     let oldSeed = seed
     for (x, z, h, w) in [
-      (7.9, -11.3, 4.6, 1.32), (9.3, -11.6, 4.93, 1.58), (0.4, -12.8, 4.53, 1.41),
+      (9.9, -11.3, 3.3, 1.12), (11.3, -11.6, 4.12, 1.48), (0.4, -12.8, 4.53, 1.41),
     ] { oak(x, z, h, w) }
+    // Understorey clings to the rising bank, above the wheat fence.
+    for i in 0..<31 {
+      let x = 6.96 + Double(i) * 0.143 + 0.18 * rand()
+      let z = -4.6 - rand() * 2.24
+      let y = Ground.height(x, z)
+      let size = 0.32 + 0.22 * sin(3.7 * x) + 0.27 * rand()
+      fan(P(Float(x), Float(y + 0.29 * size), Float(z)), size)
+      for _ in 0..<4 {
+        let bx = x + 0.47 * (rand() - 0.5)
+        let bz = z + 0.4 + rand()
+        tuft(bx, Ground.height(bx, bz), bz, 0.21 + 0.18 * rand())
+      }
+    }
     seed = oldSeed
     for i in 0..<70 {
       let x = Float(i) * 0.32 - 11

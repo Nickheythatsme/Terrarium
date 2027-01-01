@@ -10,11 +10,12 @@ extension Landscape {
     for layer in 0..<3 {
       for i in 0..<74 {
         let x = Double(i) * 0.58 - 21 + rand() * 0.49
-        let z = -9.45 - Double(layer) * 2.77 - rand() * 1.9
+        let z = -9.45 - Double(layer) * 2.58 - rand() * 1.64
         let ridge = 0.66 * sin(0.45 * x + Double(layer) * 2.6) + 0.42 * cos(0.69 * x)
-        let saddle = 1.46 * exp(-pow((x - 4.4) / 3.9, 2))
-        let height = 4.13 + 1.36 * Double(layer) + ridge + rand() * 1.79 - saddle
-        let radius = height * (0.089 + rand() * 0.062)
+        let saddle = (2.25 - 0.47 * Double(layer)) * exp(-pow((x - 5.0) / 4.3, 2))
+        let skyline = layer == 2 ? 0.44 + 0.51 * sin(0.97 * x) : (layer == 1 ? 0.87 : 0)
+        let height = 3.85 + 1.38 * Double(layer) + ridge + pow(rand(), 2) * 1.87 - saddle + skyline
+        let radius = height * (0.068 + rand() * 0.046)
         let tilt = rand() * 0.37 - 0.18
         let shade = Int(rand() * 2)
         for tier in 0..<12 {
@@ -50,6 +51,26 @@ extension Landscape {
           }
         }
       }
+    }
+    // Beyond the individual firs the ridgeline reads as one continuous forest.
+    // Stitch the shoulders together below a ragged line of small treetops.
+    func crest(_ x: Double) -> Double {
+      6.61 + 0.54 * sin(0.64 * x + 1.65) + 0.15 * sin(2.37 * x) + 0.044 * cos(8.4 * x)
+    }
+    for i in -132..<132 {
+      let x = 0.135 * Double(i)
+      let z = -16.62
+      let y = crest(x)
+      let left = SCNVector3(x, y, z)
+      let right = SCNVector3(x + 0.135, crest(x + 0.135), z)
+      let base = SCNVector3(x, 0, z)
+      let corner = SCNVector3(x + 0.135, 0, z)
+      mesh[0] += [left, base, right, right, base, corner]
+      let tip = SCNVector3(x + 0.05 + rand() * 0.04, y + 0.06 + 0.36 * pow(rand(), 2), z)
+      mesh[0] += [
+        SCNVector3(x - 0.026, y - 0.09, z), tip,
+        SCNVector3(x + 0.163, y - 0.09, z),
+      ]
     }
     for (i, vertices) in mesh.enumerated() {
       let geo = SCNGeometry(
