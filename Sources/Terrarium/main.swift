@@ -395,7 +395,13 @@ final class App: NSObject, NSApplicationDelegate {
     if let index = selectedSite {
       let site = world.projects[index]
       if selectedNet, let story = site.netStory {
-        panel.displayRecord("REED BOATHOUSE\nThe drying net\n\n" + story + "\n\n9  West wall    T  Landing book    I  Close")
+        let state: String
+        if let trip = world.crossing, trip.netAboard {
+          state = trip.rower + " has the net aboard."
+        } else if let run = site.lastSkim {
+          state = run.story + (site.wetness(at: world.time) > 0 ? " The knots are still wet." : "")
+        } else { state = "" }
+        panel.displayRecord("REED BOATHOUSE\nThe drying net\n\n" + story + "\n" + state + "\n\n9  West wall    T  Landing book    I  Close")
         return
       }
       if selectedHearth, let hearth = site.hearth, let story = site.hearthStory {
@@ -424,6 +430,9 @@ final class App: NSObject, NSApplicationDelegate {
       }
       if selectedSkiff {
         var lines = ["REED BOATHOUSE\nThe skiff", world.crossing?.description ?? "Tied up at the slip"]
+        if let trip = world.crossing, trip.netAboard {
+          lines.append("Fallen leaves in the net · " + String(trip.leaves(at: world.time)))
+        }
         if let mark = site.bowMark {
           lines.append(mark.story)
           if let plan = site.commission, plan.sponsorColour != nil {
@@ -669,7 +678,10 @@ final class App: NSObject, NSApplicationDelegate {
         selectedSite = nil
         updatePanel()
       case "9":
-        if land.netView {
+        if world.crossing?.netAboard == true {
+          land.following = nil
+          land.viewMode = .skiff
+        } else if land.netView {
           land.netView = false
         } else if let i = world.projects.firstIndex(where: { $0.netPact != nil && $0.pieces >= 14 }) {
           land.following = nil
@@ -1605,7 +1617,7 @@ final class App: NSObject, NSApplicationDelegate {
       let hearthCard = CommandLine.arguments.contains("--hearth-card")
       if hearthCard || CommandLine.arguments.contains("--hearth") { previewHearth() }
       let netCard = CommandLine.arguments.contains("--net-card")
-      if netCard || CommandLine.arguments.contains("--net-pact") { previewNet() }
+      if netCard || CommandLine.arguments.contains("--net-pact") || CommandLine.arguments.contains("--skim") { previewNet() }
       let lintel = CommandLine.arguments.contains("--lintel")
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
@@ -1666,7 +1678,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
       }
       if lilies {
-        let patches = land.lilies.root.childNodes
+        let patches = land.lilies.root.childNodes.filter { $0.name == "Lily bed" }
         precondition(patches.count == LilyBed.beds.count)
         for (i, patch) in patches.enumerated() {
           let bed = LilyBed.beds[i]

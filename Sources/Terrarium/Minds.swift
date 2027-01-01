@@ -38,6 +38,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.acceptanceAction(p) != nil ? (village.crossing?.reason ?? "") : "")
       \(village.pennantTrip(p).map { "You could stitch a landing pennant for this memory: " + $0.story } ?? "")
       \(village.returnVisit(p).map { "Your pennant recalls this journey: " + $0.story + " The flowers have reopened. You may " + $0.returnAction + " to repay the kindness." } ?? "")
+      \(village.skimReason(p) ?? "")
       \(village.hullMemory(for: p) ?? "")
       \(village.roseIdeas(p).map { "You could " + $0.action + ". Your friend visited " + String($0.rose.visits) + " times." }.joined(separator: " "))
       \(village.warmRooms)

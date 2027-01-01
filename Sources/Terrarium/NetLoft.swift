@@ -1,12 +1,51 @@
 import SceneKit
 import Village
 
+private final class DryingRack: SCNNode {
+  var yarn = [SCNMaterial]()
+  var beads = [(node: Node, anchor: SIMD3<Float>)]()
+  var dampness = 0.0
+}
+
 extension Node {
+  /// Derive every bead from village time so a paused or reopened rack
+  /// holds the same drops. Only the yarn takes on water.
+  func wetNet(_ wet: Double, time: Double) {
+    guard let rack = self as? DryingRack else { return }
+    let water = min(1, max(0, wet))
+    if water == 0 && rack.dampness == 0 { return }
+    let shade = (water * 64).rounded(.up) / 64
+    if shade != rack.dampness {
+      rack.dampness = shade
+      for m in rack.yarn {
+        m.diffuse.intensity = 1 - 0.44 * shade
+        m.emission.intensity = 1 - 0.56 * shade
+      }
+    }
+    for (i, bead) in rack.beads.enumerated() {
+      let volume = min(1, max(0, (water - 0.1 * Double(i * 5 % 6)) * 2))
+      let drop = bead.node
+      drop.isHidden = volume == 0
+      if drop.isHidden { continue }
+      // Each bead swells against its own sinker before breaking free.
+      let period = 1.16 + 0.17 * Double(i * 7 % 5)
+      let phase = (time / period + Double(i) * 0.618).truncatingRemainder(dividingBy: 1)
+      let height = Double(bead.anchor.y) - 0.04
+      let flight = sqrt(2 * height / 9.81)
+      let fall = max(0, flight - (1 - phase) * period)
+      let size = 0.017 * volume * min(1, phase * 1.7) * min(1, (flight - fall) * 30)
+      drop.scale = SCNVector3(size, size * (1.35 + 2.7 * fall), size)
+      drop.simdPosition = bead.anchor - SIMD3<Float>(0, Float(0.037 + size + 4.905 * fall * fall), 0)
+    }
+  }
+
   /// The same rope delivery provides the two long lines. Keep this gear
   /// against the west posts, away from the oars and the landing walkway.
   func dryingNet(_ project: Project) {
     guard let pact = project.netPact else { return }
-    let rack = add(-project.width / 2, 0, 0)
+    let rack = DryingRack()
+    rack.position = SCNVector3(-project.width / 2, 0, 0)
+    addChildNode(rack)
     rack.name = "Drying net"
     let seed = project.width * 73
     let colours = ["E6C990", "AA8E65", "FFD999", "63412A", pact.firstColour,
@@ -18,6 +57,7 @@ extension Node {
       m.lightingModel = .lambert
       return m
     }
+    rack.yarn = [0, 1, 2, 4, 5].map { materials[$0] }
     var mesh = Array(repeating: PetalMesh(), count: materials.count)
     typealias V = SIMD3<Float>
     let across = 24, drop = 12
@@ -73,6 +113,13 @@ extension Node {
           if j == drop && i % 4 == 2 {
             mesh[8].ellipsoid(p, V(0.032, 0.038, 0.026), identity)
             mesh[2].strand(p - V(0, 0, 0.005), p + V(0, 0, 0.005), radius: 0.038, sides: 10)
+            let bead = rack.ball(0, 0, 0, 0.01, 0.01, 0.01, "A3D9EF")
+            bead.name = "Net drip"
+            bead.isHidden = true
+            bead.castsShadow = false
+            bead.geometry?.firstMaterial?.emission.contents = color("6896B2")
+            bead.ball(-0.74, 0.35, 0, 0.34, 0.23, 0.34, "FFD487").castsShadow = false
+            rack.beads.append((bead, p))
           }
         }
         if (i == 0 || i == across) && j < drop {

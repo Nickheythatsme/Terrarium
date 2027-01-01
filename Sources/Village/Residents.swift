@@ -141,6 +141,7 @@ extension World {
     if canSow && person.job == "gardening" { result.append("sowing wildflowers") }
     if canRow(person) {
       result.append("rowing")
+      if skimReason(person) != nil { result.append(Self.skimAction) }
       if let visit = returnVisit(person) { result.append(visit.returnAction) }
       if let trip = lilyOuting { result.append(trip) }
       if let action = companionAction(person) { result.append(action) }
@@ -312,6 +313,7 @@ extension World {
       return true
     }
     if bookSkiff(&p) { return true }
+    if p.plan == Self.skimAction { p.plan = nil }
     let visit = thanksVisit(p).flatMap { lamp in
       p.plan == lamp.thanksAction || (p.plan == nil && life.company > 0.32) ? lamp : nil
     }

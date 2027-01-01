@@ -6,7 +6,7 @@ extension App {
     let args = Set(CommandLine.arguments)
     world = World(seed: args.contains("--seed") ? (world.landscapeSeed ?? 12) : 12)
     world.give("blue pigment")
-    for _ in 0..<35000 {
+    for _ in 0..<(args.contains("--skim") ? 150000 : 35000) {
       world.tick(0.1)
       if args.contains("--request") {
         guard let i = world.people.firstIndex(where: {
@@ -21,6 +21,34 @@ extension App {
       }
       guard let i = world.projects.firstIndex(where: { $0.netPact != nil }) else { continue }
       let site = world.projects[i]
+      if args.contains("--skim") {
+        if args.contains("--runner") {
+          guard let run = world.runner, run.shoot.flower(at: world.time) > 0.84 else { continue }
+          view.key?("y")
+          land.draw(world)
+          let patch = land.lilies.root.childNode(withName: "New lily bed", recursively: false)!
+          precondition(!patch.isHidden && !patch.childNodes.first!.isHidden)
+          print(run.newGrowth)
+          return
+        } else if args.contains("--drying") {
+          guard let run = site.lastSkim, world.time - run.returned >= 1.7 else { continue }
+          print(run.story)
+        } else {
+          guard let trip = world.crossing, trip.netAboard, let launch = trip.launch else { continue }
+          let elapsed = world.time - launch
+          guard elapsed >= (args.contains("--folded") ? 35 : args.contains("--early") ? 20 : 28) else { continue }
+          world = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+          world.resumeVisit()
+          if !args.contains("--wide") { view.key?("9") }
+          land.draw(world)
+          let rack = land.sites[i].childNode(withName: "Drying net", recursively: true)!
+          let gear = land.sites[i].childNode(withName: "Skimming net", recursively: true)!
+          let count = gear.childNodes.filter { $0.name?.hasPrefix("Caught leaf") == true && !$0.isHidden }.count
+          precondition(rack.isHidden && !gear.isHidden && count == trip.leaves(at: world.time))
+          print(trip.description, count, "leaves aboard", world.time)
+          return
+        }
+      }
       if args.contains("--carrier") {
         guard let k = world.people.firstIndex(where: {
           $0.slot == 14 && $0.carrying && abs($0.position.x - Bridge.centre) < 0.1

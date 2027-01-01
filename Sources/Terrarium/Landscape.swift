@@ -680,6 +680,15 @@ final class Landscape {
       if b.isBoathouse, let boat = sites[i].childNode(withName: "skiff", recursively: false) {
         sites[i].flutter(t, hoist: 1 - (rigger?.wait ?? 0) / 6, maker: rigger?.name)
         boat.floatSkiff(world, site: b.site)
+        if let pact = b.netPact, let rack = sites[i].childNode(withName: "Drying net", recursively: true) {
+          rack.isHidden = world.crossing?.netAboard == true
+          if let trip = world.crossing, trip.netAboard {
+            boat.skimGear(pact, amount: trip.spread(at: t), leaves: trip.leaves(at: t))
+          } else {
+            boat.childNode(withName: "Skimming net", recursively: false)?.isHidden = true
+            rack.wetNet(b.wetness(at: t), time: t)
+          }
+        }
         skiff = boat
       }
     }
@@ -883,14 +892,15 @@ final class Landscape {
         SCNVector3(centre.x + x * cos(yaw) + z * sin(yaw), y, centre.z + z * cos(yaw) - x * sin(yaw))
       }
       let eye = along(2.55, 0.98, 2.38)
-      let aim = along(0, 0.34, 0.86)
+      let aim = world.crossing?.netAboard == true ? along(0.24, 0.23, 0.80) : along(0, 0.34, 0.86)
       let up = SCNVector3(0, 1, 0), front = SCNVector3(0, 0, -1)
       camera.position = eye
       camera.look(at: aim, up: up, localFront: front)
       reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
       reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z), up: up, localFront: front)
-      camera.camera?.fieldOfView = 25
-      reflection.eye.camera?.fieldOfView = 25
+      let lens: CGFloat = world.crossing?.netAboard == true ? 31 : 25
+      camera.camera?.fieldOfView = lens
+      reflection.eye.camera?.fieldOfView = lens
     } else if viewMode == .harvest || viewMode == .bakery || viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest || viewMode == .mill {
       if detailView != viewMode {
         detailView = viewMode
@@ -960,8 +970,8 @@ final class Landscape {
         if netView && site.netPact != nil {
           let building = sites[index]
           let x = -site.width / 2
-          let aim = building.convertPosition(SCNVector3(x - 0.18, 1.02, 0.17), to: nil)
-          let eye = building.convertPosition(SCNVector3(x - 2.57, 1.47, 1.52), to: nil)
+          let aim = building.convertPosition(SCNVector3(x - 0.18, 0.88, 0.17), to: nil)
+          let eye = building.convertPosition(SCNVector3(x - 2.86, 1.32, 1.35), to: nil)
           let up = SCNVector3(0, 1, 0), front = SCNVector3(0, 0, -1)
           camera.position = eye
           camera.look(at: aim, up: up, localFront: front)

@@ -47,6 +47,7 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var firstSkim, lastSkim: LeafRun?
   public var netPact: NetPact?
   public var loftGlass: LoftGlass?
   public var mallards: MallardEncounter?

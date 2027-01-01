@@ -93,6 +93,8 @@ private struct LilyMesh {
 
 final class Lilies {
   let root = Node()
+  private var runner: Node?
+  private var drift = [Node]()
   private var beds = [(pads: Node, flower: Node)]()
   init() {
     for (i, bed) in LilyBed.beds.enumerated() {
@@ -122,6 +124,50 @@ final class Lilies {
   func update(_ world: World) {
     let t = world.time
     let boat = world.boatPose
+    let autumn = world.weather.russet
+    let cleared = world.projects.contains { $0.lastSkim?.day == world.day }
+    if autumn > 0 && world.season != .winter && !cleared {
+      if drift.isEmpty { drift = Crossing.leafLine.indices.map { root.autumnLeaf($0) } }
+      let caught = world.crossing?.leaves(at: t) ?? 0
+      for (i, leaf) in drift.enumerated() {
+        let point = Crossing.leafLine[i]
+        leaf.isHidden = i < caught || i >= world.autumnLeaves
+        let phase = Double(i) * 2.14 + t * 0.41
+        let remaining = world.crossing?.netAboard == true ? world.crossing!.pickup(i) - t : 6
+        let sway = 0.12 * Ground.fade(remaining / 4)
+        leaf.position = SCNVector3(point.x + sway * sin(phase), -0.215 + 0.005 * cos(phase * 4),
+          point.z + sway * cos(phase))
+        leaf.eulerAngles = SCNVector3(0.09 * sin(phase), phase * 0.4, 0.09 * cos(phase))
+        leaf.opacity = min(1, autumn * 3)
+      }
+    } else {
+      for leaf in drift where !leaf.isHidden { leaf.isHidden = true }
+    }
+    if let run = world.runner {
+      if runner == nil {
+        var pads = LilyMesh(), bloom = LilyMesh()
+        for i in 0..<7 {
+          let a = 2.4 * Float(i)
+          let d = 0.20 * sqrt(Float(i))
+          pads.leaf([cos(a) * d, 0.014, sin(a) * d], 0.135, a, [0.18, 0.32, 0.11])
+        }
+        bloom.corolla(pink: run.shoot.colour == "rose")
+        let shoot = pads.node()
+        shoot.name = "New lily bed"
+        shoot.addChildNode(bloom.node())
+        root.addChildNode(shoot)
+        runner = shoot
+      }
+      let centre = run.shoot.centre
+      let size = run.shoot.growth(at: t) * Ground.fade((t - run.spring - 140) / 360)
+      let open = run.shoot.flower(at: t)
+      let gap = boat?.point.distance(centre) ?? 10
+      runner?.isHidden = size < 0.01
+      runner?.position = SCNVector3(centre.x + 0.02 * sin(t), -0.23 - 0.065 * Ground.fade(1 - gap), centre.z)
+      runner?.scale = SCNVector3(size, size, size)
+      runner?.childNodes.first?.isHidden = open < 0.015
+      runner?.childNodes.first?.scale = SCNVector3(0.18 + open, min(1, open * 6), 0.18 + open)
+    } else { runner?.isHidden = true }
     for (i, bed) in LilyBed.beds.enumerated() {
       let (pads, blossom) = beds[i]
       let growth = bed.growth(at: t)

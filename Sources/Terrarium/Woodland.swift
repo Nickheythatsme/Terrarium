@@ -247,7 +247,7 @@ extension Landscape {
     // the valley. Fold the tree line around the pond down to the water.
     for side in [-1.0, 1.0] {
       var last: (Int32, Int32)?
-      for i in 0...40 {
+      for i in 0...84 {
         let z = -16 + Double(i) * 0.57
         let x = side * (16.4 + 0.53 * sin(z * 0.71))
         let h = 1.68 + 0.55 * sin(z * 1.15) + rand() * 0.6
@@ -260,6 +260,24 @@ extension Landscape {
         crown(x, h + 0.17, z, 0.89 + 0.53 * rand(), canopy)
         crown(x - side * 0.93, h * 0.52, z, 0.66 + 0.39 * rand(), canopy * 0.89)
         if i % 2 == 0 { fir(x + side * 1.48, z, h + 1.4 + rand() * 2.5, 0.93, canopy) }
+      }
+    }
+    // Close the far end beyond the most distant pond camera. The skiff
+    // turns back here and sees a wooded cove instead of the edge of the water.
+    var ridge: (Int32, Int32)?
+    for i in 0...66 {
+      let x = Double(i) * 0.52 - 17
+      let z = 28.6 + 0.76 * sin(x * 0.65) + rand() * 0.43
+      let h = 1.55 + 0.63 * cos(x * 0.53) + rand() * 0.69
+      let tone = RGB(0.012, 0.05, 0.064) * Float(0.85 + rand() * 0.42)
+      let foot = forest.vertex(x, -0.64, z - 3, tone * 0.54)
+      let lip = forest.vertex(x, h, z, tone)
+      if let (a,b) = ridge { forest.triangles += [a,b,lip,a,lip,foot] }
+      ridge = (foot, lip)
+      crown(x, h, z, 0.87 + rand() * 0.68, tone)
+      crown(x, h * 0.48, z - 1.13, 0.49 + rand() * 0.56, tone * 0.73)
+      if i % 2 == 1 {
+        fir(x, z + 1.38, h + 1.37 + rand() * 2.18, 0.84, tone * 0.85)
       }
     }
     if preview {

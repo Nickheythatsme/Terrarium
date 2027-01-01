@@ -299,3 +299,11 @@ Two fishing friends can ask for a place to dry their nets after meeting a trout.
 Once the boathouse reaches its rope delivery, press **9** for the west eaves. Look for a patch in each fisher’s coat colour. Click a cork for the history, or press T for the whole landing book. Esc returns to the pond.
 
 Run `swift run Terrarium --preview --net-pact --seed 12` for the finished net. Add `--request`, `--request --reply`, `--carrier` or `--rig-net` for earlier stages. Use `--net-card --seed 12` to test picking a cork. Try `--net-pact --story --seed 13` for a village that built the lodge first. These previews give pigment and let the local simulation choose what to build.
+
+### Autumn on the water
+
+Watch for fallen leaves at the inner lily beds. In a village where two friends pledged the net, either fisher can take the skiff out to clear them once each autumn. The number of leaves varies with the grove and year. The trip needs clear enough weather and time to get back before winter. A resident can also choose this trip through the on-device model.
+
+Press **9** to see the net aboard during the sweep or under the west eaves after the return. **X** follows the boat. Click the hull to see how many leaves have reached the cork line. The net drips and lightens for two village minutes after the rower returns. In spring, press **Y** to see a new clump of lilies along the cleared edge. The landing book (**T**) remembers who made room for it. Future visitors can remember seeing the new flowers.
+
+Run `swift run Terrarium --preview --skim` for the first sweep after one gift of blue pigment in seed 12. Try `--early`, `--folded`, `--logbook`, `--drying --net-card` or `--runner` with that command. The simulation runs until the matching event and uses the same decision rules as the local fallback.

@@ -26,6 +26,9 @@ extension World {
           pact.installation(rope.worker, maker))
       }
     }
+    if let run = site.firstSkim { add(run.day, "The first autumn sweep", run.story) }
+    if let run = runner { add(1 + Int(run.spring / 1200), "A new lily bed", run.newGrowth) }
+    if let run = site.lastSkim, run != site.firstSkim { add(run.day, "Back among the lilies", run.story) }
     if let plan = site.commission {
       let saved = plan.savedPaint
       if let gift = saved ?? plan.parcel, gift.item == "blue pigment" {
