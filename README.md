@@ -41,6 +41,14 @@ Watch the rack beside the timber yard empty as villagers reserve wood for buildi
 
 Run `swift run Terrarium --preview --coppice` to follow a cutter on the walk back to the yard.
 
+### Fishing at the mill
+
+Click the pier or press P for the fishing book. Six individually marked trout grow over time and avoid the pier for a while after release. Anglers can recognize fish they have caught before. The book retains the last 24 encounters. The fishing line, bend of the rod and ripples follow the same clock as the catch.
+
+When the boathouse sponsor remembers a trout, a carving of that fish goes above the slip with the shutters. Press L once construction starts to watch the landing. Click the carving for its story and press Esc for the pond.
+
+Try `swift run Terrarium --preview --fishing`, adding `--waiting`, `--wide` or `--returning` to see different moments. Run `swift run Terrarium --preview --voyage --lintel` to inspect a boathouse that the village chose independently.
+
 ### A voyage across Millpond
 
 After the boathouse opens, experienced fishers can take the skiff out in fair weather. The boat has one berth and one rower. Its location and passenger persist when the app closes. Click the boat or boathouse for the project record, first crossing and recent voyages.

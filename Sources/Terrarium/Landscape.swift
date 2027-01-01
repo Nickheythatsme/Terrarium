@@ -128,7 +128,9 @@ final class Landscape {
   var aspect = 16.0 / 9
   var actors = [Node]()
   var rigs = [Villager]()
-  var following: Int?
+  var following: Int? { didSet { if following != nil { watchLanding = false } } }
+  var watchLanding = false
+  private var atLanding = false
   private var tracked: Int?
   private var focus = SCNVector3Zero
   private var trackedAt = 0.0
@@ -268,7 +270,7 @@ final class Landscape {
       let x = rand() * 21 - 10.5
       if x > 3.3 && x < 5.9 || abs(x + 4) < 0.76 { continue }
       root.ball(
-        x, 0.06, rand() * 0.43 + (abs(x - 8) < 0.69 ? 0.17 : 0.56), 0.07, rand() * 0.16, 0.08,
+        Ground.plantingX(x), 0.06, rand() * 0.43 + 0.56, 0.07, rand() * 0.16, 0.08,
         rand() < 0.2 ? "F4C660" : "647D39"
       )
     }
@@ -445,12 +447,32 @@ final class Landscape {
     var desired = following.map { actors[$0].position } ?? SCNVector3Zero
     if let following {
       let person = world.people[following]
+      if person.cast != nil {
+        desired.x += 0.61
+        desired.z += 0.57
+        desired.y += 0.09
+      }
       if person.pennantWork?.phase == .rigging || person.activity == "watching the pennants" {
         desired.y += 0.48
         desired.x += 0.46
       }
     }
-    if following != tracked {
+    if watchLanding, let site = world.projects.first(where: { $0.isBoathouse }) {
+      if !atLanding {
+        atLanding = true
+        tracked = nil
+        foregroundBranches.isHidden = true
+        let x = site.site.x
+        camera.position = SCNVector3(x + 0.45, 3.18, 13.6)
+        camera.look(at: SCNVector3(x, 1.33, 0.32))
+        reflection.eye.position = SCNVector3(x + 0.45, -3.64, 13.6)
+        reflection.eye.look(at: SCNVector3(x, -1.79, 0.32))
+        camera.camera?.fieldOfView = 17.4
+        reflection.eye.camera?.fieldOfView = 17.4
+        reflection.nextTime = -1
+      }
+    } else if following != tracked || atLanding {
+      atLanding = false
       foregroundBranches.isHidden = following != nil
       focus = desired
       tracked = following

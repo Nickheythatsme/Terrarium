@@ -42,6 +42,13 @@ extension Project {
     var lines = [name, work, reason]
     if let commission {
       lines.append(commission.account)
+      if let sign = commission.sign {
+        let carving = pieces >= 13
+          ? "The lintel bears a carving of " + sign.name + " made from the shutter offcuts."
+          : commission.sponsor + " plans a carving of " + sign.name + " above the slip."
+        lines.append("Day " + String(1 + Int(sign.encounter.time / 1200)) + " · "
+          + sign.encounter.note + " " + carving)
+      }
       if let paint = commission.savedPaint, let roof = commission.paintSource {
         if let load = deliveries?.first(where: { $0.material == "blue hull planks" }) {
           lines.append(
@@ -130,7 +137,7 @@ extension World {
       return lhs == rhs ? $0.name < $1.name : lhs > rhs
     }
   }
-  public func evidence(_ title: String) -> String {
+  public func evidence(_ title: String, includeEncounter: Bool = true) -> String {
     let group = supporters(title)
     let subject = interest(title)
     let names = group.map(\.name).joined(separator: " and ")
@@ -144,6 +151,10 @@ extension World {
         result += " \(p.name) remembers talking with \(friend.name)."
         break
       }
+    }
+    if includeEncounter, title == "Reed Boathouse", let sponsor = group.first,
+      let sign = fishery?.inspiration(for: sponsor.name) {
+      result += " " + sign.encounter.note
     }
     return result
   }

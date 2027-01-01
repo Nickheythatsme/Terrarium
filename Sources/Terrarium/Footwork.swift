@@ -4,7 +4,7 @@ import Village
 extension Villager {
   /// For the first half of a stride the sole travels backwards at road speed.
   /// During recovery a cubic returns it to the front with matching velocity.
-  func walk(_ person: Person, turn: Double, crossing: Bool) {
+  func walk(_ person: Person, turn: Double, crossing: Bool, deck: Double = 0) {
     let cycle = person.gaitCycle ?? 0
     let step = person.stepLength
     let thigh = 0.127
@@ -15,7 +15,7 @@ extension Villager {
       let z = centre.z + offset * cos(turn)
       if crossing { return Bridge.deck(x - Bridge.centre) - centre.y }
       if person.position.z > 0.92 { return 0 }
-      return min(0.066, max(-0.066, Ground.height(x, z) - centre.y))
+      return min(0.066, max(-0.066, Ground.height(x, z) - centre.y)) * (1 - deck)
     }
     func foot(_ phase: Double) -> (forward: Double, height: Double, pitch: Double) {
       let swing = max(0, phase * 2 - 1)

@@ -24,6 +24,7 @@ public struct Commission: Codable {
   public let interest: String
   public let friend: String?
   public let shared: Int
+  public var sign: TroutSign?
   public var account: String {
     var words = "Day \(day) · \(source)\n\(sponsor) prefers \(preference)."
     if sessions > 0 {
@@ -110,6 +111,7 @@ extension World {
       day: day, sponsor: owner.name, preference: owner.taste, source: origin, parcel: parcel,
       savedPaint: saved, paintSource: saved == nil ? nil : prior?.name,
       sessions: owner.outings?[interest(title)] ?? 0, interest: interest(title),
-      friend: friend?.name, shared: friend.map { owner.friends[$0.name, default: 0] } ?? 0)
+      friend: friend?.name, shared: friend.map { owner.friends[$0.name, default: 0] } ?? 0,
+      sign: title == "Reed Boathouse" ? fishery?.inspiration(for: owner.name) : nil)
   }
 }

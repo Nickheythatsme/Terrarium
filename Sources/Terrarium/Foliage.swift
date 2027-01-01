@@ -92,9 +92,10 @@ extension Landscape {
       }
     }
     for _ in 0..<145 {
-      let x = rand() * 21 - 10.5
-      if abs(x - 4.6) < 1.48 || abs(x + 6.3) < 1.27 || abs(x + 4) < 0.61 { continue }
-      let z = abs(x - 8) < 0.69 ? 0.27 : Ground.shore(x) - 0.4
+      let sample = rand() * 21 - 10.5
+      let x = Ground.plantingX(sample)
+      if abs(sample - 4.6) < 1.48 || abs(x + 6.3) < 1.27 || abs(x + 4) < 0.61 { continue }
+      let z = Ground.shore(x) - 0.4
       tuft(x, Ground.height(x, z) + 0.09, z, rand() * 0.22 + 0.14, true)
       if rand() < 0.28 {
         for i in 0..<6 {

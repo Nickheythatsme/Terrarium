@@ -318,12 +318,17 @@ for seed in 1...8 {
     precondition(record.paintSource == town.projects.first?.name && site.history.contains("skiff"))
   }
   if seed == 1 {
+    let sign = site.commission!.sign!
+    precondition(sign.encounter.angler == record.sponsor && site.history.contains(sign.encounter.note))
+    precondition(site.history.contains("carving of " + sign.name))
     let first = site.firstPassage
     for _ in 0..<96000 { town.tick(0.1) }
     let later = town.projects.first { $0.isBoathouse }!
     precondition(
       later.sailings! > 8 && later.firstPassage == first && later.history.contains(first!.story))
     precondition(later.commission?.account == record.account)
+    precondition(later.commission?.sign == sign && later.history.contains(sign.encounter.note))
+    print("Remembered on the lintel", sign.encounter.note)
   }
   print(
     "Skiff", seed, town.projects.map(\.name), record.sponsor, record.sessions, record.shared,
@@ -818,3 +823,65 @@ func testPennants() throws {
   precondition(!house.passages!.contains(completed[0].passage))
 }
 try testPennants()
+
+func testFishing() throws {
+  var town = World(seed: 83)
+  town.fishery = nil  // A save from before the pond had individual trout.
+  town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+  let original = Fishery().trout
+  var visits = Array(repeating: Set<String>(), count: original.count)
+  var caught = 0
+  var repeatEncounters = 0
+  var missed = false
+  var resumed = Set<Bool>()
+  for _ in 0..<180000 {
+    let previous = town.fishery
+    town.tick(0.2)
+    guard let pond = town.fishery else { continue }
+    var hooked = Set<Int>()
+    for p in town.people {
+      guard let cast = p.cast else { continue }
+      precondition(p.activity == "fishing" && p.position.distance(p.destination) < 0.001)
+      let phase = cast.phase(at: town.time)
+      precondition((0...1).contains(phase) && cast.duration > 0)
+      guard let fish = cast.fish else {
+        if phase > 0.9 { missed = true }
+        continue
+      }
+      precondition(hooked.insert(fish).inserted)
+      if !cast.credited { precondition(pond.trout[fish].shyUntil <= cast.started) }
+      if phase > 0.3 && resumed.insert(cast.credited).inserted {
+        town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+        let restored = town.people.first { $0.name == p.name }!.cast!
+        precondition(restored == cast && restored.phase(at: town.time) == phase)
+        precondition(town.fishery == pond)
+      }
+    }
+    precondition(pond.records.count == min(24, pond.catches))
+    for record in pond.records.suffix(pond.catches - caught) {
+      let fish = pond.trout[record.fish]
+      let old = previous!.trout[record.fish]
+      let angler = town.people.first { $0.name == record.angler }!
+      precondition(angler.cast?.fish == record.fish && angler.cast?.credited == true)
+      precondition(fish.name == original[record.fish].name && fish.pattern == old.pattern)
+      precondition(
+        record.time == town.time && record.length >= old.length && record.length == fish.length)
+      precondition(old.shyUntil <= angler.cast!.started && fish.shyUntil > town.time)
+      precondition(fish.catches == old.catches + 1 && record.note.contains(fish.name))
+      precondition(angler.memories.contains(record.note) && pond.history.contains(record.note))
+      let first = visits[record.fish].insert(record.angler).inserted
+      precondition(record.recognized == !first)
+      if !first { repeatEncounters += 1 }
+      caught += 1
+    }
+    if caught > 24 && repeatEncounters > 0 && missed && resumed.count == 2 { break }
+  }
+  let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+  let pond = saved.fishery!
+  precondition(pond == town.fishery)
+  precondition(missed && resumed.count == 2 && repeatEncounters > 0)
+  precondition(caught > 24 && pond.casts > caught && pond.catches == caught)
+  precondition(pond.trout.reduce(0) { $0 + $1.catches } == caught)
+  print("Pond releases", caught, "recognized trout", repeatEncounters)
+}
+try testFishing()

@@ -11,7 +11,7 @@ final class Villager {
   let sewing = Node()
   let mouth = Node()
   var brows = [Node]()
-  let float = Node(), ring = Node()
+  lazy var tackle = Tackle(rod)
   var sleeves = [Node](), forearms = [Node](), palms = [Node]()
   let jointedArms = Node()
   init(_ p: Person) {
@@ -166,14 +166,6 @@ final class Villager {
       let a = Double(j) * 2.094
       stool.box(cos(a) * 0.102, 0.11, sin(a) * 0.102, 0.05, 0.23, 0.05, "916546")
     }
-    rod.position = SCNVector3(0.17, 0.44, 0.16)
-    rod.box(0, 0.46, 0.72, 0.026, 0.026, 1.73, "AC7544").eulerAngles.x = -0.57
-    rod.box(0, 0.045, 1.44, 0.008, 1.75, 0.008, "DDD3B4")
-    rod.addChildNode(float)
-    float.ball(0, 0, 0, 0.052, 0.075, 0.052, "ED6534")
-    rod.addChildNode(ring)
-    ring.position = SCNVector3(0, -0.813, 1.44)
-    ring.add(0, 0, 0, SCNTorus(ringRadius: 0.46, pipeRadius: 0.009), "ABC8D6")
   }
   /// Shoulder, elbow and hand targets all live in torso space.
   func reach(_ i: Int, to hand: SIMD3<Float>) {
@@ -321,11 +313,22 @@ final class Villager {
       let narrow = Ground.fade((Bridge.reach + 0.55 - abs(a.x - Bridge.centre)) / 0.55)
       lane += min(1, max(-1, shift)) * (0.28 - 0.075 * narrow) * Ground.fade(1 - abs(a.z) / 0.48)
     }
+    // The lane turns inland over the landing threshold. Keep walkers off
+    // the water between the two mooring walks when the deck is in place.
+    var deck = 0.0
+    if abs(a.x - 8) < 1.95,
+      let house = world.projects.first(where: { $0.isBoathouse && $0.pieces >= 2 }) {
+      let approach = Ground.fade((1.95 - abs(a.x - 8)) / 0.54)
+      let frontage = Ground.fade((a.z + 0.6) / 0.6) * (1 - Ground.fade(a.z / 1.24))
+      lane += approach * frontage * (0.19 + 0.54 * a.z - lane)
+      deck = Ground.fade((house.width * 0.41 + 0.37 - abs(a.x - 8)) / 0.27)
+        * Ground.fade((lane + 0.09) / 0.18)
+    }
     let crossing = abs(a.x - Bridge.centre) < Bridge.reach && abs(a.z) < 0.5
     let rise =
       crossing
       ? Bridge.deck(a.x - Bridge.centre)
-      : (a.z > 0.92 ? 0.135 : Ground.height(a.x, lane))
+      : (a.z > 0.92 ? 0.135 : Ground.height(a.x, lane) * (1 - deck) + 0.151 * deck)
     let baking = !walking && ["baking", "baking pies"].contains(p.activity)
     let fishing = !walking && p.activity == "fishing"
     let working =
@@ -353,7 +356,7 @@ final class Villager {
     } else if baking {
       turn = Double.pi + 0.3 * sin(phase * 0.8)
     } else if fishing {
-      turn = 0.88
+      turn = a.z < 4.6 ? 1.49 : (a.x < -4 ? 0.82 : 1.26)
     } else if tending {
       turn = 1.35
     } else if working {
@@ -440,7 +443,7 @@ final class Villager {
       reach(1, to: SIMD3<Float>(0.079, Float(0.238 + 0.063 * sin(5 * t)), 0.25))
     }
     if walking && p.activity != "rowing" && p.activity != "riding in the skiff" {
-      walk(p, turn: turn, crossing: crossing)
+      walk(p, turn: turn, crossing: crossing, deck: deck)
     }
     if !load.isHidden, let cargo { carry(cargo, sway: stride) }
     let passenger = p.activity == "riding in the skiff"
@@ -467,13 +470,7 @@ final class Villager {
       arms[0].eulerAngles.x = -1.87 - 0.54 * sin(phase * 2)
       arms[0].eulerAngles.z = 0.48
     }
-    if fishing {
-      arms[0].eulerAngles.x = -0.72 + 0.09 * sin(phase * 1.6)
-      let ripple = 0.18 + (t * 0.36).truncatingRemainder(dividingBy: 1)
-      float.position = SCNVector3(0, -0.782 + sin(t * 3) * 0.032, 1.44)
-      ring.scale = SCNVector3(ripple, 1, ripple)
-      ring.opacity = 1.18 - ripple
-    }
+    if fishing { tackle.pose(self, p, world) }
     mouth.isHidden = true
     for brow in brows { brow.position.y = 0.047 }
     if !walking, let chat = world.conversation(with: p),

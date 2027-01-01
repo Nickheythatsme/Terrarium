@@ -129,6 +129,18 @@ extension Node {
         for y in [0.31, 1.48] { box(x - sign * 0.18, y, 1.22, 0.49, 0.07, 0.054, pine) }
       }
     }
+    if stage >= 2 {
+      // Shore end of the deck connects the two walkways to the lane.
+      for i in 0..<4 {
+        let z = 0.885 + Double(i) * 0.166
+        if preview { precondition(z + 0.08 < 2.9 - 1.393) }
+        let width = 1.64 * half - 0.585
+        box(0, 0.09, z, width, 0.122, 0.16, i % 2 == 0 ? pine : oak)
+        for sign in [-1.0, 1] {
+          ball(sign * (width * 0.5 - 0.06), 0.152, z, 0.014, 0.006, 0.014, dark)
+        }
+      }
+    }
     if stage >= 5 {
       for z in [-0.85, 1.08] { box(0, 1.77, z, half * 2 + 0.25, 0.16, 0.17, dark) }
     }
@@ -154,6 +166,26 @@ extension Node {
       }
     }
     if stage >= 12 { ridge(2.68, 2.83, project.roof, alongZ: true) }
+    if stage >= 13, let sign = project.commission?.sign {
+      let lintel = add(0, 1.755, 1.235)
+      lintel.name = "Trout sign"
+      lintel.box(0, 0, 0, 0.95, 0.239, 0.068, "986040")
+      lintel.box(0, 0, 0.036, 0.91, 0.203, 0.021, "49291D")
+      for x in [-0.42, 0.42] {
+        lintel.ball(x, 0, 0.056, 0.019, 0.019, 0.013, "D6A454")
+      }
+      let carving = lintel.add(0.061, 0, 0.066)
+      Tackle.model(carving, tail: Node(), pattern: sign.pattern)
+      carving.scale = SCNVector3(0.63, 1.98, 2.37)
+      carving.eulerAngles.y = .pi / 2
+      carving.enumerateChildNodes { node, _ in
+        for material in node.geometry?.materials ?? [] {
+          if let tint = material.diffuse.contents as? NSColor {
+            material.emission.contents = tint.blended(withFraction: 0.44, of: .black)
+          }
+        }
+      }
+    }
     if stage >= 15 {
       for i in 0...3 {
         add(

@@ -148,8 +148,9 @@ extension Landscape {
       return m
     }
     for _ in 0..<240 {
-      let x = rand() * 20 - 10
-      if (3.2...6.1).contains(x) || abs(x + 4) < 0.68 || abs(x + 6.3) < 1.25 { continue }
+      let sample = rand() * 20 - 10
+      let x = Ground.plantingX(sample)
+      if (3.2...6.1).contains(sample) || abs(x + 4) < 0.68 || abs(x + 6.3) < 1.25 { continue }
       let z = 0.7 + rand() * 0.5
       for i in 0..<6 {
         let leaf = meadow.ball(

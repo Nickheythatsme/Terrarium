@@ -73,57 +73,137 @@ extension Landscape {
   }
 
   func fishingPier() {
+    let pier = root.add(0, 0, 0)
+    pier.name = "Anglers pier"
     let wharf = Node()
-    let woods = ["956040", "AC754A", "94674D", "B48059", "93664C"]
+    let woods = ["986D52", "B08560", "8B6751", "BC906A", "997962"]
+    // Reuse the wheel's chamfered extrusion, with the long axis across the
+    // jetty. The whole walk remains a single mesh with per-board colour.
+    var boards = WheelMesh()
+    var nails = PetalMesh()
+    let flat = simd_quatf(angle: 0, axis: [0, 1, 0])
     for i in 0..<29 {
-      let x = -4 + 0.016 * sin(Double(i) * 1.81)
-      let z = 0.80 + Double(i) * 0.16
-      let width = 1.44 + 0.058 * cos(Double(i) * 1.97)
-      let plank = wharf.box(x, 0.06, z, width, 0.142, 0.152, woods[(i * 3 + i / 7) % 5])
-      plank.eulerAngles.y = 0.007 * sin(Double(i))
-      if z > 3.4 {
-        let spill = max(0, 1 - abs(z - 4.49))
-        plank.geometry?.firstMaterial?.emission.contents = color("B06929").blended(
-          withFraction: 1 - spill * 0.61, of: .black)
+      let k = Double(i)
+      let x = -4 + 0.022 * sin(k * 1.81)
+      let z = 0.80 + k * 0.16
+      let width = 1.47 + 0.063 * cos(k * 1.97)
+      let y = 0.06 + 0.004 * sin(k * 2.84)
+      boards.board(
+        y, -x, 0.151 + 0.004 * cos(k * 2.28), 0.142, width, woods[(i * 3 + i / 7) % 5],
+        lean: 0.042 * sin(k * 1.37), offset: z)
+      for side in [-1.0, 1] {
+        let pos = SIMD3<Float>(Float(x + side * 0.55), Float(y + 0.071), Float(z + 0.019 * sin(k)))
+        nails.ellipsoid(pos, [0.017, 0.006, 0.017], flat)
       }
-      for s in [-1.0, 1] {
-        wharf.ball(x + s * 0.535, 0.131, z, 0.018, 0.006, 0.018, "513528")
-      }
+    }
+    let deck = boards.geometry()
+    deck.firstMaterial?.shaderModifiers = [
+      .surface: """
+      #pragma body
+      float3 plank=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz;
+      float row=floor(plank.z*6.25+0.5);
+      float warp=sin(5.1*plank.x+row*17.62)+0.31*sin(plank.x*13.3+row);
+      float grain=sin(plank.z*173.0+plank.y*146.0+2.1*warp);
+      float wear=0.5+0.5*cos(plank.x*6.8+row*6.11+warp);
+      float seam=abs(plank.z*6.25-row);
+      float edge=1.0-0.48*smoothstep(0.32,0.48,seam);
+      float2 lampOffset=plank.xz-float2(-4.627,4.4);
+      float pool=exp(-2.7*dot(lampOffset,lampOffset))*smoothstep(0.013,0.116,plank.y);
+      float foot=smoothstep(0.10,0.246,length(lampOffset));
+      float creel=smoothstep(0.106,0.224,length(plank.xz-float2(-4.519,4.037)));
+      float tone=(0.86+0.135*grain+0.21*wear)*edge*(0.43+0.57*min(foot,creel));
+      _surface.diffuse.rgb*=tone;
+      _surface.emission.rgb=_surface.diffuse.rgb*0.069+tone*pool*float3(0.49,0.157,0.033);
+      """
+    ]
+    let deckNode = Node(geometry: deck)
+    deckNode.eulerAngles.y = -.pi / 2
+    pier.addChildNode(deckNode)
+    let iron = SCNMaterial()
+    iron.diffuse.contents = color("543929")
+    pier.addChildNode(nails.node(iron))
+
+    func binding(_ radius: Double, _ cord: Double) -> SCNTorus {
+      let hoop = SCNTorus(ringRadius: radius, pipeRadius: cord)
+      hoop.ringSegmentCount = 18
+      hoop.pipeSegmentCount = 5
+      return hoop
     }
     for s in [-1.0, 1] {
       let x = -4 + s * 0.637
       wharf.box(x, -0.057, 3.04, 0.13, 0.179, 4.74, "5E4031")
       for z in [1.7, 3.3, 5.16] {
         let h = 0.417 + 0.061 * cos(z * 5 + s)
-        wharf.add(x, h - 0.57, z, SCNCylinder(radius: 0.098, height: 1.14), "694532")
+        let pile = SCNCylinder(radius: 0.098, height: 1.14)
+        pile.radialSegmentCount = 13
+        wharf.add(x, h - 0.57, z, pile, "795841")
+        pile.firstMaterial?.shaderModifiers = [
+          .surface: """
+          #pragma body
+          float3 wood=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz;
+          float fibre=sin(wood.x*178.0+wood.z*223.0+sin(12.0*wood.y));
+          float dry=smoothstep(-0.215,-0.083,wood.y+0.016*fibre);
+          _surface.diffuse.rgb*=(0.88+0.18*fibre)*(0.40+0.60*dry);
+          """
+        ]
         wharf.add(x, h, z, SCNCylinder(radius: 0.091, height: 0.017), "C58F58")
         for j in 1...3 {
           wharf.add(
-            x, h + 0.009, z, SCNTorus(ringRadius: 0.023 * Double(j), pipeRadius: 0.003), "946843")
-          if z > 3.2 {
+            x, h + 0.009, z, binding(0.023 * Double(j), 0.003), "946843")
+          if s < 0 && z > 3.2 {
             wharf.add(
-              x, h - 0.035 * Double(j) - 0.029, z, SCNTorus(ringRadius: 0.10, pipeRadius: 0.019),
+              x, h - 0.035 * Double(j) - 0.029, z, binding(0.10, 0.019),
               "BC9063")
           }
         }
       }
     }
-    let edge = wharf.add(-4.627, 0.145, 4.4)
-    edge.add(0, 0.094, 0, SCNCylinder(radius: 0.158, height: 0.191), "5A3625")
-    edge.add(0, 0.199, 0, SCNCylinder(radius: 0.189, height: 0.032), "A06D3E")
-    lantern(-4.627, 0.546, 4.4)
+    let edge = wharf.add(-4.627, 0.125, 4.4)
+    edge.add(0, 0.124, 0, SCNCylinder(radius: 0.158, height: 0.248), "5A3625")
+    edge.add(0, 0.254, 0, SCNCylinder(radius: 0.189, height: 0.032), "A06D3E")
+    // Brass cap, bail and thin corner straps around the lantern glass.
+    let lamp = wharf.add(-4.627, 0.546, 4.4)
+    lamp.box(0, 0, 0, 0.153, 0.252, 0.153, "FFD487")
+    for side in [-1.0, 1] {
+      lamp.box(0, side * 0.137, 0, 0.213, 0.03, 0.213, "4D352C")
+      lamp.box(0, side * 0.116, 0, 0.178, 0.012, 0.178, "CD8B45")
+      for end in [-1.0, 1] {
+        lamp.box(side * 0.077, 0, end * 0.077, 0.018, 0.255, 0.018, "68432E")
+      }
+    }
+    let cap = SCNCone(topRadius: 0.052, bottomRadius: 0.142, height: 0.073)
+    cap.radialSegmentCount = 8
+    lamp.add(0, 0.188, 0, cap, "473635")
+    lamp.add(0, 0.269, 0, binding(0.055, 0.009), "D69C5A").eulerAngles.x = .pi / 2
+    pier.haze(-4.627, 0.546, 4.54, 1.37, "FF9639", 0.38)
+    let light = SCNLight()
+    light.type = .omni
+    light.color = color("FFAD52")
+    light.attenuationEndDistance = 2.5
+    pier.add(-4.627, 0.546, 4.54).light = light
+    lamps.append(light)
     let basket = wharf.add(-4.519, 0.135, 4.037)
+    basket.eulerAngles.y = 0.47
+    basket.add(0, 0.036, 0, SCNCylinder(radius: 0.118, height: 0.062), "35231B")
     for i in 0..<14 {
       let a = Double(i) * Double.pi / 7
-      let slat = basket.box(0.128 * sin(a), 0.126, 0.128 * cos(a), 0.057, 0.25, 0.026, woods[i % 5])
+      let slat = basket.box(0.127 * sin(a), 0.126, 0.127 * cos(a), 0.054, 0.25, 0.026, woods[i % 5])
       slat.eulerAngles.y = a
     }
     for h in [0.034, 0.202, 0.25] {
-      basket.add(0, h, 0, SCNTorus(ringRadius: 0.132, pipeRadius: 0.012), "DEB37E")
+      basket.add(0, h, 0, binding(0.136, 0.012), h == 0.25 ? "DEB37E" : "4E3930")
     }
-    basket.add(0, 0.246, 0, SCNTorus(ringRadius: 0.132, pipeRadius: 0.011), "815433").eulerAngles
+    basket.add(0, 0.246, 0, binding(0.132, 0.011), "815433").eulerAngles
       .x = 1.47
-    root.addChildNode(wharf.flattenedClone())
+    // A coiled mooring line tucked against the mill side of the walk.
+    for i in 0..<5 {
+      let k = Double(i)
+      let coil = wharf.add(-4.512 + 0.007 * cos(k), 0.151 + 0.031 * k, 3.661 + 0.009 * sin(k),
+        binding(0.124 + 0.012 * cos(2.6 * k), 0.018), i % 2 == 0 ? "B28452" : "CD9F69")
+      coil.scale.z = 1.19
+      coil.eulerAngles.x = 0.079 * sin(k)
+    }
+    pier.addChildNode(wharf.flattenedClone())
   }
 
   /// Narrow, broken sheets peel away from the paddles. Each strip

@@ -15,6 +15,7 @@ public struct Person: Codable {
   public var life: Life?
   public var route: [Point]?
   public var pennantWork: PennantWork?
+  public var cast: FishingCast?
   public var gaitCycle: Double?
   public var activity = "wandering"
   public var wait = 0.0
@@ -91,6 +92,7 @@ public struct World: Codable {
   public var day: Int { 1 + Int(time / 1200) }
   public var journal = [String]()
   public var meadow: Meadow? = Meadow()
+  public var fishery: Fishery? = Fishery()
   public var orchard: Orchard?
   public var crossing: Crossing?
   public var nextPassage: Double?
@@ -156,7 +158,7 @@ public struct World: Codable {
     let index = Self.titles.firstIndex(of: title)!
     let site = [Point(8, -0.86), Point(-4.37, -2.93), Point(8.77, -4.22), Point(0.66, -5.8)][index]
     let reason =
-      evidence(title) + " "
+      evidence(title, includeEncounter: false) + " "
       + [
         "The landing will give fishing crews shelter for their nets.",
         "A garden plot will make room for fruit trees.",
@@ -243,9 +245,11 @@ public struct World: Codable {
       if sail(&p) { continue }
       if p.route == nil && p.position.distance(p.destination) > 0.001 { p.prepareRoute() }
       if p.walk(dt) { continue }
+      if p.activity == "fishing" { angle(&p) }
       serveLunch(&p)
       p.wait -= dt
       if p.wait > 0 { continue }
+      p.cast = nil
       if sail(&p) { continue }
       if let index = p.cutting {
         advanceCut(&p, index: index)

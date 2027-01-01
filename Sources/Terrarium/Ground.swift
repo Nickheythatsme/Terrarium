@@ -11,6 +11,13 @@ enum Ground {
     let edge = fade((x - 5.97) / 0.65)
     return bend * (1 - edge) + edge * 0.69
   }
+  // Leave a path for the landing and both mooring walks. Redirect samples
+  // into the adjoining beds without changing the random sequence downstream.
+  static func plantingX(_ x: Double) -> Double {
+    let offset = x - 8
+    guard abs(offset) < 1.66 else { return x }
+    return offset < 0 ? 6.32 + 0.21 * offset : 9.66 + 0.45 * offset
+  }
   static func shore(_ x: Double) -> Double { 1.28 + 0.14 * cos(x * 1.9) + 0.13 * sin(x * 3.13) }
   static func channel(_ z: Double) -> Double {
     4.6 + 0.24 * sin(z * 1.25) + 0.61 * fade((-z - 1.2) / 2.5)

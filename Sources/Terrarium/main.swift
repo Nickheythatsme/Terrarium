@@ -29,12 +29,14 @@ final class App: NSObject, NSApplicationDelegate {
   var panel: NSTextView?
   var scroll: NSScrollView?
   var selectedHive = false
+  var selectedPier = false
   var selectedMill = false
   var selectedBakery = false
   var selectedPennant: String?
   var selectedSite: Int? { didSet { selectedPennant = nil } }
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
+    selectedPier = false
     selectedMill = false
     selectedBakery = false
     selectedHive = false
@@ -49,7 +51,12 @@ final class App: NSObject, NSApplicationDelegate {
           selectedPerson = world.people.firstIndex { $0.name == current.name }
           break
         }
+        if current.name == "Anglers pier" {
+          selectedPier = true
+          break
+        }
         if current === land.wheel || current === land.wheat.node || current === land.millHome {
+          selectedPier = false
           selectedMill = true
           break
         }
@@ -84,13 +91,13 @@ final class App: NSObject, NSApplicationDelegate {
         }
         node = current.parent
       }
-      if selectedMill || selectedBakery || selectedHive || selectedSite != nil
+      if selectedPier || selectedMill || selectedBakery || selectedHive || selectedSite != nil
         || selectedPerson != nil
       {
         break
       }
     }
-    if selectedMill || selectedBakery || selectedHive || selectedSite != nil
+    if selectedPier || selectedMill || selectedBakery || selectedHive || selectedSite != nil
       || selectedPerson != nil
     {
       if panel == nil { togglePanel() }
@@ -107,6 +114,7 @@ final class App: NSObject, NSApplicationDelegate {
     if panel != nil {
       scroll?.removeFromSuperview()
       scroll = nil
+      selectedPier = false
       selectedMill = false
       selectedBakery = false
       selectedHive = false
@@ -143,6 +151,12 @@ final class App: NSObject, NSApplicationDelegate {
   }
   func updatePanel() {
     guard let panel else { return }
+    if selectedPier {
+      let book = (world.fishery ?? Fishery()).history
+      let text = "MILLPOND    /    Fishing book\n\n" + book + "\n\nI  Close"
+      if panel.string != text { panel.string = text }
+      return
+    }
     if selectedMill, let mill = world.mill {
       let text = "MILLPOND    /    The watermill\n\n" + mill.history + "\n\nI  Close"
       if panel.string != text { panel.string = text }
@@ -236,7 +250,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
+      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nC  Follow    L  Landing    Esc  Pond view"
     let info =
       ([summary, detail] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -267,7 +281,18 @@ final class App: NSObject, NSApplicationDelegate {
       case "a": world.give("apple seeds")
       case "i": togglePanel()
       case "w": world.give("wildflower seeds")
+      case "p":
+        selectedPier = true
+        selectedMill = false
+        selectedBakery = false
+        selectedHive = false
+        selectedPerson = nil
+        selectedSite = nil
+        if panel == nil { togglePanel() }
+        updatePanel()
+        panel?.scrollToBeginningOfDocument(nil)
       case "m":
+        selectedPier = false
         selectedMill = true
         selectedBakery = false
         selectedHive = false
@@ -277,6 +302,7 @@ final class App: NSObject, NSApplicationDelegate {
         updatePanel()
         panel?.scrollToBeginningOfDocument(nil)
       case "r":
+        selectedPier = false
         selectedMill = false
         world.give("sourdough starter")
         selectedHive = false
@@ -287,6 +313,7 @@ final class App: NSObject, NSApplicationDelegate {
         updatePanel()
         panel?.scrollToBeginningOfDocument(nil)
       case "h":
+        selectedPier = false
         selectedMill = false
         selectedBakery = false
         selectedHive = true
@@ -296,6 +323,7 @@ final class App: NSObject, NSApplicationDelegate {
         updatePanel()
         panel?.scrollToBeginningOfDocument(nil)
       case "c":
+        selectedPier = false
         selectedMill = false
         selectedBakery = false
         selectedHive = false
@@ -307,7 +335,14 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "l":
+        if world.projects.contains(where: { $0.isBoathouse }) {
+          land.following = nil
+          land.watchLanding.toggle()
+        }
       case "\u{1b}":
+        land.watchLanding = false
+        selectedPier = false
         selectedMill = false
         selectedBakery = false
         selectedHive = false
@@ -315,6 +350,7 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = nil
         updatePanel()
       case "1", "2", "3", "4":
+        selectedPier = false
         selectedMill = false
         selectedBakery = false
         selectedHive = false
@@ -326,6 +362,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
       case "s": world.suggest()
       case "o":
+        selectedPier = false
         selectedMill = false
         selectedBakery = false
         selectedHive = false
@@ -415,6 +452,29 @@ final class App: NSObject, NSApplicationDelegate {
           world.tick(0.1)
           if let launch = world.crossing?.launch, world.time - launch >= 14 { break }
         }
+      }
+      let fishing = CommandLine.arguments.contains("--fishing")
+      if fishing {
+        let recognition = CommandLine.arguments.contains("--returning")
+        let wide = CommandLine.arguments.contains("--wide")
+        let target = CommandLine.arguments.contains("--waiting") ? 0.38 : 0.826
+        var found = false
+        for _ in 0..<180000 {
+          world.tick(0.1)
+          guard let pond = world.fishery else { continue }
+          for (i, person) in world.people.enumerated() {
+            guard let cast = person.cast, let id = cast.fish, cast.phase(at: world.time) >= target,
+              cast.phase(at: world.time) < target + 0.016 else { continue }
+            if recognition && !(pond.records.contains { $0.fish == id && $0.angler == person.name && $0.recognized }) { continue }
+            print("Pier", world.time, person.name, pond.trout[id].name, cast.phase(at: world.time))
+            if cast.credited { print(pond.records.last!.note) }
+            if !wide { land.following = i }
+            found = true
+            break
+          }
+          if found { break }
+        }
+        precondition(found)
       }
       if CommandLine.arguments.contains("--slices") {
         var seen = Set<Int>()
@@ -595,6 +655,8 @@ final class App: NSObject, NSApplicationDelegate {
         print(world.projects.first { $0.isBoathouse }?.history ?? "Not yet built")
         print("Boat", world.crossing?.rower ?? "moored", world.boatPose?.point as Any)
       }
+      let lintel = CommandLine.arguments.contains("--lintel")
+      if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
       if pennants {
@@ -698,6 +760,28 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(failures < 3, "Check the SceneKit log for shader failures")
         let data = frame.representation(using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
+        if lintel {
+          let i = world.projects.firstIndex { $0.isBoathouse }!
+          let sign = land.sites[i].childNode(withName: "Trout sign", recursively: false)!
+          let point = view.projectPoint(sign.worldPosition)
+          inspect(NSPoint(x: point.x, y: point.y))
+          precondition(selectedSite == i && panel?.string.contains(world.projects[i].commission!.sign!.encounter.note) == true)
+          print("Picked the carved trout and verified the sponsor's encounter.")
+          togglePanel()
+        }
+        if fishing {
+          // An angler or their raised cane can occlude the centre board.
+          for x in [-4.0, -3.61, -4.37] {
+            let point = view.projectPoint(SCNVector3(x, 0.133, 3.04))
+            let pixel = NSPoint(x: point.x, y: point.y)
+            guard view.bounds.contains(pixel) else { continue }
+            inspect(pixel)
+            if selectedPier { break }
+          }
+          precondition(selectedPier && panel?.string.contains(world.fishery!.history) == true)
+          print("Picked fishing pier and checked ledger")
+          togglePanel()
+        }
         if harvestWheat && land.following == nil {
           let spot = view.projectPoint(land.wheel.worldPosition)
           inspect(NSPoint(x: spot.x, y: spot.y))
