@@ -1,7 +1,8 @@
 import SceneKit
+import Village
 
 enum Bridge {
-  static let centre = 4.6, reach = 1.64
+  static let centre = BridgeStep.centre, reach = BridgeStep.reach
   static func deck(_ offset: Double) -> Double {
     let d = min(1, abs(offset) / reach)
     return 0.799 * (1 - d * d) * (1 - 0.53 * d * d)

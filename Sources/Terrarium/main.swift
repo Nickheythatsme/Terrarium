@@ -1000,8 +1000,9 @@ final class App: NSObject, NSApplicationDelegate {
         }
         precondition(land.following != nil)
       }
-      if CommandLine.arguments.contains("--passing") {
-        let (crossing, walker) = Villager.verifyPassing()
+      if CommandLine.arguments.contains("--passing") || CommandLine.arguments.contains("--approach") {
+        let (crossing, walker) = CommandLine.arguments.contains("--approach")
+          ? Villager.verifyApproach() : Villager.verifyPassing()
         world = crossing
         if !CommandLine.arguments.contains("--wide") { land.following = walker }
       }

@@ -18,6 +18,7 @@ public struct Person: Codable {
   public var pennantWork: PennantWork?
   public var cast: FishingCast?
   public var gaitCycle: Double?
+  public var bridgeStep: BridgeStep?
   public var activity = "wandering"
   public var wait = 0.0
   public var carrying = false
@@ -414,5 +415,6 @@ public struct World: Codable {
     }
     if Int(time) != previousSecond { rememberBench() }
     if crossing?.invited != nil { advanceSharedTrip() }
+    advanceBridgeSteps(dt)
   }
 }

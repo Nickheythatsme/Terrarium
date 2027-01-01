@@ -70,7 +70,7 @@ extension Villager {
       guard abs(p.position.x - Bridge.centre) < Bridge.reach - 0.12 else { continue }
       rig.animate(p, world, index)
       precondition(!rig.load.isHidden && !rig.jointedArms.isHidden)
-      let stance = (Bridge.passage(world, index).walker.gaitCycle ?? 0) < 0.5 ? 0 : 1
+      let stance = (p.bridgeWalker.gaitCycle ?? 0) < 0.5 ? 0 : 1
       let ankle = rig.boots[stance].worldPosition
       if let (side, x, z) = previous, side == stance {
         slip = max(slip, hypot(ankle.x - x, ankle.z - z))

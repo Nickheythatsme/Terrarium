@@ -169,6 +169,8 @@ Run `swift run Terrarium --preview --beam` to see the first timber crossing afte
 
 Run `swift run Terrarium --preview --passing` to see Kit meet Alden and Elowen during a timber delivery. Add `--wide` for the pond view. Walkers keep to opposite sides of the arch, glance at oncoming neighbours and leave space for long loads. The preview checks that reloading preserves their poses and that all three stay clear of one another without reversing during the pass. Spacing adjusts the rendered stride along the route and leaves simulation timings unchanged.
 
+Run `swift run Terrarium --preview --approach` to follow Alden behind Elowen in the rain. As Elowen turns off the arch, Alden walks into the space she leaves. The preview checks 35 consecutive steps and reloads the village mid-turn to compare the positions of the carrier, both boots and the beam. Older saves pick up the new spacing as walkers enter the crossing.
+
 ### At the bakery door
 
 Click either resident during a conversation to read the current line. After a full exchange, each remembers the other's favourite bread. The inspector lists learned preferences beside friends' names. The on-device model gets these personal notes, and a baker choosing a recipe for a friend can draw on them when ingredients allow. The first time the intended friend eats such a loaf, the bakery book keeps the original words and the lunch together.

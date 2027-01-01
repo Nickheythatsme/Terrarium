@@ -259,8 +259,16 @@ for seed in [2, 403, 777, 821] {
   night.give("apple seeds")
   var savedBasket = false
   var savedFeast = false
+  var bridgeSteps = 0
   for step in 0..<144000 {
+    let previous = night.people.map { $0.bridgeStep }
     night.tick(0.2)
+    for (person, before) in zip(night.people, previous) {
+      guard let a = before, let b = person.bridgeStep else { continue }
+      precondition(hypot(b.x - a.x, b.side - a.side) <= 0.244001, "Skipped a bridge stride")
+      precondition(abs(b.side) <= 0.291)
+      bridgeSteps += 1
+    }
     if step == 24000 { night.give("blue pigment") }
     if !savedBasket, let carrier = night.people.first(where: { $0.basket != nil }) {
       let batch = carrier.appleBatch!
@@ -283,6 +291,8 @@ for seed in [2, 403, 777, 821] {
   precondition(zip(entries, entries.dropFirst()).allSatisfy { $0.time <= $1.time })
   precondition(entries.contains { $0.kind == "Harvest" })
   let orchard = night.orchard!
+  precondition(bridgeSteps > 1000)
+  print("Bridge steps", bridgeSteps)
   print(
     "Eight hours", seed, "trees", orchard.trees.count, "fruit baskets", orchard.harvests,
     "celebrations", orchard.records.map { $0.occasion })

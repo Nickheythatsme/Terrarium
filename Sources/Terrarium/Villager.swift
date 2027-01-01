@@ -301,8 +301,8 @@ final class Villager {
     }
   }
   func animate(_ original: Person, _ world: World, _ index: Int) {
-    let passage = Bridge.passage(world, index)
-    let p = passage.walker
+    let p = original.bridgeWalker
+    let glance = p.bridgeStep?.glance ?? 0
     jointedArms.isHidden = true
     heldLamp.isHidden = true
     sleeves[1].isHidden = false
@@ -312,10 +312,10 @@ final class Villager {
     body.eulerAngles.y = 0
     for arm in arms { arm.isHidden = false }
     let a = p.position
-    let b = p.nextStep
+    let b = original.nextStep
     let t = world.time
     let phase = t + Double(index) * 1.71
-    let walking = a.distance(b) > 0.001
+    let walking = original.position.distance(b) > 0.001
     let stride = walking ? -cos((p.gaitCycle ?? 0) * 2 * .pi) : 0
     let falloff = a.z < 0 ? 1.0 : 1.0 / 2.38
     var lane = a.z + Ground.lane(a.x) * max(0, 1 - abs(a.z) * (a.x > 5.97 ? falloff : 1.0))
@@ -334,7 +334,7 @@ final class Villager {
       }
       lane += min(1, max(-1, shift)) * 0.28 * Ground.fade(1 - abs(a.z) / 0.48)
     }
-    lane += passage.blend * (passage.side - lane)
+    if let step = p.bridgeStep { lane += step.blend * (step.side - lane) }
     // The lane turns inland over the landing threshold. Keep walkers off
     // the water between the two mooring walks when the deck is in place.
     var deck = 0.0
@@ -393,7 +393,7 @@ final class Villager {
       seatX += (priority % 2 == 0 ? -0.59 : 0.59) * near
     }
     root.position = SCNVector3(seatX, rise + (fishing ? 0.024 : 0), lane)
-    var turn = walking ? atan2(b.x - a.x, b.z - a.z) : 0
+    var turn = walking ? atan2(b.x - original.position.x, b.z - original.position.z) : 0
     if p.lampWork != nil && !walking {
       turn = 0
     } else if p.pennantWork?.phase == .rigging {
@@ -426,8 +426,8 @@ final class Villager {
     body.eulerAngles.x = working || tending ? 0.32 + 0.14 * sin(phase * 3) : walking ? 0.085 : 0
     head.eulerAngles.y = walking ? 0.05 * stride : 0.23 * sin(phase * 0.74)
     head.eulerAngles.x = resting ? 0.37 : 0.048 * sin(phase * 1.94)
-    head.eulerAngles.y += 0.55 * passage.glance
-    head.eulerAngles.x += 0.15 * passage.glance
+    head.eulerAngles.y += 0.55 * glance
+    head.eulerAngles.x += 0.15 * glance
     let blink = resting || (phase + 1).truncatingRemainder(dividingBy: 4.7) < 0.13
     for eye in eyes { eye.scale.y = blink ? 0.08 : 1 }
     let present =
@@ -502,7 +502,7 @@ final class Villager {
     if !load.isHidden, let cargo {
       let d = a.x - Bridge.centre
       let slope = atan2(Bridge.deck(d + 0.68) - Bridge.deck(d - 0.68), 1.36)
-      carry(cargo, sway: stride, slope: slope * sin(turn) * passage.blend)
+      carry(cargo, sway: stride, slope: slope * sin(turn) * (p.bridgeStep?.blend ?? 0))
     }
     let passenger = p.activity == "riding in the skiff"
     if passenger || p.activity == "rowing", let pose = world.boatPose {
