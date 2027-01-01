@@ -123,6 +123,7 @@ extension World {
     guard person.cutting == nil else { return [] }
     var result = options + ["resting", "lunch"]
     if season == .winter { result += lampChoices(person).map(\.action) }
+    if let lamp = thanksVisit(person) { result.append(lamp.thanksAction) }
     if benchChoice(person) != nil { result.append(Self.benchAction) }
     if let task = millWork(for: person) { result.append(task.rawValue) }
     if let bakery, mill?.stores.isEmpty == false, bakery.count < Bakehouse.capacity {
@@ -293,9 +294,13 @@ extension World {
       return true
     }
     if bookSkiff(&p) { return true }
-    if life.company > 0.79 || p.plan == "visiting a friend" {
+    let visit = thanksVisit(p).flatMap { lamp in
+      p.plan == lamp.thanksAction || (p.plan == nil && life.company > 0.32) ? lamp : nil
+    }
+    if visit != nil || life.company > 0.79 || p.plan == "visiting a friend" {
       let candidates = people.filter { other in
         let dist = p.position.distance(other.destination)
+        if let visit { return other.name == visit.maker }
         return other.name != p.name && other.activity != "resting"
           && other.position.distance(other.destination) < 0.01 && other.wait > dist / 0.92 + 6
           && other.cutting == nil && other.upstairs == nil && other.additionTask == nil
@@ -313,7 +318,7 @@ extension World {
           ? Point(friend.position.x - side, friend.position.z) : preferred
         p.plan = nil
         p.activity = "visiting " + friend.name
-        p.life!.intention = "Looking for company"
+        p.life!.intention = visit.map { "Hoping to " + $0.thanksAction } ?? "Looking for company"
         p.wait = 15
         return true
       }

@@ -42,6 +42,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.lilyOuting.map { "The flowers are open now. You can " + $0 + " if the skiff is free and you know the route." } ?? "")
       \(village.lightTheme.map { "The winter theme is to " + $0 + ". If you want to join in, choose a dedication based on its memory." } ?? "")
       \(village.lampChoices(p).map { $0.action + " — " + $0.memory }.joined(separator: "\n"))
+      \(village.pendingThanks(p).map { "You noticed this light. " + $0.story + " If the maker is nearby you may " + $0.thanksAction + "." }.joined(separator: " "))
       Mill work: \(village.mill?.status ?? "quiet"). The bakery has flour for \(village.mill?.flour ?? 0) loaves. Help with wheat or flour when stocks run low.
       Your favourite bread is \(p.favouriteBread.rawValue). The bakery has \(village.bakery?.count ?? 0) loaves. If baking, consider what friends would like. Recent bakery news: \(village.bakery?.events.suffix(3) ?? []). Friends have told you: \(p.breadNotes)
       \(village.fishery?.inspiration(for: p.name).map { "A memory from the pier: " + $0.encounter.note } ?? "")

@@ -17,7 +17,7 @@ final class CoppiceScene {
 
   init() {
     // Short billets face the pond so each withdrawal leaves a readable gap.
-    let rack = node.add(-8.28, Ground.height(-8.28, 0.72), 0.72)
+    let rack = node.add(-8.78, Ground.height(-8.78, 0.78), 0.78)
     rack.eulerAngles.y = 0.16
     for z in [-0.22, 0.22] {
       rack.box(0, 0.051, z, 1.09, 0.15, 0.105, "654432")

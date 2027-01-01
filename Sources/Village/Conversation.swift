@@ -14,6 +14,7 @@ public struct Conversation: Codable, Equatable {
   public let first, second: String
   public let started: Double
   public let opening, reply: String
+  public internal(set) var dedication: WinterLamp?
   public let preferences: [BreadMemory]
   public static let duration = 4.0
   public func speaker(at time: Double) -> String {
@@ -43,6 +44,29 @@ extension World {
     let a = people[i]
     let b = people[j]
     guard min(a.wait, b.wait) > Conversation.duration + 1, !a.carrying, !b.carrying else { return }
+    // Either neighbour can have a reason to speak first. Leave the dedication
+    // pending until both lines have played, including across a save.
+    for (listener, maker) in [(a, b), (b, a)] {
+      guard let lamp = pendingThanks(listener).first(where: { $0.maker == maker.name })
+      else { continue }
+      let words: (String, String)
+      switch lamp.motif {
+      case "wave":
+        words = ("Thanks for the wave. I knew which trip you meant.",
+                 "I tried to get the curl of the water behind the oars.")
+      case "leaf":
+        words = ("Thank you for my little glass leaf.",
+                 "You made me something once. It was my turn.")
+      default:
+        words = ("I found my star. Thank you for remembering my colour.",
+                 "I had your coat in mind when I chose the glass.")
+      }
+      let chat = Conversation(first: listener.name, second: maker.name, started: time,
+        opening: words.0, reply: words.1, dedication: lamp, preferences: [])
+      people[i].life?.conversation = chat
+      people[j].life?.conversation = chat
+      return
+    }
     let encounters = a.friends[b.name, default: 0]
     let swap = encounters % 2 == 1
     let (p, q) = swap ? (b, a) : (a, b)
@@ -118,6 +142,23 @@ extension World {
     for i in people.indices {
       guard let chat = people[i].life?.conversation, time >= chat.started + Conversation.duration
       else { continue }
+      if let lamp = chat.dedication,
+        let j = people.indices.first(where: { $0 != i && people[$0].life?.conversation == chat }) {
+        people[i].life?.conversation = nil
+        people[j].life?.conversation = nil
+        guard people[i].position.distance(people[j].position) < 1 else { continue }
+        if winter?.year == lamp.year {
+          if winter?.thanked == nil { winter?.thanked = [] }
+          winter?.thanked?.append(lamp.maker)
+        }
+        let story = lamp.friend + " thanked " + lamp.maker + " for the " + lamp.motif + " lantern."
+        for k in [i, j] { people[k].remember(story) }
+        record("Friendship", "The " + lamp.motif + " lantern",
+          story + "\n" + chat.first + " said, “" + chat.opening + "”\n" + chat.second + " replied, “" + chat.reply + "”",
+          [chat.first, chat.second])
+        log(story)
+        continue
+      }
       people[i].life?.conversation = nil
       guard let note = chat.preferences.first(where: { $0.listener == people[i].name }) else {
         continue

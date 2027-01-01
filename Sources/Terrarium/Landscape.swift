@@ -310,6 +310,7 @@ final class Landscape {
       if w == 3.1 {
         home.bakery()
         home.shadeBakeryGable()
+        home.bakeryGarden(blooms: roseBlooms)
         home.addChildNode(bakeShop.shelf)
         bakeShop.home = home
       } else if w < 3 {
@@ -552,6 +553,12 @@ final class Landscape {
     var desired = following.map { actors[$0].position } ?? SCNVector3Zero
     if let following {
       let person = world.people[following]
+      if let chat = world.conversation(with: person),
+        let other = world.people.firstIndex(where: {
+          $0.name == (chat.first == person.name ? chat.second : chat.first)
+        }) {
+        desired.x += (actors[other].position.x - desired.x) * 0.5
+      }
       if person.cast != nil {
         desired.x += 0.61
         desired.z += 0.57
@@ -657,14 +664,28 @@ final class Landscape {
     trackedAt = t
     let target = focus
 
-    if following != nil && !crafting
-      && abs(target.x - camera.position.x) + abs(target.z + 24 - camera.position.z) > 0.02
-    {
-      reflection.nextTime = -1
-    }
     if following != nil && !crafting {
-      camera.position = SCNVector3(target.x, 7.15 + target.y, 24 + target.z)
-      reflection.eye.position = SCNVector3(target.x, -7.61 - target.y, 24 + target.z)
+      // Look over the wheel as we enter the wood yard. Keep the pair in frame
+      // and clip the near side of the mill, which sits between us and the logs.
+      let approach = max(0, min(1, (-target.x - 4.5) / 2.2))
+      let yard = approach * approach * (3 - 2 * approach)
+      let pitch: CGFloat = atan2(6.79, 24.0) + 0.235 * yard
+      let distance: CGFloat = hypot(6.79, 24.0)
+      let aimHeight = target.y + 0.36 + 0.11 * yard
+      let eye = SCNVector3(target.x, aimHeight + distance * sin(pitch),
+                           target.z + distance * cos(pitch))
+      if abs(eye.x - camera.position.x) + abs(eye.z - camera.position.z) > 0.02 {
+        reflection.nextTime = -1
+      }
+      camera.camera?.zNear = 1 + 23.15 * yard
+      camera.camera?.fieldOfView = 5.4 - 1.66 * yard
+      reflection.eye.camera?.fieldOfView = 5.4 - 1.66 * yard
+      camera.position = eye
+      camera.look(at: SCNVector3(target.x, aimHeight, target.z))
+      reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+      reflection.eye.look(at: SCNVector3(target.x, -0.46 - aimHeight, target.z))
+    } else if !crafting {
+      camera.camera?.zNear = 1
     }
     if crafting {
       let eye = SCNVector3(target.x - 3.35, target.y + 1.55, target.z + 2.02)

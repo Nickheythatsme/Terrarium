@@ -7,6 +7,7 @@ let reopened = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(p
 precondition(reopened.landscapeSeed == 831 && reopened.seed != 831)
 try testVillageStore()
 testNavigation()
+try testThanks()
 try testWinterLights()
 try testBench()
 try testLilies()

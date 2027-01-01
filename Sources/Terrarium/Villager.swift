@@ -519,7 +519,11 @@ final class Villager {
         Ground.fade(elapsed / 0.34) * Ground.fade((Conversation.duration - elapsed) / 0.46)
       let target = atan2(other.position.x - a.x, other.position.z - a.z)
       let angle = atan2(sin(target - turn), cos(target - turn))
-      let pivot = fishing || baking || working || tending || resting ? 0.0 : 0.52
+      if working {
+        body.eulerAngles.x *= 1 - attention
+        arms[1].eulerAngles.x *= 1 - 0.85 * attention
+      }
+      let pivot = fishing || baking || tending || resting ? 0.0 : 0.52
       let face = eating ? target * 0.39 : turn + angle * pivot
       root.eulerAngles.y += attention * (face - turn)
       if eating {

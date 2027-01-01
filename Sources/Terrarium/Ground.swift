@@ -15,6 +15,8 @@ enum Ground {
   // Leave a path for the landing and both mooring walks. Redirect samples
   // into the adjoining beds without changing the random sequence downstream.
   static func plantingX(_ x: Double) -> Double {
+    // Keep the timber rack and the path to the mill clear of tall flowers.
+    if x > -9.4 && x < -7.58 { return -9.41 + 0.44 * (x + 7.58) }
     let offset = x - 8
     guard abs(offset) < 1.66 else { return x }
     return offset < 0 ? 6.32 + 0.21 * offset : 9.66 + 0.45 * offset

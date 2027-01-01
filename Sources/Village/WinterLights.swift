@@ -4,6 +4,7 @@ public struct WinterLamp: Codable, Equatable {
   public let maker, friend, colour, motif, memory: String
   public let year: Int
   public let point: Point
+  public var thanksAction: String { "thank " + maker + " for the " + motif + " lantern" }
   public var story: String {
     "\(maker) hung a \(motif) lantern for \(friend), with glass the colour of \(friend)’s coat. "
       + memory
@@ -23,9 +24,37 @@ struct WinterTradition: Codable {
   var lastWinter: [WinterLamp]
   var lamps = [WinterLamp]()
   var seen = [String]()
+  var thanked: [String]?
 }
 
 extension World {
+  // A friend can still talk about a light after the winter display comes down.
+  public var noticedLights: [WinterLamp] {
+    guard let winter else { return [] }
+    return winter.lamps.filter { winter.seen.contains($0.maker) }
+  }
+
+  public var thankedLights: [WinterLamp] {
+    noticedLights.filter { winter?.thanked?.contains($0.maker) == true }
+  }
+
+  public func pendingThanks(_ p: Person) -> [WinterLamp] {
+    noticedLights.filter { $0.friend == p.name && winter?.thanked?.contains($0.maker) != true }
+  }
+
+  func thanksVisit(_ p: Person) -> WinterLamp? {
+    guard let life = p.life else { return nil }
+    return pendingThanks(p).first { lamp in
+      guard let maker = people.first(where: { $0.name == lamp.maker }) else { return false }
+      return time - (life.lastChat[maker.name] ?? -90) > 72
+        && maker.position.distance(maker.destination) < 0.01 && abs(maker.position.z) < 0.95
+        && maker.wait > p.position.distance(maker.position) / 0.92 + 15
+        && !maker.carrying && maker.slot == nil && maker.cutting == nil && maker.upstairs == nil
+        && maker.additionTask == nil && maker.lampWork == nil && maker.pennantWork == nil
+        && maker.activity != "resting" && maker.activity != "eating pie" && maker.basket == nil
+    }
+  }
+
   public var winterLights: [WinterLamp] {
     guard season == .winter, winter?.year == year else { return [] }
     return winter?.lamps ?? []
@@ -69,7 +98,6 @@ extension World {
       winter?.seen.append(lamp.maker)
       people[i].remember(
         "I found a \(lamp.motif) lantern in my colours. \(lamp.maker) made it for me.")
-      people[i].friends[lamp.maker, default: 0] += 1
       log(lamp.friend + " noticed " + lamp.maker + "’s lantern.")
     }
   }

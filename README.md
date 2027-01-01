@@ -170,3 +170,11 @@ Run `swift run Terrarium --preview --roofing` to inspect the orchard cottage as 
 Once all four projects are open, from the third winter onward, the council can dedicate the season to friendships, gifts or past boat trips. Villagers choose whom to honour and fit coloured glass at the workshop in pairs or alone. Follow a maker with C to see the journey from workbench to waterside. Each pane borrows its colour from a friend's coat. A wave recalls a voyage, a leaf recalls a gift and a star celebrates friendship. Click a hanging lantern to read its dedication. A friend remembers the lantern when they pass close enough to see it.
 
 Run `swift run Terrarium --preview --winter-lights` to see the finished row. Add `--craft`, `--carry` or `--hang` to watch a maker at that stage.
+
+## Overheard at Millpond
+
+Press C to follow a villager at normal speed. When two neighbours stop to talk, the camera frames the pair and a short subtitle names the speaker. Pause with Space to linger over a line. Subtitles stay out of the wide pond view, fast-forward, the inspector and the chronicle. In the inspector you can still read the line beside the speaker’s memories.
+
+A lantern can prompt a visit even after the glass has been put away for spring. The recipient has to notice it first. If the maker has time, the recipient can seek them out or wait until they happen to meet. Their reply reflects what inspired the pattern. Both remember the completed exchange and K opens the chronicle with their exact words. Walking past a lantern alone adds no shared time.
+
+Run `swift run Terrarium --preview --thanks` to find a thank-you in a simulated village. Add `--reply` for the maker’s answer. The same pair of commands with `--chat` in place of `--thanks` checks an earlier conversation about bread in the mill yard.

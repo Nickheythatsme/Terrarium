@@ -65,6 +65,11 @@ final class App: NSObject, NSApplicationDelegate {
   var saved = 0.0
   private var store: VillageStore?
   private var saveError: String?
+  private let subtitle = Overheard()
+  private func updateSubtitle() {
+    let chat = land.following.flatMap { world.conversation(with: world.people[$0]) }
+    subtitle.show(panel == nil && chronicle == nil && speed <= 1 ? chat : nil, at: world.time, in: view)
+  }
   private var chronicle: ChronicleView?
 
   private func closeChronicle() {
@@ -300,7 +305,11 @@ final class App: NSObject, NSApplicationDelegate {
         let preference = p.life?.breadNotes?[name].map { " · " + $0.bread.rawValue } ?? ""
         return "\(name) · \(p.friends[name]!) shared moments" + preference
       }
-      let dedication = world.winterLights.filter { $0.maker == p.name }.map(\.story)
+      let dedication = world.winterLights.filter { $0.maker == p.name }.map { lamp in
+        let response = world.thankedLights.contains(lamp) ? " " + lamp.friend + " has thanked " + lamp.maker + " in person."
+          : world.noticedLights.contains(lamp) ? " " + lamp.friend + " has seen the light." : ""
+        return lamp.story + response
+      }
       let description =
         ([
           p.name, p.job.capitalized + "  /  loves " + p.love,
@@ -522,6 +531,8 @@ final class App: NSObject, NSApplicationDelegate {
     window.titlebarAppearsTransparent = true
     window.titleVisibility = .hidden
     window.contentView = view
+    subtitle.isHidden = true
+    view.addSubview(subtitle)
     window.center()
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(view)
@@ -770,12 +781,15 @@ final class App: NSObject, NSApplicationDelegate {
           }
         }
       }
-      if CommandLine.arguments.contains("--chat") {
-        for _ in 0..<30000 {
-          world.tick(0.1)
+      let thanks = CommandLine.arguments.contains("--thanks")
+      if thanks || CommandLine.arguments.contains("--chat") {
+        if thanks { world = World(seed: 2); world.give("blue pigment") }
+        for _ in 0..<(thanks ? 120000 : 30000) {
+          world.tick(thanks ? 0.2 : 0.1)
           guard
             let actor = world.people.firstIndex(where: { p in
               guard let chat = world.conversation(with: p) else { return false }
+              if thanks { return chat.first == p.name && chat.dedication != nil }
               return chat.first == p.name && !chat.preferences.isEmpty && abs(p.position.z) < 0.86
             }), let chat = world.conversation(with: world.people[actor])
           else { continue }
@@ -1093,9 +1107,11 @@ final class App: NSObject, NSApplicationDelegate {
           }
           precondition(land.reflection.failed == 0 && land.reflection.displayed > 3)
         }
+        updateSubtitle()
+        if thanks { precondition(!subtitle.isHidden) }
         let scene = view.snapshot()
         var snapshot = scene
-        if reading, let book = chronicle {
+        if let book = reading ? (chronicle as NSView?) : (subtitle.isHidden ? nil : subtitle) {
           book.layoutSubtreeIfNeeded()
           let rep = book.bitmapImageRepForCachingDisplay(in: book.bounds)!
           book.cacheDisplay(in: book.bounds, to: rep)
@@ -1105,7 +1121,7 @@ final class App: NSObject, NSApplicationDelegate {
           rep.draw(in: book.frame)
           combined.unlockFocus()
           snapshot = combined
-          view.key?("k")
+          if reading { view.key?("k") }
           precondition(chronicle == nil)
         }
         let frame = NSBitmapImageRep(data: snapshot.tiffRepresentation!)!
@@ -1197,7 +1213,7 @@ final class App: NSObject, NSApplicationDelegate {
             selectedBakery && panel?.string.contains("sourdough starter from day 1") == true)
           print("Picked bakery", world.time, shop.ledger)
         }
-        if CommandLine.arguments.contains("--chat"), let i = land.following,
+        if thanks || CommandLine.arguments.contains("--chat"), let i = land.following,
           let chat = world.conversation(with: world.people[i])
         {
           selectedPerson = i
@@ -1263,6 +1279,7 @@ final class App: NSObject, NSApplicationDelegate {
       }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      updateSubtitle()
       let focus: Point?
       switch land.viewMode {
       case .pond: focus = land.following.map { world.people[$0].position }

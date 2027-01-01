@@ -67,7 +67,7 @@ extension Node {
   func millGable() {
     // A high stone plinth keeps the grain loft above the wheel spray.
     // The wing looks down the pond, with the return wall against the mill.
-    let wing = add(-1.92, 0.51, 1.23)
+    let wing = add(-2.81, 0.51, 0.58)
     wing.eulerAngles.y = -0.235
     let dark = "664637"
     let stone = ["7F7363", "938776", "A69A82", "A79580"]
