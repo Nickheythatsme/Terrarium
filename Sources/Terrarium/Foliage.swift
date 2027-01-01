@@ -55,7 +55,7 @@ private struct Leaves {
 }
 
 extension Landscape {
-  func foliage() {
+  func foliage(_ line: inout Waterline) {
     let tones = [
       "395941", "628345", "8D9F4F", "35634D", "83A661", "4B7050", "75894E", "223E39", "223F3D",
       "2B534A", "416753", "527762", "69865E",
@@ -74,6 +74,7 @@ extension Landscape {
           x + dx * 0.58, y - d * 0.28, z + dz * 0.58, a, l, scale * (reeds ? 0.064 : 0.21), rise)
       }
     }
+    var daisies = [(Double, Double, Double)]()
     for side in [-1.0, 1] {
       for _ in 0..<190 {
         let x = side * (3.03 + rand() * 3.45)
@@ -81,10 +82,12 @@ extension Landscape {
         let radius = hypot(abs(x) - 6.04, z - 10.43)
         if radius > 3.14 { continue }
         let y = 0.55 - 0.23 * radius
-        root.ball(x, y - 0.24, z, 0.4, 0.34, 0.4, "374B37")
+        let saved = seed
+        line.add(x, y - 0.22, z, 0.41, moss: true, random: rand)
+        seed = saved
         tuft(x, y, z, rand() * 0.22 + 0.16, rand() < 0.5)
         if rand() < 0.13 {
-          bankFlowers.ball(x, y + 0.21, z, 0.07, 0.067, 0.07, "F5DDB7")
+          daisies.append((x, y, z))
         }
       }
     }
@@ -290,6 +293,36 @@ extension Landscape {
       let part = flowers.ball(x, y, z, w, h, w, "FFFFFF")
       part.geometry?.firstMaterial = hues[c]
     }
+    func daisy(_ x: Double, _ y: Double, _ z: Double, _ angle: Double, _ r: Double) {
+      let head = Node()
+      head.position = SCNVector3(x, y, z)
+      head.eulerAngles.x = 0.48 + 0.44 * sin(2.3 * angle)
+      head.eulerAngles.y = 0.54 * cos(angle)
+      for j in 0..<8 {
+        let a = Double(j) * .pi / 4 + angle
+        let petal = head.ball(
+          0.59 * r * cos(a), 0.59 * r * sin(a), 0, r * 0.51, r * 0.236, r * 0.13, "FFFFFF")
+        petal.eulerAngles.z = a
+        petal.geometry?.firstMaterial = hues[0]
+      }
+      head.ball(0, 0, r * 0.11, r * 0.37, r * 0.37, r * 0.23, "FFFFFF").geometry?.firstMaterial =
+        hues[1]
+      // Bake the head tilt into each petal before flattening the whole bed.
+      for part in head.childNodes {
+        part.simdTransform = head.simdTransform * part.simdTransform
+        flowers.addChildNode(part)
+      }
+    }
+    for (x, y, z) in daisies {
+      let a = x * 17 + z * 3.41
+      let h = 0.29 + 0.078 * sin(a)
+      let lean = 0.099 * cos(a)
+      let stem = flowers.ball(
+        x + lean * 0.5, y + h * 0.5 - 0.07, z, 0.009, hypot(h + 0.14, lean) * 0.5, 0.009, "FFFFFF")
+      stem.eulerAngles.z = -atan2(lean, h + 0.14)
+      stem.geometry?.firstMaterial = hues[5]
+      daisy(x + lean, y + h, z, a, 0.062 + 0.015 * cos(a))
+    }
     for (x, y, z, spikes) in [
       (-7.31, 0.05, 2.97, false), (-6.89, 0.02, 3.61, false), (-5.01, 0.04, 1.1, true),
       (-2.65, 0.13, 1.15, false), (-1.86, 0.02, 1.46, true), (-0.77, 0.027, 1.22, false),
@@ -320,13 +353,7 @@ extension Landscape {
               z + dz + r * sin(Double(j) * 2.4), r, r * 1.45, 2 + j % 3)
           }
         } else {
-          for j in 0..<5 {
-            let angle = a + Double(j) * 1.257
-            petal(
-              x + dx + 0.033 * cos(angle), y + h + 0.025 * sin(angle), z + dz + 0.019 * sin(angle),
-              0.022, 0.021, 0)
-          }
-          petal(x + dx, y + h + 0.006, z + dz + 0.014, 0.022, 0.02, 1)
+          daisy(x + dx, y + h, z + dz, a, 0.047 + 0.01 * cos(a))
         }
       }
     }

@@ -9,6 +9,7 @@ extension Landscape {
       .fragment: """
       #pragma arguments
       texture2d<float> pool;
+      texture2d<float> bankShade;
       float phase;
       float sun;
       float3 boat;
@@ -81,6 +82,9 @@ extension Landscape {
         float drops=(1.0-smoothstep(0.01,0.052,abs(ring-0.72*phaseRing+0.017*ripple)))*(1.0-phaseRing);
         col+=strength*(0.82+0.16*choppy)*(0.36*wake+0.69*drops)*float3(0.38,0.57,0.60);
       }
+      float2 bankUV=(w.xz+float2(12,4))/float2(24,16);
+      float contact=bankShade.sample(linearSampler,bankUV).r;
+      col*=1.0-0.62*contact;
       _output.color.rgb=col+rainLight*float3(0.104,0.165,0.20);
       """
     ]

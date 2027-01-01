@@ -186,7 +186,8 @@ final class Landscape {
     root.box(0, -1.13, -16, 64, 1, 12, "495C34").categoryBitMask = 2
     pond()
     bridge()
-    banks()
+    var line = Waterline()
+    banks(&line)
     brook()
     ridges()
     for (x, z, w, c) in [
@@ -265,7 +266,10 @@ final class Landscape {
         x, 0.06, rand() * 0.43 + 0.56, 0.07, rand() * 0.16, 0.08, rand() < 0.2 ? "F4C660" : "647D39"
       )
     }
-    foliage()
+    foliage(&line)
+    let shore = line.mesh()
+    root.addChildNode(Node(geometry: shore))
+    water.setValue(line.contactMap(), forKey: "bankShade")
     root.addChildNode(apiary.node)
     root.addChildNode(harvest.node)
     root.addChildNode(workshop.node)

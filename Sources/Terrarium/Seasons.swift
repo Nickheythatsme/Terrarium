@@ -11,6 +11,7 @@ final class Seasons {
   private var tagged = [SCNMaterial]()
   private var stages = [Int]()
   private var tint = -1
+  private weak var shore: SCNMaterial?
   private weak var surface: SCNMaterial?
   init() {
     let flakes = Self.cloud(count: 1024, wet: false)
@@ -91,6 +92,7 @@ final class Seasons {
       var seen = Set<ObjectIdentifier>()
       scene.rootNode.enumerateChildNodes { node, _ in
         for m in node.geometry?.materials ?? [] {
+          if m.name == "outcrops" { self.shore = m }
           if m.name == "meadow" { self.surface = m }
           guard let name = m.name, name.hasPrefix("canopy") || name.hasPrefix("shingle"),
             seen.insert(ObjectIdentifier(m)).inserted
@@ -103,6 +105,7 @@ final class Seasons {
     }
     if tint != key {
       tint = key
+      shore?.setValue(Float(sky.frost), forKey: "frost")
       surface?.setValue(Float(sky.frost), forKey: "frost")
       surface?.setValue(Float(sky.russet), forKey: "russet")
       for mat in tagged {

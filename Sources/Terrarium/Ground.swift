@@ -104,9 +104,9 @@ enum Ground {
 }
 
 extension Landscape {
-  func banks() {
+  func banks(_ line: inout Waterline) {
     let bank = Node()
-    let palette = ["6A6560", "827F72", "908473", "5D6966", "A09A89", "5F703D", "768744", "485838"]
+    let palette = ["6A6560", "827F72", "908473", "5D6966", "A09A89"]
       .map { hex in
         let m = SCNMaterial()
         m.diffuse.contents = color(hex)
@@ -121,17 +121,7 @@ extension Landscape {
         return m
       }
     func stone(_ x: Double, _ y: Double, _ z: Double, _ size: Double, moss: Bool) {
-      let blob = bank.ball(x, y, z, size, 0.7 * size, 0.85 * size, "72716A")
-      blob.eulerAngles = SCNVector3(rand() * 0.55, rand() * 3, rand() * 0.72 - 0.36)
-      blob.geometry?.firstMaterial = palette[Int(rand() * 5)]
-      if moss {
-        for _ in 0...3 {
-          let tuft = bank.ball(
-            x + (rand() - 0.5) * size, y + 0.48 * size, z + (rand() - 0.5) * size, 0.44 * size,
-            0.185 * size, 0.43 * size, "76914B")
-          tuft.geometry?.firstMaterial = palette[5 + Int(rand() * 3)]
-        }
-      }
+      line.add(x, y, z, size, moss: moss, random: rand)
     }
     for _ in 0..<210 {
       let x = rand() * 24 - 12
