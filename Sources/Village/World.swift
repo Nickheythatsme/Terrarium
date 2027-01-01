@@ -14,6 +14,7 @@ public struct Person: Codable {
   public var destination: Point
   public var life: Life?
   public var route: [Point]?
+  public var lampWork: LampWork?
   public var pennantWork: PennantWork?
   public var cast: FishingCast?
   public var gaitCycle: Double?
@@ -92,6 +93,7 @@ public struct World: Codable {
   public var projects = [Project]()
   public var time = 0.0
   public var day: Int { 1 + Int(time / 1200) }
+  var winter: WinterTradition?
   var chronicle: [ChronicleEntry]?
   public internal(set) var lastVisit: Double?
   public var journal = [String]()
@@ -220,6 +222,7 @@ public struct World: Codable {
     }
     if mill?.hopper?.received != nil { mill?.grind(at: time) }
     if Int(time) != previousSecond {
+      winterEvening()
       cycleGarden()
       if meadow == nil { meadow = Meadow() }
       let clear = weather.drizzle < 0.16 && season != .winter && sin(time * Double.pi / 600) < 0.33
@@ -281,6 +284,10 @@ public struct World: Codable {
       }
       if mill?.worker == p.name {
         advanceMillWork(&p)
+        continue
+      }
+      if p.lampWork != nil {
+        advanceLamp(&p)
         continue
       }
       if p.pennantWork != nil {

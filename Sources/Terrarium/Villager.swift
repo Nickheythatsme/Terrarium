@@ -9,6 +9,8 @@ final class Villager {
   var boots = [Node]()
   var legs = [Node](), knees = [Node](), arms = [Node](), eyes = [Node]()
   let sewing = Node()
+  let heldLamp = Node()
+  var heldDesign: WinterLamp?
   let mouth = Node()
   var brows = [Node]()
   lazy var tackle = Tackle(rod)
@@ -150,6 +152,8 @@ final class Villager {
       sewing.box(Double(i) * 0.029 - 0.102, -0.089, 0.076, 0.015, 0.007, 0.007, "F5D995")
     }
     body.addChildNode(load)
+    root.addChildNode(heldLamp)
+    heldLamp.isHidden = true
     load.position = SCNVector3(0, 0.191, 0.283)
     arms[1].addChildNode(hatchet)
     hatchet.box(0, -0.225, 0.09, 0.031, 0.03, 0.36, "AA6D3E")
@@ -284,6 +288,7 @@ final class Villager {
   }
   func animate(_ p: Person, _ world: World, _ index: Int) {
     jointedArms.isHidden = true
+    heldLamp.isHidden = true
     sleeves[1].isHidden = false
     forearms[1].isHidden = false
     palms[1].isHidden = false
@@ -369,7 +374,9 @@ final class Villager {
     }
     root.position = SCNVector3(seatX, rise + (fishing ? 0.024 : 0), lane)
     var turn = walking ? atan2(b.x - a.x, b.z - a.z) : 0
-    if p.pennantWork?.phase == .rigging {
+    if p.lampWork != nil && !walking {
+      turn = 0
+    } else if p.pennantWork?.phase == .rigging {
       turn = 2.9
     } else if p.activity == "watching the pennants" {
       turn = 2.28
@@ -405,7 +412,7 @@ final class Villager {
       p.activity == "bringing honey" ? "honey" : p.activity == "sowing wildflowers" ? "seeds" : nil
     let cargo = p.cutting != nil && p.carrying ? "hazel" : p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
     let cargoKey = cargo == "apples" ? "apples-\(p.appleBatch?.count ?? 6)" : cargo
-    if let material = cargo, load.name != cargoKey {
+    if p.lampWork == nil, let material = cargo, load.name != cargoKey {
       load.childNodes.forEach { $0.removeFromParentNode() }
       if material == "pennant", let flag = p.pennantWork?.cloth {
         load.foldedPennant(flag.field, flag.edging)
@@ -418,7 +425,8 @@ final class Villager {
       }
       load.name = cargoKey
     }
-    load.isHidden = present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil
+    load.isHidden = p.lampWork != nil
+      || (present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil)
     hammer.isHidden = !working || p.cutting != nil
     hatchet.isHidden = !working || p.cutting == nil
     if eating {
@@ -535,5 +543,6 @@ final class Villager {
         }
       }
     }
+    if let task = p.lampWork { tendLight(task, p, phase: phase, walking: walking) }
   }
 }

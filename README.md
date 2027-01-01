@@ -27,6 +27,8 @@ Press I for the village inspector. S suggests an orchard cottage. The macOS 26 S
 
 Click a villager for recent memories or a new building to inspect deliveries, uses and alterations. Number keys 1–4 also reveal projects in order. Click empty space or press I to dismiss.
 
+Drag the scene to pan. Scroll or pinch to zoom between 1× and 5×. Zoom centres on the middle of the window. The farther in you go, the farther you can pan. Press 0 to restore the current framing, including while following a villager. Esc takes you back to the wide pond. Camera adjustments last until you change shots. Run `swift run Terrarium --preview --navigate` to check zoom, reflection alignment, pan and reset.
+
 Press J to watch the latest building site. The camera follows the next project when work begins there. Press J again or Esc to return to the pond.
 
 Early deliveries wait on site for the preceding joint or course. The worker who unlocks a batch stays to fit its parts in order. Posts rotate around their feet under a rope hoist. Roofers climb a ladder and lay tiles from the eaves up. Saving during a lift preserves the worker, the progress of the lift and the waiting materials.
@@ -162,3 +164,9 @@ Run `swift run Terrarium --preview --pennants` for a seeded village given blue p
 ### Roof construction
 
 Run `swift run Terrarium --preview --roofing` to inspect the orchard cottage as actual deliveries arrive. The check waits for both slopes before expecting the ridge and dormer, then verifies the sash appears only after glazing. Clay, slate and moss roofs use different tile spacing. Each slope is one mesh with overlapping courses, cut verge tiles and individual weathering. Frost gathers over the exposed surfaces.
+
+## Winter lights
+
+Once all four projects are open, from the third winter onward, the council can dedicate the season to friendships, gifts or past boat trips. Villagers choose whom to honour and fit coloured glass at the workshop in pairs or alone. Follow a maker with C to see the journey from workbench to waterside. Each pane borrows its colour from a friend's coat. A wave recalls a voyage, a leaf recalls a gift and a star celebrates friendship. Click a hanging lantern to read its dedication. A friend remembers the lantern when they pass close enough to see it.
+
+Run `swift run Terrarium --preview --winter-lights` to see the finished row. Add `--craft`, `--carry` or `--hang` to watch a maker at that stage.

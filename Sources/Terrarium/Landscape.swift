@@ -149,10 +149,14 @@ final class Landscape {
   var aspect = 16.0 / 9
   var actors = [Node]()
   var rigs = [Villager]()
+  var navigation = PondNavigation() { didSet { reflection.nextTime = -1 } }
+  private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
+  private var atWorkshop = false
   var following: Int? { didSet { if following != nil { viewMode = .pond } } }
   enum ViewMode { case pond, landing, building, bench, lilies }
   var viewMode: ViewMode = .pond {
     didSet {
+      navigation.reset()
       // At arm’s length the pond-wide occlusion radius darkens whole faces.
       camera.camera?.screenSpaceAmbientOcclusionRadius = viewMode == .bench ? 0.095 : 0.32
       camera.camera?.screenSpaceAmbientOcclusionIntensity = viewMode == .bench ? 0.76 : 1.26
@@ -180,6 +184,7 @@ final class Landscape {
   let wheel = Node()
   let bankFlowers = Node()
   let roseBlooms = Node()
+  let winterBank = WinterBank()
   let bakeShop = BakeShop()
   let wheat = Wheat()
   weak var millHome: Node?
@@ -313,6 +318,7 @@ final class Landscape {
     }
     for i in houseIndex..<Ground.plots { stampHouse(root, index: i, width: 0, light: 0) }
     roses.install(in: self)
+    root.addChildNode(winterBank.root)
     root.addChildNode(bankFlowers)
     plantBank()
     root.addChildNode(lilies.root)
@@ -361,6 +367,7 @@ final class Landscape {
     lilies.update(world)
     apiary.update(world)
     bakeShop.update(world)
+    winterBank.update(world)
     wheat.update(world)
     harvest.update(world)
     workshop.update(world)
@@ -534,6 +541,14 @@ final class Landscape {
     {
       raising.pose(rigs[worker], time: t, precipitation: precipitation)
     }
+    // Always start from the authored shot, so input never accumulates frame to frame.
+    if let pose = basePose {
+      camera.position = pose.eye
+      reflection.eye.position = pose.mirror
+      camera.camera?.fieldOfView = pose.angle
+      reflection.eye.camera?.fieldOfView = pose.angle
+      basePose = nil
+    }
     var desired = following.map { actors[$0].position } ?? SCNVector3Zero
     if let following {
       let person = world.people[following]
@@ -546,6 +561,17 @@ final class Landscape {
         desired.y += 0.48
         desired.x += 0.46
       }
+    }
+    let crafting = following.map { i in
+      let p = world.people[i]
+      return p.lampWork?.phase == .crafting && p.position.distance(p.destination) < 0.08
+    } ?? false
+    if atWorkshop != crafting {
+      atWorkshop = crafting
+      camera.camera?.zNear = crafting ? 3.22 : 1
+      tracked = nil
+      if following == nil { framePond() }
+      reflection.nextTime = -1
     }
     if viewMode == .bench || viewMode == .lilies {
       if detailView != viewMode {
@@ -630,14 +656,38 @@ final class Landscape {
     }
     trackedAt = t
     let target = focus
-    if following != nil
+
+    if following != nil && !crafting
       && abs(target.x - camera.position.x) + abs(target.z + 24 - camera.position.z) > 0.02
     {
       reflection.nextTime = -1
     }
-    if following != nil {
+    if following != nil && !crafting {
       camera.position = SCNVector3(target.x, 7.15 + target.y, 24 + target.z)
       reflection.eye.position = SCNVector3(target.x, -7.61 - target.y, 24 + target.z)
+    }
+    if crafting {
+      let eye = SCNVector3(target.x - 3.35, target.y + 1.55, target.z + 2.02)
+      camera.position = eye
+      camera.look(at: SCNVector3(target.x, target.y + 0.45, target.z), up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
+      reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+      reflection.eye.look(at: SCNVector3(target.x, -0.91 - target.y, target.z), up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
+      camera.camera?.fieldOfView = 26
+      reflection.eye.camera?.fieldOfView = 26
+    }
+    let nav = navigation
+    if nav.zoom != 1 || nav.x != 0 || nav.y != 0 {
+      let angle = camera.camera!.fieldOfView
+      basePose = (camera.position, reflection.eye.position, angle)
+      let halfHeight = tan(angle * .pi / 360)
+      let distance: CGFloat = crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 17 : 10
+      let height = 2 * halfHeight * distance
+      camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
+      let eye = camera.position
+      reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+      let field = atan(halfHeight / nav.zoom) * 360 / .pi
+      camera.camera?.fieldOfView = field
+      reflection.eye.camera?.fieldOfView = field
     }
     seasons.update(scene, world: world, stages: stages)
     reflection.refresh(scene: scene, time: t, stages: stages, aspect: aspect)

@@ -10,11 +10,12 @@ struct Choice {
 @available(macOS 26.0, *)
 func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   guard SystemLanguageModel.default.availability == .available else { return nil }
+  let lights = person == nil && !village.lightAgenda.isEmpty
   let harvest = person == nil && !village.harvestAgenda.isEmpty
   let brief = person.flatMap { p in village.petition.flatMap { $0.author == p.name ? $0 : nil } }
   let choices =
     brief?.choices.map(\.rawValue)
-    ?? (harvest
+    ?? (lights ? village.lightAgenda : harvest
       ? village.harvestAgenda : (person.map { village.options(for: $0) } ?? village.available))
   guard !choices.isEmpty else { return nil }
   let context: String
@@ -39,12 +40,20 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.returnVisit(p).map { "Your pennant recalls this journey: " + $0.story + " The flowers have reopened. You may " + $0.returnAction + " to repay the kindness." } ?? "")
       \(village.benchContext(p) ?? "")
       \(village.lilyOuting.map { "The flowers are open now. You can " + $0 + " if the skiff is free and you know the route." } ?? "")
+      \(village.lightTheme.map { "The winter theme is to " + $0 + ". If you want to join in, choose a dedication based on its memory." } ?? "")
+      \(village.lampChoices(p).map { $0.action + " — " + $0.memory }.joined(separator: "\n"))
       Mill work: \(village.mill?.status ?? "quiet"). The bakery has flour for \(village.mill?.flour ?? 0) loaves. Help with wheat or flour when stocks run low.
       Your favourite bread is \(p.favouriteBread.rawValue). The bakery has \(village.bakery?.count ?? 0) loaves. If baking, consider what friends would like. Recent bakery news: \(village.bakery?.events.suffix(3) ?? []). Friends have told you: \(p.breadNotes)
       \(village.fishery?.inspiration(for: p.name).map { "A memory from the pier: " + $0.encounter.note } ?? "")
       \(village.recollection(for: p).map { "An entry about you in the village chronicle: " + $0 } ?? "")
       Recent experiences: \(p.memories.suffix(4)). Friends: \(p.friends).
       You have been \(p.activity). Decide how to spend your next break.
+      """
+  } else if lights {
+    context = """
+      You are the Millpond council. Choose what this winter’s lanterns should commemorate.
+      Each maker may turn the memory of a friend, shared voyage or gift into a lamp.
+      \(village.people.map { $0.name + " remembers " + ($0.life?.received.last?.story ?? "no gift") + " " + ($0.life?.lastOuting?.story ?? "") }.joined(separator: "\n"))
       """
   } else if harvest {
     context = """
@@ -68,13 +77,13 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
     Weather: \(village.weather.description). Seek shelter in heavy rain or snow when it makes sense.
     It is \(village.season.rawValue), year \(village.year+1). The bakery has \(village.orchard?.baskets.count ?? 0) baskets of apples.
     Village events: \(village.journal.suffix(5)).
-    \(brief != nil ? "Choose an upstairs room, its trim, roof and footprint." : harvest ? "Choose a harvest gathering." : person==nil ? "Choose a project and a design that suits its users." : "Choose your next activity.")
+    \(brief != nil ? "Choose an upstairs room, its trim, roof and footprint." : lights ? "Choose a lantern theme." : harvest ? "Choose a harvest gathering." : person==nil ? "Choose a project and a design that suits its users." : "Choose your next activity.")
     """
   func field(_ name: String, _ options: [String]) -> DynamicGenerationSchema.Property {
     .init(name: name, schema: .init(name: name.capitalized, anyOf: options))
   }
   var fields = [field("action", choices)]
-  if brief != nil || (person == nil && !harvest) {
+  if brief != nil || (person == nil && !harvest && !lights) {
     fields.append(field("trim", ["carved", "flowering", "lanterns"]))
     fields.append(field("roof", ["slate", "moss", "clay"]))
     fields.append(field("footprint", ["compact", "generous"]))
@@ -85,7 +94,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   let action = try output.value(String.self, forProperty: "action")
   guard choices.contains(action) else { return nil }
   var design: Design?
-  if brief != nil || (person == nil && !harvest) {
+  if brief != nil || (person == nil && !harvest && !lights) {
     design = Design(
       tokens: try ["trim", "roof", "footprint"].map {
         try output.value(String.self, forProperty: $0)
@@ -102,7 +111,7 @@ extension App {
       && world.crossing?.askedAt != consideredInvitation
     guard world.time >= nextThought || pending else { return }
     let council =
-      !world.harvestAgenda.isEmpty
+      !world.lightAgenda.isEmpty || !world.harvestAgenda.isEmpty
       || !world.available.isEmpty
         && (world.projects.isEmpty || world.projects.last?.completed != nil)
         && world.proposal == nil && world.nextCouncil - world.time <= 32
@@ -140,6 +149,8 @@ extension App {
           }
           guard world.options(for: world.people[index]).contains(choice.action) else { return }
           world.people[index].plan = choice.action
+        } else if world.lightAgenda.contains(choice.action), snapshot.year == world.year {
+          world.chooseLights(choice.action)
         } else if world.harvestAgenda.contains(choice.action), snapshot.year == world.year {
           world.chooseOccasion(choice.action)
         } else if world.available.contains(choice.action),

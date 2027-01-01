@@ -6,6 +6,8 @@ for _ in 0..<1500 { planted.tick(0.1) }
 let reopened = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(planted))
 precondition(reopened.landscapeSeed == 831 && reopened.seed != 831)
 try testVillageStore()
+testNavigation()
+try testWinterLights()
 try testBench()
 try testLilies()
 try testReturnTrip()

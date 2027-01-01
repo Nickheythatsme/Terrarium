@@ -6,9 +6,33 @@ let preview = CommandLine.arguments.contains("--preview")
 let saveURL = URL.applicationSupportDirectory.appending(path: "Terrarium/village.json")
 final class PondView: SCNView {
   var pick: ((NSPoint) -> Void)?
+  var drag: ((Double, Double) -> Void)?
+  var zoom: ((Double) -> Void)?
+  private var anchor: NSPoint?
+  private var dragging = false
   override func mouseDown(with event: NSEvent) {
     window?.makeFirstResponder(self)
-    pick?(convert(event.locationInWindow, from: nil))
+    anchor = event.locationInWindow
+    dragging = false
+  }
+  override func mouseDragged(with event: NSEvent) {
+    guard let anchor, bounds.height > 0 else { return }
+    let point = event.locationInWindow
+    let dx = point.x - anchor.x, dy = point.y - anchor.y
+    guard dragging || hypot(dx, dy) >= 3 else { return }
+    dragging = true
+    drag?(dx / bounds.height, dy / bounds.height)
+    self.anchor = point
+  }
+  override func mouseUp(with event: NSEvent) {
+    if !dragging, let anchor { pick?(convert(anchor, from: nil)) }
+    anchor = nil
+  }
+  override func scrollWheel(with event: NSEvent) {
+    zoom?(event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.006 : 0.12))
+  }
+  override func magnify(with event: NSEvent) {
+    zoom?(log(max(0.1, 1 + event.magnification)))
   }
   var key: ((String) -> Void)?
   override func keyDown(with event: NSEvent) { key?(event.charactersIgnoringModifiers ?? "") }
@@ -86,6 +110,10 @@ final class App: NSObject, NSApplicationDelegate {
       if hit.node.name == "ambient glow" { continue }
       var node: Node? = hit.node
       while let current = node {
+        if current.parent === land.winterBank.root {
+          selectedPerson = world.people.firstIndex { $0.name == current.name }
+          break
+        }
         if current.parent === land.workshop.node {
           if current.name == "Alden", !world.benchGifts.isEmpty {
             selectedSite = world.projects.firstIndex { $0.isBoathouse }
@@ -272,10 +300,11 @@ final class App: NSObject, NSApplicationDelegate {
         let preference = p.life?.breadNotes?[name].map { " · " + $0.bread.rawValue } ?? ""
         return "\(name) · \(p.friends[name]!) shared moments" + preference
       }
+      let dedication = world.winterLights.filter { $0.maker == p.name }.map(\.story)
       let description =
         ([
           p.name, p.job.capitalized + "  /  loves " + p.love,
-        ] + exchange + [
+        ] + dedication + exchange + [
           p.selfPortrait,
           "Favourite bread · " + p.favouriteBread.rawValue,
           "Now " + p.activity + (p.lunchLoaf.map { " · " + $0.kind.rawValue } ?? ""),
@@ -346,6 +375,8 @@ final class App: NSObject, NSApplicationDelegate {
     view.preferredFramesPerSecond = 30
     view.isPlaying = true
     view.pick = { [weak self] point in self?.inspect(point) }
+    view.drag = { [weak self] x, y in self?.land.navigation.pan(dx: x, dy: y) }
+    view.zoom = { [weak self] change in self?.land.navigation.magnify(by: change) }
     view.key = { [weak self] key in
       guard let self else { return }
       let before = world.parcelNumber
@@ -368,6 +399,7 @@ final class App: NSObject, NSApplicationDelegate {
           UserDefaults.standard.set(muted, forKey: "Muted")
         }
         updatePanel()
+      case "0": land.navigation.reset()
       case " ": speed = speed == 0 ? 1 : 0
       case "f": speed = speed == 1 ? 12 : 1
       case "b": world.give("blue pigment")
@@ -845,6 +877,29 @@ final class App: NSObject, NSApplicationDelegate {
           }
         }
       }
+      let lights = CommandLine.arguments.contains("--winter-lights")
+      if lights {
+        var captured = false
+        let args = Set(CommandLine.arguments)
+        for _ in 0..<160000 {
+          world.tick(0.1)
+          guard world.year >= 2 && world.season == .winter else { continue }
+          if !args.isDisjoint(with: ["--craft", "--carry", "--hang"]) {
+            guard let actor = world.people.firstIndex(where: { p in
+              guard let work = p.lampWork else { return false }
+              if args.contains("--craft") { return work.phase == .crafting && p.wait < 12 }
+              if args.contains("--carry") { return work.phase == .carrying && abs(p.position.x - Bridge.centre) < 0.04 }
+              return work.phase == .hanging && p.wait < 1.3
+            }) else { continue }
+            print("Winter worker", world.people[actor].name, world.people[actor].activity)
+            if !args.contains("--wide") { land.following = actor }
+          } else if world.winterLights.count < 5 { continue }
+          captured = true
+          break
+        }
+        precondition(captured)
+        print("Winter lights", world.time, world.lightTheme ?? "", world.winterLights.map(\.story))
+      }
       if let i = CommandLine.arguments.firstIndex(of: "--follow"),
         i + 1 < CommandLine.arguments.count
       {
@@ -863,6 +918,34 @@ final class App: NSObject, NSApplicationDelegate {
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      if CommandLine.arguments.contains("--navigate") {
+        let original = land.camera.position
+        let angle = land.camera.camera!.fieldOfView
+        view.zoom?(log(2))
+        view.drag?(0.42, -0.03)
+        land.draw(world)
+        let offset = land.camera.position
+        precondition(offset.x < original.x && land.camera.camera!.fieldOfView < angle)
+        precondition(abs(land.reflection.eye.position.y + offset.y + 0.46) < 0.001)
+        land.draw(world)
+        precondition(abs(land.camera.position.x - offset.x) < 0.001)
+        view.key?("0")
+        land.draw(world)
+        precondition(abs(land.camera.position.x - original.x) < 0.001 && land.camera.camera!.fieldOfView == angle)
+        view.zoom?(log(2))
+        view.drag?(0.42, -0.03)
+        land.draw(world)
+      }
+      if lights {
+        let mounts = land.winterBank.root
+        for light in world.winterLights {
+          let hook = mounts.childNode(withName: light.maker, recursively: false)!
+          precondition(hook.childNode(withName: "Winter glass", recursively: true) != nil)
+        }
+        if let i = land.following, world.people[i].lampWork != nil {
+          precondition(!land.rigs[i].heldLamp.isHidden && land.rigs[i].load.isHidden)
+        }
+      }
       if lilies {
         let patches = land.lilies.root.childNodes
         precondition(patches.count == LilyBed.beds.count)
@@ -1038,6 +1121,17 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(failures < 3, "Check the SceneKit log for shader failures")
         let data = frame.representation(using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
+        if lights && world.winterLights.count == 5 && land.following == nil {
+          for light in world.winterLights {
+            let hook = land.winterBank.root.childNode(withName: light.maker, recursively: false)!
+            let pane = hook.childNode(withName: "Winter glass", recursively: true)!
+            let spot = view.projectPoint(pane.worldPosition)
+            inspect(NSPoint(x: spot.x, y: spot.y))
+            precondition(panel?.string.contains(light.story) == true, light.maker)
+            togglePanel()
+          }
+          print("Read all five dedications")
+        }
         if bench && land.viewMode == .bench {
           for name in ["Bench finial", "Bench crest"] {
             let knob = land.workshop.node.childNode(withName: name, recursively: true)!
@@ -1291,6 +1385,20 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
         outing.options(for: guest).contains(reply.action)
       else { exit(6) }
       print("Invitation for", guest.name, "· model chose", reply.action)
+      var snowy = World(seed: 2)
+      snowy.give("blue pigment")
+      for _ in 0..<74000 {
+        snowy.tick(0.2)
+        if !snowy.lightAgenda.isEmpty { break }
+      }
+      guard !snowy.lightAgenda.isEmpty, let theme = try await deliberate(snowy, person: nil),
+        snowy.lightAgenda.contains(theme.action), theme.design == nil else { exit(7) }
+      snowy.chooseLights(theme.action)
+      guard let artisan = snowy.people.first(where: {
+        $0.name != snowy.petition?.author && snowy.lampAction($0) != nil
+      }), let response = try await deliberate(snowy, person: artisan),
+        snowy.options(for: artisan).contains(response.action) else { exit(8) }
+      print("Winter council", theme.action, "·", artisan.name, "chose", response.action)
       exit(0)
     } catch {
       print(error)

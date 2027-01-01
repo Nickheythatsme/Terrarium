@@ -122,6 +122,7 @@ extension World {
   public func options(for person: Person) -> [String] {
     guard person.cutting == nil else { return [] }
     var result = options + ["resting", "lunch"]
+    if season == .winter { result += lampChoices(person).map(\.action) }
     if benchChoice(person) != nil { result.append(Self.benchAction) }
     if let task = millWork(for: person) { result.append(task.rawValue) }
     if let bakery, mill?.stores.isEmpty == false, bakery.count < Bakehouse.capacity {
@@ -267,6 +268,7 @@ extension World {
       }
       return true
     }
+    if season == .winter && startLamp(&p) { return true }
     if inviteBack(&p) { return true }
     if startPennant(&p) { return true }
     if canMake(p) && (p.plan == "making a keepsake" || random() < 0.28),
