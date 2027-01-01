@@ -37,7 +37,7 @@ public struct NetPact: Codable, Equatable {
 
 extension World {
   func netTalk(_ a: Person, _ b: Person) -> Conversation? {
-    guard pendingNet == nil, !projects.contains(where: { $0.isBoathouse }),
+    guard pendingNet == nil, reedReserve == nil, !projects.contains(where: { $0.isBoathouse }),
       a.activity == "fishing", b.activity == "fishing", a.friends[b.name, default: 0] > 0,
       [a, b].allSatisfy({ $0.job == "fishing" || $0.love == "fishing" }),
       time + Conversation.duration < nextCouncil || projects.last?.completed == nil && !projects.isEmpty

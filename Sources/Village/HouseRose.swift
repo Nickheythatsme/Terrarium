@@ -54,7 +54,7 @@ extension Project {
 
 extension World {
   public func roseIdeas(_ p: Person) -> [RoseWork] {
-    guard p.job == "gardening", p.roseWork == nil, rooms.count == 4,
+    guard p.job == "gardening", p.roseWork == nil, grownTown, rooms.count == projects.count,
       season == .spring || season == .summer else { return [] }
     var ideas = [RoseWork]()
     for b in projects where !b.isBoathouse {

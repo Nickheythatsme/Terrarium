@@ -138,7 +138,7 @@ extension World {
     projects.contains { $0.name == "Orchard Cottage" && $0.completed != nil }
   }
   public var grownTown: Bool {
-    projects.count == Self.titles.count && projects.last?.completed != nil
+    projects.count + (reedReserve == nil ? 0 : 1) == Self.titles.count && projects.last?.completed != nil
   }
   public mutating func suggest() {
     if available.contains("Orchard Cottage") {

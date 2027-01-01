@@ -209,6 +209,10 @@ final class App: NSObject, NSApplicationDelegate {
           }
           break
         }
+        if current.name == "Reed haven" {
+          toggleChronicle(landing: true)
+          return
+        }
         if current.name == "Anglers pier" {
           selectedPier = true
           break
@@ -539,8 +543,9 @@ final class App: NSObject, NSApplicationDelegate {
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
       "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard book    7  Harvest table    8  Roof\nZ  Cinematic    5  Mallards\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
+    let bank = world.reedReserve == nil ? "T  Boathouse story" : "T  Reed bank history    L  Visit the reeds"
     let info =
-      ([summary, detail, "K  Village chronicle    T  Boathouse story"] + building + voyage + stock + orchard + residents + sites.suffix(1)
+      ([summary, detail, "K  Village chronicle    " + bank] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
       .joined(separator: "\n\n")
     panel.displayRecord(info)
@@ -760,7 +765,7 @@ final class App: NSObject, NSApplicationDelegate {
           land.viewMode = land.viewMode == .skiff ? .pond : .skiff
         }
       case "l":
-        if world.projects.contains(where: { $0.isBoathouse }) {
+        if world.reedReserve != nil || world.projects.contains(where: { $0.isBoathouse }) {
           land.following = nil
           land.watchLanding.toggle()
         }
@@ -1632,6 +1637,7 @@ final class App: NSObject, NSApplicationDelegate {
       if linenCard || CommandLine.arguments.contains("--linen") { previewLinen() }
       let hearthCard = CommandLine.arguments.contains("--hearth-card")
       if hearthCard || CommandLine.arguments.contains("--hearth") { previewHearth() }
+      if CommandLine.arguments.contains("--reeds") { previewReeds() }
       let netCard = CommandLine.arguments.contains("--net-card")
       if netCard || CommandLine.arguments.contains("--net-pact") || CommandLine.arguments.contains("--skim") { previewNet() }
       let lintel = CommandLine.arguments.contains("--lintel")

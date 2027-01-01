@@ -125,6 +125,7 @@ public struct World: Codable {
   public var gift: String?
   public var proposedDesign: Design?
   public var proposal: String?
+  public internal(set) var reedReserve: ReedReserve?
   public var pendingNet: NetPact?
   public var nextCouncil = 45.0
   // Keep the original planting layout independent of the advancing decision RNG.
@@ -155,7 +156,7 @@ public struct World: Codable {
     "Reed Boathouse", "Orchard Cottage", "Lantern Workshop", "Honeysuckle Lodge",
   ]
   public var available: [String] {
-    Self.titles.filter { title in !projects.contains { $0.name == title } }
+    Self.titles.filter { title in (reedReserve == nil || title != "Reed Boathouse") && !projects.contains { $0.name == title } }
   }
   public var options: [String] {
     Self.places.keys.sorted() + projects.filter { $0.completed != nil }.map { $0.custom }
@@ -180,6 +181,7 @@ public struct World: Codable {
   }
   mutating func council() {
     guard projects.last?.completed != nil || projects.isEmpty, !available.isEmpty else { return }
+    if resolveBank() { return }
     let ordinary = available.max { priority($0) < priority($1) }
     let preferred =
       available.contains("Orchard Cottage")
@@ -272,6 +274,7 @@ public struct World: Codable {
     }
     if mill?.hopper?.received != nil { mill?.grind(at: time) }
     if Int(time) != previousSecond {
+      if reedReserve != nil { checkIrises() }
       winterEvening()
       cycleGarden()
       if meadow == nil { meadow = Meadow() }
@@ -346,6 +349,7 @@ public struct World: Codable {
         advanceMillWork(&p)
         continue
       }
+      if reedReserve != nil && tendIrises(&p) { continue }
       if let work = p.roseWork { tendRose(&p, work: work); continue }
       if p.lampWork != nil {
         advanceLamp(&p)

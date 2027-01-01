@@ -44,7 +44,9 @@ final class ChronicleView: NSView {
     label(
       landing ? "T   Close" : "K   Close", font: .systemFont(ofSize: 12, weight: .medium),
       tone: paper, x: bounds.width - 78, top: 20)
-    label(landing ? "Reed Boathouse" : "Village chronicle", font: Self.serif(27, weight: .medium), tone: ink, x: 22, top: 40)
+    let bank = world.reedReserve != nil ? "The reed bank"
+      : world.projects.contains(where: { $0.isBoathouse }) ? "Reed Boathouse" : "The east bank"
+    label(landing ? bank : "Village chronicle", font: Self.serif(27, weight: .medium), tone: ink, x: 22, top: 40)
     let rule = NSView(
       frame: NSRect(x: 25, y: bounds.height - 90, width: bounds.width - 50, height: 1))
     rule.autoresizingMask = [.minYMargin, .width]
@@ -95,18 +97,19 @@ final class ChronicleView: NSView {
     let small = NSFont.systemFont(ofSize: 11, weight: .semibold)
     let body = Self.serif(16)
     if landing {
-      guard let site = world.projects.first(where: { $0.isBoathouse }) else {
+      let chapters = world.landingStory
+      guard !chapters.isEmpty else {
         paragraph("The empty bank", Self.serif(20, weight: .medium), ink, after: 6)
-        paragraph("If the village chooses to build a boathouse, its story will start here.", body, paper, after: 0)
+        paragraph("When the village decides what to do with the east bank, its story will start here.", body, paper, after: 0)
         return result
       }
       let print = NSTextAttachment()
-      print.image = landingPrint(site)
+      print.image = landingPrint(world)
       print.bounds = NSRect(x: 0, y: 0, width: 326, height: 92)
       result.append(NSAttributedString(attachment: print))
       paragraph("", small, brass, after: 12)
       var previousDay: Int?
-      for chapter in world.landingStory {
+      for chapter in chapters {
         if chapter.day != previousDay {
           paragraph("DAY \(chapter.day)", small, brass, after: 5, tracking: 1.1)
           previousDay = chapter.day

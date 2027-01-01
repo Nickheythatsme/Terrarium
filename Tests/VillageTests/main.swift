@@ -20,6 +20,7 @@ try testLoftGlass()
 try testLinen()
 try testHearth()
 try testNetPact()
+try testReedReserve()
 try testSkim()
 try testPierTrack()
 try testAppleWood()
@@ -200,8 +201,10 @@ for seed in 1...12 {
     }
   }
   precondition(town.projects.first?.name == "Orchard Cottage")
-  precondition(town.projects.count == 4 && town.projects.last?.completed != nil)
-  precondition(delivered == 64)
+  let expected = town.reedReserve == nil ? 4 : 3
+  precondition(town.projects.count == expected && town.grownTown && town.available.isEmpty)
+  precondition(delivered == 16 * expected)
+  precondition(town.projects.contains { $0.isBoathouse } == (town.reedReserve == nil))
   precondition(town.projects.allSatisfy { ($0.visits ?? 0) > 0 })
 }
 print("Simulation checks passed")
@@ -338,7 +341,14 @@ for seed in [2, 403, 777, 821] {
   precondition(shown[.bakery] != nil)
   precondition(shown.count >= 8 && pondSeconds > 14400 && pondSeconds < 26000)
   let entries = night.chronicleEntries
-  precondition(entries.count <= 96 && entries.filter { $0.title.hasSuffix(" opens") }.count == 4)
+  let openings = entries.filter { $0.title.hasSuffix(" opens") }
+  let reserves = entries.filter { $0.title == "A bank for the reeds" }
+  precondition(entries.count <= 96 && openings.count == night.projects.count)
+  precondition(openings.count + reserves.count == 4 && reserves.count == (night.reedReserve == nil ? 0 : 1))
+  if let bank = night.reedReserve {
+    precondition(bank.flowered != nil && night.rooms.count == 3)
+    precondition(shown[.skiff] == nil && reserves.first?.text == bank.decision)
+  }
   precondition(zip(entries, entries.dropFirst()).allSatisfy { $0.time <= $1.time })
   precondition(entries.contains { $0.kind == "Harvest" })
   let orchard = night.orchard!

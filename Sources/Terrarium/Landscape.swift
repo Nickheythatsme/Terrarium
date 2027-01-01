@@ -258,6 +258,7 @@ final class Landscape {
   let bankFlowers = Node()
   let coveFlowers = Node()
   let roseBlooms = Node()
+  private var haven: ReedHaven?
   let winterBank = WinterBank()
   let bakeShop = BakeShop()
   let wheat = Wheat()
@@ -521,6 +522,16 @@ final class Landscape {
       delivering: (house?.shelf?.stage ?? 5) < 5)
     let seasonTime = t.truncatingRemainder(dividingBy: 4800)
     let growth = Ground.fade((seasonTime + 48) / 110) * (1 - Ground.fade((seasonTime - 2190) / 635))
+    if let bank = world.reedReserve {
+      if haven == nil {
+        let reeds = ReedHaven(seed: world.landscapeSeed ?? 0)
+        root.addChildNode(reeds.root)
+        haven = reeds
+      }
+      let bloom = bank.flowered.map { Ground.fade((t - $0) / 26) } ?? 0
+      haven?.update(time: t, growth: bloom * growth, spread: bank.spread(at: t) * growth, frost: weather.frost)
+    }
+    haven?.root.isHidden = world.reedReserve == nil
     workshop.update(world, growth: growth)
     // Stand just inside the arch when inspecting the cottage door.
     workshop.node.childNode(withName: "Elowen", recursively: false)?.isHidden =
@@ -773,7 +784,7 @@ final class Landscape {
     }
     // Make space for the eastern landing as the first loads arrive.
     // Opening an existing village starts at the settled composition.
-    if landingFrame < 1, world.projects.contains(where: { $0.isBoathouse }) {
+    if landingFrame < 1, world.reedReserve != nil || world.projects.contains(where: { $0.isBoathouse }) {
       if landingStart == nil { landingStart = trackedAt == 0 ? t - 48 : t }
       let progress = Ground.fade((t - (landingStart ?? t)) / 48)
       if progress != landingFrame {
@@ -1037,6 +1048,21 @@ final class Landscape {
           camera.camera?.fieldOfView = angle
           reflection.eye.camera?.fieldOfView = angle
         }
+        reflection.nextTime = -1
+      }
+    } else if watchLanding, world.reedReserve != nil {
+      detailView = nil
+      trackedBuild = nil
+      if !atLanding {
+        atLanding = true
+        tracked = nil
+        foregroundBranches.isHidden = true
+        camera.position = SCNVector3(6.4, 1.1, 5.09)
+        camera.look(at: SCNVector3(8.25, 0.17, 1.76))
+        reflection.eye.position = SCNVector3(6.4, -1.56, 5.09)
+        reflection.eye.look(at: SCNVector3(8.25, -0.63, 1.76))
+        camera.camera?.fieldOfView = 29
+        reflection.eye.camera?.fieldOfView = 29
         reflection.nextTime = -1
       }
     } else if watchLanding, let site = world.projects.first(where: { $0.isBoathouse }) {

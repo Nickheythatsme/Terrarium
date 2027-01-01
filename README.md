@@ -17,6 +17,16 @@ Press **K** to open the village chronicle. Read about the first boat trip, the t
 
 Press **T** for the illustrated story of Reed Boathouse. The drawing follows construction and the book grows as the village changes. Read who backed the building, which trout inspired the carving, where your pigment went and who took the first voyage. When someone who has sailed in the skiff meets the carrier of the blue planks, the two may talk about the roof the paint came from. They both remember it once the reply is finished. The book keeps their words even after the chronicle moves on. T or Esc closes it. K switches to the village chronicle.
 
+### A different future for the east bank
+
+If the boathouse is the last project left and the anglers have no standing pledge, two gardeners who have met and worked in the gardens can ask to keep the shallows. The council hears about their friendships, fishing trips, planted gifts and any saved pigment. The on-device model can choose either outcome. Without a model, stronger ties between gardeners favour the reed bed. Wildflower seeds count once planted, and blue pigment set aside for a boat favours the builders.
+
+Protection lasts for the life of that village. The old pier stays open for fishing. There is no skiff. The three buildings can still grow upstairs rooms, and harvest gatherings and winter lights continue. Watch for a gardener carrying roots from the brook in fair weather. Press **L** to look at the bank and **T** or click the reeds to see who made the case and when the irises opened.
+
+Try `swift run Terrarium --preview --reeds`. Add `--roots`, `--sprouting` or `--dormant` to catch another stage. Add `--wildflowers --seed 4 --story` to read the record of a planted gift.
+
+### The skiff
+
 Once the skiff is launched, press **X** to follow the bow. Drag or zoom to see the lantern and the brass leaves. Press X again or Esc to return to the pond. Click the skiff to read its logbook, including the current outing, the last completed trip and the origin of the boards. Press I to close it.
 
 Count the leaves to find the hazel stool the wood came from, numbered 1–4. Old yard stock earns a plain crest. The inset takes its colour from the sponsor’s coat. Even when leftover pigment supplies the blue, the carrier has to reserve a length of wood and fetch it from the yard. Older skiffs without a timber record retain an unmarked bow.
@@ -77,7 +87,7 @@ Press D to watch the waterwheel. The gate lifts when a sheaf reaches the hopper.
 
 Press U to look upstream from the bridge. U or Esc returns to the pond. Drag or zoom to see the falls, the marsh marigolds and two dragonflies. Each dragonfly returns to its own rush in heavy rain. Flight depends on the village seed, season and clock, so it pauses with the world and resumes after reopening. The water sound shifts toward the falls as you move upstream.
 
-From the second spring, once all four projects are open, villagers can take a break by the falls in mild spring or summer weather. Follow a visitor with C to see them track the blue dragonfly. They must spend time at the pool and see it in flight before they can tell a neighbour. The neighbour may go looking later. The chronicle credits the friend who shared the tip.
+From the second spring, once the last site is settled, villagers can take a break by the falls in mild spring or summer weather. Follow a visitor with C to see them track the blue dragonfly. They must spend time at the pool and see it in flight before they can tell a neighbour. The neighbour may go looking later. The chronicle credits the friend who shared the tip.
 
 Try `swift run Terrarium --preview --sighting` for the first sighting, `--preview --tip` for the conversation or `--preview --sighting --guided` for the next visitor. Add `--brook` to see the visitor from the bridge.
 
@@ -109,7 +119,7 @@ Try `swift run Terrarium --preview --hearth --seed 1` with `--masonry`, `--twin`
 
 Press **7** during a gathering to sit opposite the guests. Click the tablecloth to trace the gift and the harvest. Between gatherings, 7 opens the orchard book. Cinematic mode can visit once guests arrive.
 
-After all four commissions, each new blue pigment parcel dyes one cloth. The baker leaves the needle for a neighbour. The first other guest with time to sew adds trim in their coat colour. A fisher might remember a particular trout with a wave. A gardener can stitch a bee when pollination brought more apples. An apple honours the growers. When the council chooses the same occasion again without fresh dye, the neighbours bring that cloth back. Its maker is especially keen to attend.
+Once the last site is settled, each new blue pigment parcel dyes one cloth. The baker leaves the needle for a neighbour. The first other guest with time to sew adds trim in their coat colour. A fisher might remember a particular trout with a wave. A gardener can stitch a bee when pollination brought more apples. An apple honours the growers. When the council chooses the same occasion again without fresh dye, the neighbours bring that cloth back. Its maker is especially keen to attend.
 
 Try `swift run Terrarium --preview --linen --seed 1` and add `--needle` to see the first stitches. Use `--preview --linen-card --seed 1 --reunion` to check the history on a later outing. These previews wait for all four buildings and give two parcels.
 
@@ -213,7 +223,7 @@ Run `swift run Terrarium --preview --rooms` to see a resident upstairs and check
 
 ### A rose for a regular visitor
 
-Once all four upstairs rooms open, Rose and Elowen can choose to grow a climbing rose for a friend in spring or summer. They look for someone they’ve met at least twice who has made three or more visits to the cottage, workshop or lodge. The on-device model can choose from the gardener’s ideas. Left to themselves, gardeners favour frequent visitors and friends who haven’t received a rose yet.
+Once every upstairs room opens, Rose and Elowen can choose to grow a climbing rose for a friend in spring or summer. They look for someone they’ve met at least twice who has made three or more visits to the cottage, workshop or lodge. The on-device model can choose from the gardener’s ideas. Left to themselves, gardeners favour frequent visitors and friends who haven’t received a rose yet.
 
 Look for the pot on the road from the garden. Its ribbon matches the friend’s coat. The gardener returns with a length of hazel from the yard and later trains the canes. The flowers open from spring through summer and the woody framework stays over winter. The recipient has to visit while the rose is in flower to notice it. Listen for a thank-you when the two meet again.
 
@@ -282,7 +292,7 @@ Run `swift run Terrarium --preview --roofing` to inspect the orchard cottage as 
 
 ## Winter lights
 
-Once all four projects are open, from the third winter onward, the council can dedicate the season to friendships, gifts or past boat trips. Villagers choose whom to honour and fit coloured glass at the workshop in pairs or alone. Follow a maker with C to see the journey from workbench to waterside. Each pane borrows its colour from a friend's coat. A wave recalls a voyage, a leaf recalls a gift and a star celebrates friendship. Click a hanging lantern to read its dedication. A friend remembers the lantern when they pass close enough to see it.
+Once the last site is settled, from the third winter onward, the council can dedicate the season to friendships, gifts or past boat trips. Villagers choose whom to honour and fit coloured glass at the workshop in pairs or alone. Follow a maker with C to see the journey from workbench to waterside. Each pane borrows its colour from a friend's coat. A wave recalls a voyage, a leaf recalls a gift and a star celebrates friendship. Click a hanging lantern to read its dedication. A friend remembers the lantern when they pass close enough to see it.
 
 Run `swift run Terrarium --preview --winter-lights` to see the finished row. Add `--craft`, `--carry` or `--hang` to watch a maker at that stage.
 

@@ -119,3 +119,7 @@ Use `swift run Terrarium --preview --fishing --waiting --wide` for the early pon
 Check `--wheel` and `--grinding` for water continuity from the timber channel across the gate to the wheel. The planting seed should vary the rushes without moving the mill outlet or throwing off the other procedural meshes. Inspect both the new broad stretches of rock and the narrow path through the grass from `--tracks --overhead-track`. Keep bootmarks on clay and away from the boards. Use `--mallards --coasting --seed 1` to check the shallow shelf as the ducks pass the oars.
 
 Always inspect `--fishing --rise` as well as the wide shot. The simulated dorsal fin can pass its movement check while a near mossy stone hides the strike. At the end seat, keep both the red float and the small wake beyond it visible. Check `--fishing --returning` for the other angle and `--net-pact --request` for the pair.
+
+### A protected bank
+
+When the gardeners win the last vote, keep the bridge opening and its reflection clear. Break up the far waterline with uneven groups of cattails, pale seed heads and low stones. Reserve violet and gold for irises planted by a resident. Blades and stems rise from the waterline before the flowers open. Check the bare bank, carried roots, new shoots, bloom and winter from L, then judge the silhouette from the pond. The illustrated history should show the same stage as the live bank.

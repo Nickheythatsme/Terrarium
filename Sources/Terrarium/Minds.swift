@@ -16,7 +16,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   let choices =
     brief?.choices.map(\.rawValue)
     ?? (lights ? village.lightAgenda : harvest
-      ? village.harvestAgenda : (person.map { village.options(for: $0) } ?? village.available))
+      ? village.harvestAgenda : (person.map { village.options(for: $0) } ?? village.councilOptions))
   guard !choices.isEmpty else { return nil }
   let context: String
   if let p = person, let brief {
@@ -38,6 +38,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.acceptanceAction(p) != nil ? (village.crossing?.reason ?? "") : "")
       \(village.pennantTrip(p).map { "You could stitch a landing pennant for this memory: " + $0.story } ?? "")
       \(village.returnVisit(p).map { "Your pennant recalls this journey: " + $0.story + " The flowers have reopened. You may " + $0.returnAction + " to repay the kindness." } ?? "")
+      \(choices.contains(ReedReserve.planting) ? "The village protected the east bank. You can bring iris roots from the brook to the shallows." : "")
       \(village.skimReason(p) ?? "")
       \(village.hullMemory(for: p) ?? "")
       \(village.roseIdeas(p).map { "You could " + $0.action + ". Your friend visited " + String($0.rose.visits) + " times." }.joined(separator: " "))
@@ -48,7 +49,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.swallowContext(p) ?? "")
       \(village.shelfIdea(p).map { "You could spend your break " + NestShelf.action + " at the boathouse with hazel from the yard. " + $0.note } ?? "")
       \(village.benchContext(p) ?? "")
-      \(village.lilyOuting.map { "The flowers are open now. You can " + $0 + " if the skiff is free and you know the route." } ?? "")
+      \(village.reedReserve == nil ? village.lilyOuting.map { "The flowers are open now. You can " + $0 + " if the skiff is free and you know the route." } ?? "" : "")
       \(village.lightTheme.map { "The winter theme is to " + $0 + ". If you want to join in, choose a dedication based on its memory." } ?? "")
       \(village.lampChoices(p).map { $0.action + " — " + $0.memory }.joined(separator: "\n"))
       \(village.pendingThanks(p).map { "You noticed this light. " + $0.story + " If the maker is nearby you may " + $0.thanksAction + "." }.joined(separator: " "))
@@ -78,11 +79,12 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.people.map{"\($0.name): \($0.job), likes \($0.love), prefers \($0.taste), friends \($0.friends)"}.joined(separator:"\n"))
       Here is what residents actually did. Prefer meeting a demonstrated need.
       \(village.available.map { $0+" — "+village.evidence($0) }.joined(separator:"\n"))
+      \(village.bankPetition.map { $0.evidence + " You can protect the east bank permanently instead of building a boathouse. This preserves the shallows and gives up the skiff. Ignore building details if protecting the bank." } ?? "")
       Gift available: \(village.inventory). Suggestion: \(village.proposal ?? "none").
       """
   }
   let chooseDoor = brief == nil && person == nil && !harvest && !lights
-    && choices.contains { $0 != "Reed Boathouse" }
+    && choices.contains { $0 != "Reed Boathouse" && $0 != ReedReserve.action }
   let request = """
     \(context)
     \(chooseDoor ? "Choose a door to suit the residents. A stable door opens halfway to pass produce, a round arch welcomes guests, and panelled doors show off the joiner’s craft. Choose a chimney too. A beehive pot keeps out birds, a cowl shields against rain, and twin pots need a generous footprint for two fires. The boathouse has its own slip and no chimney." : "")
@@ -110,6 +112,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   let output = try await LanguageModelSession().respond(to: request, schema: schema).content
   let action = try output.value(String.self, forProperty: "action")
   guard choices.contains(action) else { return nil }
+  if action == ReedReserve.action { return Choice(resident: nil, action: action, design: nil) }
   var design: Design?
   if brief != nil || (person == nil && !harvest && !lights) {
     design = Design(
@@ -210,7 +213,9 @@ extension App {
           world.chooseLights(choice.action)
         } else if world.harvestAgenda.contains(choice.action), snapshot.year == world.year {
           world.chooseOccasion(choice.action)
-        } else if world.available.contains(choice.action),
+        } else if world.councilOptions.contains(choice.action),
+          world.nextCouncil == snapshot.nextCouncil,
+          snapshot.bankPetition?.seeds == world.bankPetition?.seeds,
           snapshot.waitingParcels == world.waitingParcels,
           snapshot.pendingNet == world.pendingNet,
           snapshot.proposal == world.proposal, world.projects.count == snapshot.projects.count

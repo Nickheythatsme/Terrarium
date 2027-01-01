@@ -9,6 +9,17 @@ extension World {
   /// Reconstruct the landing from the snapshots that outlive the rolling logs.
   /// A later parcel, friendship or catch cannot change the founding story.
   public var landingStory: [LandingChapter] {
+    if let bank = reedReserve {
+      var entries = [LandingChapter(day: bank.day, title: "A bank for the reeds", text: bank.decision)]
+      if let t = bank.planted, let text = bank.plantingStory {
+        entries.append(LandingChapter(day: 1 + Int(t / 1200), title: "The first planting", text: text))
+      }
+      if let t = bank.flowered, let name = bank.planter {
+        entries.append(LandingChapter(day: 1 + Int(t / 1200), title: "Water irises",
+          text: "The first irises opened where " + name + " planted them beside the bridge."))
+      }
+      return entries
+    }
     guard let site = projects.first(where: { $0.isBoathouse }) else { return [] }
     var chapters = [LandingChapter]()
     func add(_ day: Int, _ title: String, _ text: String) {

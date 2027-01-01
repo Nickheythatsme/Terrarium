@@ -307,7 +307,7 @@ final class Villager {
     let tending =
       !walking
       && [
-        "sowing wheat", "cutting wheat", "sowing wildflowers", "collecting honey", "picking apples",
+        ReedReserve.planting, ReedReserve.collecting, "sowing wheat", "cutting wheat", "sowing wildflowers", "collecting honey", "picking apples",
         "planting a tree", "planting a climbing rose", "training a climbing rose", "weaving a trellis",
         "watering the orchard", "grafting a tree", "gardening",
       ].contains(p.activity)
@@ -374,6 +374,7 @@ final class Villager {
       iris.position.y = working || eating || tending ? -0.003 : 0
     }
     let present =
+      p.activity == ReedReserve.planting && walking ? "iris roots" :
       p.activity == "bringing honey" ? "honey" : p.activity == "sowing wildflowers" ? "seeds" : nil
     let cargo = p.kindling != nil && p.basket == nil ? "apple wood" : p.cutting != nil && p.carrying ? "hazel" : p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
     let pane = cargo == "glass" && p.slot == 13 ? world.projects.last?.loftGlass : nil
@@ -387,6 +388,8 @@ final class Villager {
         sprig.scale = SCNVector3(0.8, 0.8, 0.8)
         sprig.rosePot(trellis: false, ribbon: rose.ribbon)
         sprig.climbingRose(stage: 1, variety: rose.variety, seed: Int(rose.planted), winter: false, bloom: false)
+      } else if material == "iris roots" {
+        load.irisRoots()
       } else if material == "shelf boards" {
         load.shelfBundle(p.coat)
       } else if material == "pennant", let flag = p.pennantWork?.cloth {

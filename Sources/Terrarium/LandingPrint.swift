@@ -3,16 +3,15 @@ import Village
 
 /// A small two-ink illustration for the landing chapter. The drawing is
 /// a snapshot, just like the text on the open page.
-func landingPrint(_ site: Project) -> NSImage {
-  let stage = site.pieces
+func landingPrint(_ world: World) -> NSImage {
+  let building = world.projects.first { $0.isBoathouse }
+  let planted = world.reedReserve?.planted != nil
+  let flowering = world.reedReserve?.flowered != nil
   let blue = color("78BDD7")
   let oak = color("D19E64")
   let straw = color("FBE0A2")
   let shade = color("283D40")
   let paper = color("1E201D")
-  let roof = site.roof == "386B89" ? blue : color(site.roof).blended(withFraction: 0.39, of: straw)!
-  let strake = site.commission?.savedPaint == nil ? roof : blue
-  let fish = site.commission?.sign != nil
   return NSImage(size: NSSize(width: 326, height: 92), flipped: true) { _ in
     typealias XY = (CGFloat, CGFloat)
     func pen(_ ink: NSColor, _ width: CGFloat, _ points: XY...) {
@@ -68,6 +67,30 @@ func landingPrint(_ site: Project) -> NSImage {
       pen(blue.withAlphaComponent(0.34), 0.68, (x-4, y), (x+7+5*cos(t), y))
     }
     shine(81, 60, straw)
+
+    for side: CGFloat in [-1, 1] {
+      for j in 0..<13 {
+        let t = CGFloat(j)
+        let x = 163 + side * (136 + 5*cos(4*t))
+        let y = 70 - 6*cos(t)
+        let dx = 19 * sin(t * 1.9)
+        let h = 15 + 11*cos(t*1.6)
+        pen(oak, 0.82, (x, y), (x+dx*0.3, y-h*0.6), (x+dx, y-h))
+        if j % 4 == 0 { pen(straw, 2.8, (x+dx, y-h), (x+dx*1.18, y-h-4)) }
+      }
+    }
+
+    guard let site = building else {
+      reedPrint(planted: planted, flowering: flowering)
+      shine(156, 66, oak)
+      shine(237, 69, straw)
+      if flowering { shine(204, 71, blue) }
+      return true
+    }
+    let stage = site.pieces
+    let roof = site.roof == "386B89" ? blue : color(site.roof).blended(withFraction: 0.39, of: straw)!
+    let strake = site.commission?.savedPaint == nil ? roof : blue
+    let fish = site.commission?.sign != nil
 
     // The gable faces the water, the right eave recedes towards the trees.
     if stage >= 1 {
@@ -222,17 +245,94 @@ func landingPrint(_ site: Project) -> NSImage {
       mallard(270, 70, drake: false)
       mallard(246, 80, drake: true)
     }
-    for side: CGFloat in [-1, 1] {
-      for j in 0..<13 {
-        let t = CGFloat(j)
-        let x = 163 + side * (136 + 5*cos(4*t))
-        let y = 70 - 6*cos(t)
-        let dx = 19 * sin(t * 1.9)
-        let h = 15 + 11*cos(t*1.6)
-        pen(oak, 0.82, (x, y), (x+dx*0.3, y-h*0.6), (x+dx, y-h))
-        if j % 4 == 0 { pen(straw, 2.8, (x+dx, y-h), (x+dx*1.18, y-h-4)) }
-      }
-    }
     return true
   }
+}
+
+/// The higher waterline leaves the moonlit channel open on the left.
+/// Keep the first unplanted page sparse. A pressed iris stays in the book
+/// once the villagers have seen the first flowers, even after winter.
+private func reedPrint(planted: Bool, flowering: Bool) {
+  let brass = color("E8B774"), straw = color("FBE0A2")
+  let russet = color("B76740"), jade = color("609389"), mint = color("A7C899")
+  let violet = color("9680E3"), pearl = color("E9DEFF"), gold = color("FFB632")
+  let shadow = color("223537")
+
+  func stroke(_ ink: NSColor, _ width: CGFloat, _ a: NSPoint, _ b: NSPoint) {
+    let p = NSBezierPath()
+    p.lineCapStyle = .round
+    p.lineWidth = width
+    p.move(to: a)
+    p.line(to: b)
+    ink.setStroke()
+    p.stroke()
+  }
+  // A tapered, curved lancet. Its bow controls which way the blade bends.
+  func leaf(_ ink: NSColor, _ base: NSPoint, _ tip: NSPoint, _ width: CGFloat, _ bow: CGFloat) {
+    let middle = NSPoint(x: (base.x+tip.x)/2+bow, y: (base.y+tip.y)/2)
+    let p = NSBezierPath()
+    p.move(to: base)
+    p.curve(to: tip, controlPoint1: NSPoint(x: middle.x-width, y: middle.y),
+      controlPoint2: NSPoint(x: middle.x-width, y: tip.y))
+    p.curve(to: base, controlPoint1: NSPoint(x: middle.x+width, y: middle.y),
+      controlPoint2: NSPoint(x: middle.x+width, y: middle.y))
+    p.close()
+    ink.setFill()
+    p.fill()
+  }
+  func fan(_ x: CGFloat, _ y: CGFloat, _ height: CGFloat) {
+    let foot = NSPoint(x: x, y: y)
+    for k in -3...3 {
+      let i = CGFloat(k)
+      let length = height * (0.83 + 0.13 * sin(x+i*5) - 0.14*abs(i))
+      let end = NSPoint(x: x+i*height*0.14, y: y-length)
+      leaf(k.isMultiple(of: 2) ? jade : mint, foot, end, 1.4, -i*1.3)
+    }
+  }
+  func cattail(_ x: CGFloat, _ y: CGFloat, _ lean: CGFloat, _ length: CGFloat) {
+    let tip = NSPoint(x: x+lean, y: y)
+    stroke(brass, 1.2, NSPoint(x: x, y: 65), tip)
+    let end = NSPoint(x: tip.x+lean*0.32, y: y-length)
+    stroke(straw, 0.85, end, NSPoint(x: end.x+lean*0.12, y: end.y-4))
+    stroke(russet, 5.8, tip, end)
+    stroke(brass, 1.1, NSPoint(x: tip.x-1, y: y-1), NSPoint(x: end.x-1, y: end.y))
+  }
+  func iris(_ x: CGFloat, _ y: CGFloat, _ size: CGFloat) {
+    func xy(_ dx: CGFloat, _ dy: CGFloat) -> NSPoint {
+      NSPoint(x: x+dx*size, y: y+dy*size)
+    }
+    stroke(mint, 1.2, NSPoint(x: x-2, y: 65), xy(0, 0))
+    leaf(jade, xy(-1, 14), xy(5, 3), 1.35, 1)
+    if !flowering {
+      leaf(mint, xy(0, 3), xy(-3, -8), 2.6, 1)
+      return
+    }
+    for side: CGFloat in [-1, 1] {
+      leaf(pearl, xy(0, 0), xy(side*6, -11), 2.5, side)
+      leaf(violet, xy(0, -1), xy(side*13, 5), 4, side*3)
+      stroke(gold, 1.4, xy(0, 0), xy(side*5, 1))
+    }
+    leaf(pearl, xy(0, 0), xy(1, -14), 2.4, 0)
+    leaf(violet, xy(0, -1), xy(-1, 10), 4.7, 0)
+    stroke(gold, 2, xy(0, -1), xy(0, 4))
+  }
+
+  shadow.setFill()
+  NSBezierPath(ovalIn: NSRect(x: 112, y: 55, width: 159, height: 13)).fill()
+  for x: CGFloat in [128, 138, 163, 181, 236, 253] {
+    fan(x, 62, 15+6*sin(x))
+  }
+  if planted {
+    cattail(153, 34, -7, 13)
+    cattail(159, 29, 2, 17)
+    cattail(171, 39, 8, 13)
+    cattail(243, 37, -4, 14)
+    iris(198, 28, 1.16)
+    iris(221, 41, 0.84)
+    fan(154, 65, 32)
+    fan(199, 67, 31)
+    fan(234, 66, 23)
+  }
+  stroke(jade, 1.3, NSPoint(x: 118, y: 64), NSPoint(x: 182, y: 64))
+  stroke(mint, 1, NSPoint(x: 178, y: 68), NSPoint(x: 245, y: 68))
 }

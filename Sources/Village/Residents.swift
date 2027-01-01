@@ -126,6 +126,7 @@ extension World {
   public func options(for person: Person) -> [String] {
     guard person.cutting == nil else { return [] }
     var result = options + ["resting", "lunch"]
+    if canPlantIrises(person) { result.append(ReedReserve.planting) }
     result += roseIdeas(person).map(\.action)
     if season == .winter { result += lampChoices(person).map(\.action) }
     if let lamp = thanksVisit(person) { result.append(lamp.thanksAction) }
@@ -281,6 +282,8 @@ extension World {
       }
       return true
     }
+    if reedReserve != nil && plantIrises(&p) { return true }
+    if p.plan == ReedReserve.planting { p.plan = nil }
     if startRose(&p) { return true }
     if season == .winter && startLamp(&p) { return true }
     if inviteBack(&p) { return true }
