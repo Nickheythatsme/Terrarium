@@ -17,6 +17,7 @@ public struct Loaf: Codable, Equatable {
   public let day: Int?
   public let starter: Parcel?
   public let forFriend: String?
+  public var inspiration: BreadMemory?
   public var flour: FlourLot?
   public var label: String {
     guard let baker, let day else { return kind.rawValue + " from the opening stock" }
@@ -24,6 +25,7 @@ public struct Loaf: Codable, Equatable {
     if let forFriend { story += " with " + forFriend + " in mind" }
     if let starter { story += " using your " + starter.label }
     if let flour { story += ". " + flour.story.dropLast() }
+    if let inspiration { story += ". " + inspiration.story }
     return story
   }
 }
@@ -40,6 +42,7 @@ public struct Bakehouse: Codable {
   public var sourdoughs = 0
   public var firstSourdough: Loaf?
   public var firstShare: String?
+  public var rememberedLunch: String?
   public var events = [String]()
   public var count: Int { shelves.compactMap { $0 }.count }
   public var menu: [Bread] { Bread.allCases.filter { $0 != .sour || !starters.isEmpty } }
@@ -52,7 +55,8 @@ public struct Bakehouse: Codable {
           + "\n\(sourdoughs) sourdough loaves baked")
     }
     if let firstSourdough { lines.append("First sourdough\n" + firstSourdough.label) }
-    if let firstShare { lines.append(firstShare) }
+    if let firstShare, firstShare != rememberedLunch { lines.append(firstShare) }
+    if let rememberedLunch { lines.append("A favourite remembered\n" + rememberedLunch) }
     lines.append("On the shelves")
     for bread in menu {
       let n = shelves.filter { $0?.kind == bread }.count
@@ -99,15 +103,20 @@ extension World {
     shop.shelves[index] = nil
     let maker = loaf.baker.map { " from " + $0 } ?? ""
     let story = "Day \(day) · \(p.name) chose " + loaf.kind.portion + maker + "."
+    let shared = loaf.label + (loaf.inspiration == nil ? ".\n" : "\n") + story
     if mill?.firstSharedStarter == nil, loaf.starter != nil, loaf.flour?.sower != nil {
-      mill?.firstSharedStarter = loaf.label + ".\n" + story
+      mill?.firstSharedStarter = shared
     }
     shop.note(story)
     if let baker = loaf.baker, baker != p.name {
       p.remember("Had " + baker + "’s " + loaf.kind.rawValue + " for lunch.")
       if let i = people.firstIndex(where: { $0.name == baker }), loaf.forFriend == p.name {
         people[i].remember(p.name + " came for the " + loaf.kind.rawValue + " I made for them.")
-        if shop.firstShare == nil { shop.firstShare = loaf.label + ".\n" + story }
+        if shop.rememberedLunch == nil, loaf.inspiration != nil {
+          shop.rememberedLunch = shared
+          log(shared)
+        }
+        if shop.firstShare == nil { shop.firstShare = shared }
       }
     }
     bakery = shop
@@ -127,14 +136,18 @@ extension World {
     {
       let friend = made.isEmpty ? hungry : nil
       let recipe: Bread
+      var inspiration: BreadMemory?
       if let chosen = p.recipe, shop.menu.contains(chosen) {
         recipe = chosen
       } else if !shop.starters.isEmpty
         && (shop.sourdoughs < shop.starters.count || shop.baked % 3 == 0)
       {
         recipe = .sour
-      } else if let wish = friend?.favouriteBread, shop.menu.contains(wish) {
-        recipe = wish
+      } else if let friend, let note = p.life?.breadNotes?[friend.name],
+        shop.menu.contains(note.bread)
+      {
+        recipe = note.bread
+        inspiration = note
       } else {
         recipe = shop.menu[shop.baked % shop.menu.count]
       }
@@ -142,7 +155,7 @@ extension World {
       guard mill?.stores.isEmpty == false else { break }
       let loaf = Loaf(
         kind: recipe, baker: p.name, day: day, starter: starter, forFriend: friend?.name,
-        flour: mill!.takePortion())
+        inspiration: inspiration, flour: mill!.takePortion())
       if loaf.flour != nil && mill?.firstLoaf == nil {
         mill?.firstLoaf = loaf
         log(loaf.label)
@@ -153,13 +166,13 @@ extension World {
         shop.sourdoughs += 1
         if shop.firstSourdough == nil {
           shop.firstSourdough = loaf
-          log(loaf.label + ".")
+          log(loaf.label + (loaf.inspiration == nil ? "." : ""))
         }
       }
       made.append(loaf)
     }
     if let first = made.first {
-      shop.note(first.label + ".")
+      shop.note(first.label + (first.inspiration == nil ? "." : ""))
       p.remember(
         "Baked " + String(made.count) + " for the shop"
           + (first.forFriend.map { ", thinking of " + $0 } ?? "") + ".")

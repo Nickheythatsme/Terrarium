@@ -11,6 +11,8 @@ public struct Keepsake: Codable, Equatable {
 }
 
 public struct Life: Codable {
+  public var conversation: Conversation?
+  public var breadNotes: [String: BreadMemory]?
   public var lessons: Int?
   public var lastOuting: Passage?
   public var energy = 0.93
@@ -135,6 +137,7 @@ extension World {
   // at their destinations for several seconds and be available to talk.
   mutating func updateNeedsAndFriendships() {
     for i in people.indices { people[i].passSecond() }
+    finishConversations()
     if Int(time) % 5 != 0 { return }
     let here = people.indices.filter { i in
       let p = people[i]
@@ -151,6 +154,7 @@ extension World {
             && time - (people[i].life?.lastChat[people[j].name] ?? -90) > 72
         })
       else { continue }
+      beginConversation(i, j)
       involved.insert(i)
       involved.insert(j)
       let activity = people[i].activity

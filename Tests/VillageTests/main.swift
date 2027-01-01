@@ -644,3 +644,48 @@ for tick in 0..<6000 {
 }
 precondition(loadedSteps > 0 && freeSteps > 0)
 print("Walking samples", freeSteps, "carrying", loadedSteps)
+
+func testConversations() throws {
+  var town = World(seed: 403)
+  town.give("sourdough starter")
+  var resumed = false
+  var seen = Set<String>()
+  for _ in 0..<36000 {
+    town.tick(0.1)
+    for p in town.people {
+      if let chat = town.conversation(with: p), !chat.preferences.isEmpty, !resumed {
+        let peer = town.people.first { $0.name == chat.second }!
+        precondition(town.conversation(with: peer) == chat)
+        precondition(chat.speaker(at: town.time) == chat.first)
+        precondition(
+          chat.preferences.allSatisfy { note in
+            town.people.first { $0.name == note.listener }!.life?.breadNotes?[note.speaker] == nil
+          })
+        town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+        for _ in 0..<26 { town.tick(0.1) }
+        let restored = town.conversation(with: town.people.first(where: { $0.name == chat.first })!)
+        precondition(restored == chat && restored?.speaker(at: town.time) == chat.second)
+        for _ in 0..<26 { town.tick(0.1) }
+        for note in chat.preferences {
+          let listener = town.people.first(where: { $0.name == note.listener })!
+          precondition(listener.life?.breadNotes?[note.speaker] == note)
+          precondition(note.words == (note.speaker == chat.first ? chat.opening : chat.reply))
+        }
+        resumed = true
+        break
+      }
+    }
+    for loaf in town.bakery!.shelves.compactMap({ $0 }) {
+      guard let note = loaf.inspiration else { continue }
+      precondition(
+        note.bread == loaf.kind && note.listener == loaf.baker && note.speaker == loaf.forFriend)
+      let baker = town.people.first(where: { $0.name == note.listener })!
+      precondition(baker.life?.breadNotes?[note.speaker] == note && loaf.label.contains(note.story))
+      seen.insert(note.listener)
+    }
+  }
+  let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+  precondition(resumed && !seen.isEmpty && saved.bakery?.rememberedLunch != nil)
+  print("Conversations", seen.sorted(), saved.bakery!.rememberedLunch!)
+}
+try testConversations()

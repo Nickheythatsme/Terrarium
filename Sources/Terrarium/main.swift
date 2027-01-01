@@ -168,10 +168,19 @@ final class App: NSObject, NSApplicationDelegate {
     }
     if let index = selectedPerson {
       let p = world.people[index]
-      let friends = p.friends.keys.sorted().map { "\($0) · \(p.friends[$0]!) shared moments" }
+      let exchange =
+        world.conversation(with: p).map {
+          [$0.speaker(at: world.time) + "  “" + $0.line(at: world.time) + "”"]
+        } ?? []
+      let friends = p.friends.keys.sorted().map { name in
+        let preference = p.life?.breadNotes?[name].map { " · " + $0.bread.rawValue } ?? ""
+        return "\(name) · \(p.friends[name]!) shared moments" + preference
+      }
       let description =
         ([
-          p.name, p.job.capitalized + "  /  loves " + p.love, p.selfPortrait,
+          p.name, p.job.capitalized + "  /  loves " + p.love,
+        ] + exchange + [
+          p.selfPortrait,
           "Favourite bread · " + p.favouriteBread.rawValue,
           "Now " + p.activity + (p.lunchLoaf.map { " · " + $0.kind.rawValue } ?? ""),
         ]
@@ -345,6 +354,24 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       for _ in 0..<ticks { world.tick(0.1) }
+      if CommandLine.arguments.contains("--chat") {
+        for _ in 0..<30000 {
+          world.tick(0.1)
+          guard
+            let actor = world.people.firstIndex(where: { p in
+              guard let chat = world.conversation(with: p) else { return false }
+              return chat.first == p.name && !chat.preferences.isEmpty && abs(p.position.z) < 0.86
+            }), let chat = world.conversation(with: world.people[actor])
+          else { continue }
+          let reply = CommandLine.arguments.contains("--reply")
+          for _ in 0..<(reply ? 28 : 8) { world.tick(0.1) }
+          precondition(chat.speaker(at: world.time) == (reply ? chat.second : chat.first))
+          land.following = actor
+          print("Conversation", chat.started, chat.first, chat.opening, chat.second, chat.reply)
+          break
+        }
+        precondition(land.following != nil)
+      }
       if CommandLine.arguments.contains("--beam") {
         for _ in 0..<12000 {
           world.tick(0.1)
@@ -531,6 +558,15 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(
             selectedBakery && panel?.string.contains("sourdough starter from day 1") == true)
           print("Picked bakery", world.time, shop.ledger)
+        }
+        if CommandLine.arguments.contains("--chat"), let i = land.following,
+          let chat = world.conversation(with: world.people[i])
+        {
+          selectedPerson = i
+          togglePanel()
+          precondition(panel?.string.contains(chat.line(at: world.time)) == true)
+          print("Inspector", chat.speaker(at: world.time), chat.line(at: world.time))
+          togglePanel()
         }
         if bees && ticks == 25280 && land.following == nil && !timed {
           let spot = view.projectPoint(SCNVector3(Meadow.hive.x - 0.33, 0.44, Meadow.hive.z))

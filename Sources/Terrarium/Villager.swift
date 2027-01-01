@@ -7,6 +7,8 @@ final class Villager {
   let body = Node(), head = Node(), load = Node(), rod = Node(), hammer = Node(), bread = Node()
   var boots = [Node]()
   var legs = [Node](), knees = [Node](), arms = [Node](), eyes = [Node]()
+  let mouth = Node()
+  var brows = [Node]()
   let float = Node(), ring = Node()
   var sleeves = [Node](), forearms = [Node](), palms = [Node]()
   let jointedArms = Node()
@@ -43,6 +45,9 @@ final class Villager {
     body.ball(-0.107, 0.241, 0.138, 0.039, 0.088, 0.026, trim).eulerAngles.z = -0.43
     body.addChildNode(head)
     head.position.y = 0.44
+    head.addChildNode(mouth)
+    mouth.position = SCNVector3(0, -0.072, 0.154)
+    mouth.ball(0, 0, 0, 0.028, 0.014, 0.009, "652F2B")
     head.ball(0, 0, 0, 0.177, 0.175, 0.164, skin).geometry.map {
       ($0 as? SCNSphere)?.segmentCount = 24
     }
@@ -81,7 +86,9 @@ final class Villager {
       eyes.append(eye)
       eye.ball(0, 0, 0, 0.018, 0.025, 0.014, "302022")
       eye.ball(-0.004, 0.009, 0.012, 0.005, 0.006, 0.004, "FFF4DA")
-      head.ball(side * 0.068, 0.047, 0.145, 0.034, 0.009, 0.009, hair).eulerAngles.z = -side * 0.12
+      let brow = head.ball(side * 0.068, 0.047, 0.145, 0.034, 0.009, 0.009, hair)
+      brow.eulerAngles.z = -side * 0.12
+      brows.append(brow)
       head.ball(side * 0.019, -0.071, 0.152, 0.022, 0.006, 0.008, "923F37").eulerAngles.z =
         side * 0.21
       if carver || baker {
@@ -321,7 +328,10 @@ final class Villager {
       ].contains(p.activity)
     let eating = !walking && ["lunch", "eating pie", "sharing supper"].contains(p.activity)
     let resting = !walking && p.activity == "resting"
-    root.position = SCNVector3(a.x, rise + (fishing ? 0.024 : 0), lane)
+    // Fan out the bakery's lunch places so neighbours can lift their bowls.
+    let spacing = apron * Ground.fade(-a.z / 0.74) * Ground.fade((a.z + 1.38) / 0.64)
+    let seatX = a.x + 0.36 * (a.x + 0.94) * spacing
+    root.position = SCNVector3(seatX, rise + (fishing ? 0.024 : 0), lane)
     var turn = walking ? atan2(b.x - a.x, b.z - a.z) : 0
     if baking {
       turn = Double.pi + 0.3 * sin(phase * 0.8)
@@ -423,6 +433,45 @@ final class Villager {
       float.position = SCNVector3(0, -0.782 + sin(t * 3) * 0.032, 1.44)
       ring.scale = SCNVector3(ripple, 1, ripple)
       ring.opacity = 1.18 - ripple
+    }
+    mouth.isHidden = true
+    for brow in brows { brow.position.y = 0.047 }
+    if !walking, let chat = world.conversation(with: p),
+      let other = world.people.first(where: {
+        $0.name == (chat.first == p.name ? chat.second : chat.first)
+      })
+    {
+      let elapsed = t - chat.started
+      let speaking = chat.speaker(at: t) == p.name
+      let beat = elapsed.truncatingRemainder(dividingBy: 2)
+      let emphasis = Ground.fade(beat / 0.32) * Ground.fade((2 - beat) / 0.39)
+      let attention =
+        Ground.fade(elapsed / 0.34) * Ground.fade((Conversation.duration - elapsed) / 0.46)
+      let target = atan2(other.position.x - a.x, other.position.z - a.z)
+      let angle = atan2(sin(target - turn), cos(target - turn))
+      let pivot = fishing || baking || working || tending ? 0.0 : 0.52
+      let face = eating ? target * 0.39 : turn + angle * pivot
+      root.eulerAngles.y += attention * (face - turn)
+      if eating {
+        arms[0].eulerAngles.x += attention * (-1.31 - arms[0].eulerAngles.x)
+        arms[0].eulerAngles.z -= attention * 0.29
+      }
+      head.eulerAngles.y +=
+        attention
+        * (min(0.89, max(-0.89, atan2(sin(target - face), cos(target - face)) * 0.74))
+          - head.eulerAngles.y)
+      head.eulerAngles.z = (speaking ? 0.074 : -0.104) * emphasis
+      let nod = sin(beat * 6.8)
+      head.eulerAngles.x += emphasis * (speaking ? 0.064 : 0.15) * nod
+      for brow in brows { brow.position.y += emphasis * (speaking ? 0.012 : 0.005) }
+      if speaking {
+        mouth.isHidden = false
+        mouth.scale.y = 0.08 + emphasis * (0.62 + 0.41 * sin(beat * 20) + 0.12 * sin(beat * 31))
+        if !working && !tending && !baking && !fishing && load.isHidden {
+          arms[1].eulerAngles.x -= emphasis * (0.96 + 0.22 * nod)
+          arms[1].eulerAngles.z += emphasis * (target > 0 ? 0.14 : 0.44)
+        }
+      }
     }
   }
 }
