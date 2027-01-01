@@ -36,7 +36,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.people.map{"\($0.name): \($0.job), likes \($0.love), prefers \($0.taste), friends \($0.friends)"}.joined(separator:"\n"))
       Here is what residents actually did. Prefer meeting a demonstrated need.
       \(village.available.map { $0+" — "+village.evidence($0) }.joined(separator:"\n"))
-      Gift available: \(village.gift ?? "none"). Suggestion: \(village.proposal ?? "none").
+      Gift available: \(village.inventory). Suggestion: \(village.proposal ?? "none").
       """
   }
   let request = """
@@ -98,7 +98,8 @@ extension App {
           world.people[index].plan = choice.action
         } else if world.harvestAgenda.contains(choice.action), snapshot.year == world.year {
           world.chooseOccasion(choice.action)
-        } else if world.available.contains(choice.action), snapshot.gift == world.gift,
+        } else if world.available.contains(choice.action),
+          snapshot.waitingParcels == world.waitingParcels,
           snapshot.proposal == world.proposal, world.projects.count == snapshot.projects.count
         {
           world.proposal = choice.action

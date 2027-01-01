@@ -115,6 +115,7 @@ extension World {
   public func options(for person: Person) -> [String] {
     var result = options + ["resting", "lunch"]
     if person.closeFriend != nil { result.append("visiting a friend") }
+    if canRow(person) { result.append("rowing") }
     if canMake(person) { result.append("making a keepsake") }
     return result
   }
@@ -127,7 +128,8 @@ extension World {
     let here = people.indices.filter { i in
       let p = people[i]
       return (p.life?.settled ?? 0) >= 4 && p.position.distance(p.destination) < 0.01 && p.wait > 0
-        && p.slot == nil && p.activity != "resting" && p.activity != "eating pie" && p.basket == nil
+        && p.slot == nil && p.activity != "rowing" && p.activity != "resting"
+        && p.activity != "eating pie" && p.basket == nil
     }
     var involved = Set<Int>()
     for i in here where !involved.contains(i) {
@@ -246,6 +248,7 @@ extension World {
       p.wait = 6
       return true
     }
+    if bookSkiff(&p) { return true }
     if life.company > 0.79 || p.plan == "visiting a friend" {
       let candidates = people.filter { other in
         let dist = p.position.distance(other.destination)

@@ -133,11 +133,17 @@ final class App: NSObject, NSApplicationDelegate {
     let summary =
       "MILLPOND  /  " + world.season.rawValue.capitalized + " · Year " + String(world.year + 1)
     let detail = world.weather.description + "  ·  ×" + String(Int(speed)) + "  ·  " + modelStatus
+    let voyage =
+      world.crossing.map {
+        [$0.rower + ($0.launch == nil ? " is heading to the skiff" : " is rowing to " + $0.stop)]
+      } ?? []
+    let stock = world.waitingParcels.isEmpty ? [] : ["In store · " + world.inventory]
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nO  Orchard & harvest book"
+      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
     let info =
-      ([summary, detail] + orchard + residents + sites.suffix(1) + world.journal.suffix(3) + [hints])
+      ([summary, detail] + voyage + stock + orchard + residents + sites.suffix(1)
+      + world.journal.suffix(3) + [hints])
       .joined(separator: "\n\n")
     if panel.string != info { panel.string = info }
   }
@@ -204,12 +210,17 @@ final class App: NSObject, NSApplicationDelegate {
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(view)
     if preview {
-      let boat = CommandLine.arguments.contains("--landing")
+      let voyage = CommandLine.arguments.contains("--voyage")
+      if voyage {
+        world = World(seed: 1)
+        world.give("blue pigment")
+      }
+      let boat = !voyage && CommandLine.arguments.contains("--landing")
       if boat {
         world.proposal = "Reed Boathouse"
         world.give("blue pigment")
       }
-      var ticks = boat ? 4800 : 2000
+      var ticks = voyage ? 22840 : boat ? 4800 : 2000
       if let i = CommandLine.arguments.firstIndex(of: "--seconds"),
         i + 1 < CommandLine.arguments.count,
         let seconds = Int(CommandLine.arguments[i + 1]), (0...86400).contains(seconds)
@@ -223,8 +234,20 @@ final class App: NSObject, NSApplicationDelegate {
         land.following = world.people.firstIndex { $0.name == CommandLine.arguments[i + 1] }
       }
       if boat { print(world.projects.first?.history ?? "No site") }
+      if voyage {
+        print(world.projects.first { $0.isBoathouse }?.history ?? "Not yet built")
+        print("Boat", world.crossing?.rower ?? "moored", world.boatPose?.point as Any)
+      }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      if voyage && ticks == 22840 {
+        let slot = world.projects.firstIndex { $0.isBoathouse }!
+        let hull = land.sites[slot].childNode(withName: "skiff", recursively: false)!
+        precondition(
+          world.crossing?.launch != nil && world.projects[slot].commission?.savedPaint != nil)
+        precondition(hull.childNode(withName: "dyed strake", recursively: true) != nil)
+        precondition(abs(hull.worldPosition.x - world.boatPose!.point.x) < 0.002)
+      }
       let timed = CommandLine.arguments.contains("--timed")
       var samples = [Double]()
       var updates = [Double]()

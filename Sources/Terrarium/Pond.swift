@@ -11,6 +11,9 @@ extension Landscape {
       texture2d<float> pool;
       float phase;
       float sun;
+      float3 boat;
+      float strength;
+      float blade;
       #pragma body
       float3 w = (scn_frame.inverseViewTransform * float4(_surface.position,1.0)).xyz;
       float x=w.x, z=w.z, t=phase;
@@ -28,6 +31,18 @@ extension Landscape {
       col+=mirror*mix(0.21,0.97,warm)*(1.0-0.87*smoothstep(4.0,10.0,z));
       col+=gleam*lamp*0.38;
       col+=float3(0.021,0.052,0.072)*smoothstep(1.35,2.4,ripple+0.55*choppy);
+      if(strength>0.01) {
+        float2 fwd=float2(sin(boat.z),cos(boat.z));
+        float2 offset=w.xz-boat.xy;
+        float aft=-dot(offset,fwd);
+        float side=abs(dot(offset,float2(fwd.y,-fwd.x)));
+        float crest=side-0.37-0.34*aft+0.034*ripple;
+        float wake=(1.0-smoothstep(0.0,0.12,abs(crest)))*smoothstep(-0.86,0.0,aft)*(1.0-smoothstep(0.1,2.84,aft));
+        float ring=length(float2(side-1.35,aft+0.05));
+        float phaseRing=fract(blade/6.283185+0.045);
+        float drops=(1.0-smoothstep(0.01,0.052,abs(ring-0.72*phaseRing+0.017*ripple)))*(1.0-phaseRing);
+        col+=strength*(0.82+0.16*choppy)*(0.36*wake+0.69*drops)*float3(0.38,0.57,0.60);
+      }
       _output.color.rgb=col;
       """
     ]

@@ -12,7 +12,8 @@ extension Project {
   public var supplies: [String] {
     if isBoathouse {
       return Array(repeating: "timber", count: 10) + [
-        "shingles", "shingles", "timber", "glass", "rope", "timber",
+        "shingles", "shingles", "timber", "glass", "rope",
+        commission?.savedPaint == nil ? "timber" : "blue hull planks",
       ]
     }
     return ["stone"] + Array(repeating: "timber", count: 6) + [
@@ -38,6 +39,23 @@ extension Project {
   }
   public var history: String {
     var lines = [name, work, reason]
+    if let commission {
+      lines.append(commission.account)
+      if let paint = commission.savedPaint, let roof = commission.paintSource {
+        if let load = deliveries?.first(where: { $0.material == "blue hull planks" }) {
+          lines.append(
+            "Day " + String(load.day) + " · " + load.worker
+              + " brought the skiff planks. They were stained with the last of your " + paint.label
+              + ", saved from the roof of " + roof + ".")
+        } else {
+          lines.append(
+            "The last of your " + paint.label + " from the roof of " + roof
+              + " is set aside for the skiff.")
+        }
+      } else if commission.parcel?.item == "blue pigment", !isBoathouse, completed != nil {
+        lines.append("The roofers left a little pigment at the timber yard.")
+      }
+    }
     if let design {
       let finish = roof == "386B89" ? "blue pigment" : design.roof.rawValue
       lines.append(
@@ -55,6 +73,13 @@ extension Project {
       }
     } else if !builders.isEmpty {
       lines.append("Built by " + builders.joined(separator: ", "))
+    }
+    if let firstPassage, !(passages ?? []).contains(firstPassage) {
+      lines.append("First voyage · " + firstPassage.story)
+    }
+    if let sailings {
+      lines.append("Skiff journeys · " + String(sailings))
+      lines += (passages ?? []).reversed().map(\.story)
     }
     lines += changes ?? []
     if let visits { lines.append("\(visits) visits for " + custom) }
@@ -76,7 +101,8 @@ extension Project {
 
 extension World {
   public static let depot = [
-    "timber": timber, "stone": Point(-5, 0), "glass": Point(-1, -1), "rope": Point(-4, 1),
+    "timber": timber, "blue hull planks": timber, "stone": Point(-5, 0), "glass": Point(-1, -1),
+    "rope": Point(-4, 1),
     "shingles": Point(-7, 0), "plaster": Point(-5, 0), "flowers": Point(3, -0.1),
   ]
   public func interest(_ title: String) -> String {

@@ -44,6 +44,10 @@ public struct Project: Codable {
     default: return "sharing supper"
     }
   }
+  public var firstPassage: Passage?
+  public var sailings: Int?
+  public var passages: [Passage]?
+  public var commission: Commission?
   public var design: Design?
   public var deliveries: [Delivery]?
   public var width: Double
@@ -65,6 +69,10 @@ public struct World: Codable {
   public var day: Int { 1 + Int(time / 1200) }
   public var journal = [String]()
   public var orchard: Orchard?
+  public var crossing: Crossing?
+  public var nextPassage: Double?
+  public var parcels: [Parcel]?
+  public var parcelNumber: Int?
   public var gift: String?
   public var proposedDesign: Design?
   public var proposal: String?
@@ -87,17 +95,6 @@ public struct World: Codable {
   }
   public mutating func log(_ s: String) {
     journal = Array((journal + ["Day \(day) · " + s]).suffix(100))
-  }
-  public mutating func give(_ item: String) {
-    if orchard != nil && item == "apple seeds" {
-      orchard!.seedParcels += 1
-      orchard!.nextPlanting = time
-    } else if orchard != nil && available.isEmpty && item == "blue pigment" {
-      orchard!.pigmentParcels += 1
-    } else {
-      gift = item
-    }
-    log("A parcel arrived containing " + item + ".")
   }
   public static let titles = [
     "Reed Boathouse", "Orchard Cottage", "Lantern Workshop", "Honeysuckle Lodge",
@@ -122,7 +119,9 @@ public struct World: Codable {
   mutating func council() {
     guard projects.last?.completed != nil || projects.isEmpty, !available.isEmpty else { return }
     let preferred =
-      gift == "apple seeds" ? "Orchard Cottage" : available.max { priority($0) < priority($1) }
+      available.contains("Orchard Cottage")
+        && waitingParcels.contains(where: { $0.item == "apple seeds" })
+      ? "Orchard Cottage" : available.max { priority($0) < priority($1) }
     let title =
       [proposal, preferred].compactMap { $0 }.first(where: available.contains) ?? available[0]
     let index = Self.titles.firstIndex(of: title)!
@@ -135,24 +134,29 @@ public struct World: Codable {
         "The workshop will give woodworkers space for lantern frames.",
         "The lodge will give neighbours a place to share supper.",
       ][index]
-    let owner = supporters(title).first
+    guard let owner = supporters(title).first else { return }
     let defaults: [Design] = [
-      Design(eaves: owner?.name == "Kit" ? .lanterns : .carved, roof: .slate, span: .compact),
+      Design(eaves: owner.name == "Kit" ? .lanterns : .carved, roof: .slate, span: .compact),
       Design(eaves: .flowering, roof: .moss, span: .compact),
       Design(eaves: .carved, roof: .clay, span: .generous),
       Design(eaves: .lanterns, roof: .clay, span: .generous),
     ]
     let design = (proposal == title ? proposedDesign : nil) ?? defaults[index]
-    let color = gift == "blue pigment" ? "386B89" : design.tint
+    let record = commission(title, owner: owner)
+    let color = record.parcel?.item == "blue pigment" ? "386B89" : design.tint
     let width = (design.span == .generous ? 2.76 : 2.3) + random() * 0.34
     projects.append(
       Project(
         name: title,
-        reason: reason
-          + (gift.map { " The village set aside your " + $0 + " for this project." } ?? ""),
-        roof: color, site: site, design: design, width: width))
+        reason: reason,
+        roof: color, site: site, commission: record, design: design, width: width))
+    if let patron = people.firstIndex(where: { $0.name == record.sponsor }) {
+      people[patron].remember(
+        "The council chose " + title + " after " + String(record.sessions) + " of my "
+          + record.interest + " sessions.")
+    }
     log("Work begins on " + title + ". " + reason)
-    gift = nil
+    distributeParcels()
     proposedDesign = nil
     proposal = nil
   }
@@ -183,10 +187,12 @@ public struct World: Codable {
         if p.destination != people[i].destination { p.prepareRoute() }
         people[i] = p
       }
+      if sail(&p) { continue }
       if p.route == nil && p.position.distance(p.destination) > 0.001 { p.prepareRoute() }
       if p.walk(dt) { continue }
       p.wait -= dt
       if p.wait > 0 { continue }
+      if sail(&p) { continue }
       if Self.places[p.activity] != nil {
         if p.outings == nil { p.outings = [:] }
         p.outings![p.activity, default: 0] += 1

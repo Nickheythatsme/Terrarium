@@ -34,3 +34,11 @@ Use `swift run Terrarium --preview --seconds 2550` to inspect the first autumn a
 Press C to follow the selected villager or start with Alden. Press C again to cycle through the village, or Escape for the pond view. For a disposable close view, try `swift run Terrarium --preview --follow Elowen --seconds 0`.
 
 Residents work, seek company, eat and rest. Friends remember time spent together when both linger. With practice and a completed place to work, a resident can choose a friend, collect supplies and install a personal gift. Look for the bench, cart, arch, beacon and planter. Over successive years the recipients' coat colours appear on these shared objects. Click one to meet its maker.
+
+### A voyage across Millpond
+
+After the boathouse opens, experienced fishers can take the skiff out in fair weather. The boat has one berth and one rower. Its location and passenger persist when the app closes. Click the boat or boathouse for the project record, first crossing and recent voyages.
+
+Gifts queue separately. Seeds wait for the orchard. Blue pigment can colour an earlier roof and leave enough at the timber yard for a later delivery of blue skiff planks. Each new building keeps a record of its leading supporter, their activities and friendships at the time of the decision, and any parcel used.
+
+Run `swift run Terrarium --preview --voyage` for a reproducible local simulation with one gift and no project request. This uses seed 1 and advances to 2,284 seconds. Add `--follow Kit` for a close view or `--seconds 2330` to see the landing after the first return. As with the other previews this leaves your saved village alone.

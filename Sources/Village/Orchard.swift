@@ -146,9 +146,13 @@ extension World {
     if orchard == nil {
       guard orchardOpen else { return }
       orchard = Orchard()
-      if projects.contains(where: { $0.reason.contains("apple seeds") }) {
+      if projects.contains(where: {
+        $0.commission?.parcel?.item == "apple seeds"
+          || ($0.commission == nil && $0.reason.contains("apple seeds"))
+      }) {
         orchard?.seedParcels = 1
       }
+      distributeParcels()
     }
     guard let snapshot = orchard else { return }
     if weather.drizzle > 0.25 && snapshot.rainSlot != Int(time / 300) && !snapshot.trees.isEmpty {
@@ -315,6 +319,7 @@ extension World {
       return true
     }
     if let plan = p.plan, !dailyLife().contains(plan), plan != "making a keepsake",
+      plan != "rowing",
       Self.places[plan] == nil && !projects.contains(where: { $0.custom == plan })
     {
       p.plan = nil

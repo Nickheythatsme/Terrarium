@@ -197,6 +197,19 @@ final class Villager {
       arms[j].eulerAngles.z = 0
       if tending { arms[j].eulerAngles.x = -1.48 + (j == 0 ? 0.56 : -0.33) * sin(t * 3) }
     }
+    if p.activity == "rowing", let pose = world.boatPose {
+      let f = pose.boarding
+      root.position = SCNVector3(
+        a.x, 0.17 * (1 - f) + (-0.097 + 0.024 * sin(t * 1.77)) * f + 0.17 * sin(f * Double.pi), a.z)
+      root.eulerAngles.y = pose.yaw + Double.pi
+      let sway = pose.rowing ? sin(pose.stroke) : 0
+      body.eulerAngles.x = 0.14 + sway * 0.21
+      for i in 0...1 {
+        legs[i].eulerAngles.x = -1.19 * f
+        arms[i].eulerAngles.x = -1.11 - 0.48 * sway
+        arms[i].eulerAngles.z = (i == 0 ? -0.18 : 0.18)
+      }
+    }
     if working { arms[1].eulerAngles.x = -1.34 + 0.84 * sin(phase * 5) }
     if eating {
       arms[0].eulerAngles.x = -1.87 - 0.54 * sin(phase * 2)

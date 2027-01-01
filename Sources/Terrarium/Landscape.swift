@@ -310,6 +310,15 @@ final class Landscape {
       n.opacity = (0.067 + 0.019 * sin(f * 7 + t)) * (1 - f)
       n.scale = SCNVector3(0.26 + f * 0.83, 0.49 + f * 0.78, 1)
     }
+    if let pose = world.boatPose {
+      water.setValue(
+        NSValue(scnVector3: SCNVector3(pose.point.x, pose.point.z, pose.yaw)), forKey: "boat")
+      water.setValue(Float(pose.stroke), forKey: "blade")
+      water.setValue(
+        Float(pose.rowing ? min(1, max(0, pose.point.z - 3.38)) : 0), forKey: "strength")
+    } else {
+      water.setValue(Float(0), forKey: "strength")
+    }
     water.setValue(Float(t), forKey: "phase")
     water.setValue(Float(daylight), forKey: "sun")
     wheel.eulerAngles.z = -t * 0.17
@@ -407,8 +416,7 @@ final class Landscape {
         stages[i] = signature
       }
       if b.isBoathouse, let boat = sites[i].childNode(withName: "skiff", recursively: false) {
-        boat.position.y = -0.065 + 0.024 * sin(t * 1.77)
-        boat.eulerAngles.z = 0.044 * sin(t * 1.4)
+        boat.floatSkiff(world, site: b.site)
       }
     }
     seasons.update(scene, world: world, stages: stages)

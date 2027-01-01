@@ -22,6 +22,16 @@ for seed in 1...12 {
     let after = town.people.map(\.carrying)
     delivered += zip(before, after).filter { $0 && !$1 }.count
     for p in town.people where p.position.z > 1.1 {
+      if p.activity == "rowing" {
+        precondition(p.name == town.crossing?.rower && p.position == town.boatPose?.seat)
+        continue
+      }
+      if let landing = town.projects.first(where: { $0.isBoathouse && $0.completed != nil }),
+        abs(p.position.x - (8 - landing.width * 0.41)) < 0.001
+      {
+        precondition(p.position.z <= 2.381)
+        continue
+      }
       precondition(abs(p.position.x + 4) < 0.61)
     }
     if tick == 1627 {
@@ -182,3 +192,75 @@ for gathering in ["meeting", "fishing", "baking"] {
   }
 }
 print("Groups reserved separate places on the pier, lane and bakery steps")
+
+// No project proposal. Save a gift, then restore both before council and on the pond.
+var inheritedPaint = 0
+for seed in 1...8 {
+  var town = World(seed: UInt64(seed))
+  town.give("blue pigment")
+  town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+  var saved = false
+  var carrier: String?
+  var prior: Point?
+  for _ in 0..<48000 {
+    town.tick(0.1)
+    if carrier == nil,
+      let worker = town.people.first(where: { $0.load == "blue hull planks" && $0.carrying })
+    {
+      carrier = worker.name
+      town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+      precondition(town.people.first { $0.name == worker.name }?.load == "blue hull planks")
+    }
+    if let trip = town.crossing, let start = trip.launch, let boat = town.boatPose {
+      precondition(town.people.filter { $0.activity == "rowing" }.map(\.name) == [trip.rower])
+      precondition(
+        boat.point.z >= 2.039 && boat.point.z < 7 && boat.point.x > -1.5 && boat.point.x < 8.35)
+      if let prior { precondition(boat.point.distance(prior) < 0.16) }
+      prior = boat.point
+      if town.time - start > 13 && !saved {
+        let copy = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+        precondition(copy.boatPose?.point == boat.point && copy.crossing?.rower == trip.rower)
+        town = copy
+        saved = true
+      }
+    }
+    if saved && town.crossing == nil { break }
+  }
+  let site = town.projects.first { $0.isBoathouse }!
+  precondition(saved && site.sailings == 1 && site.passages?.count == 1)
+  let record = site.commission!
+  precondition(site.history.contains(record.sponsor))
+  if town.projects.first?.isBoathouse == false {
+    inheritedPaint += 1
+    precondition(
+      carrier != nil
+        && site.deliveries?.first { $0.material == "blue hull planks" }?.worker == carrier)
+    precondition(site.history.contains(carrier! + " brought the skiff planks"))
+    precondition(
+      record.savedPaint == town.projects.first?.commission?.parcel && record.savedPaint?.serial == 1
+    )
+    precondition(record.paintSource == town.projects.first?.name && site.history.contains("skiff"))
+  }
+  if seed == 1 {
+    let first = site.firstPassage
+    for _ in 0..<96000 { town.tick(0.1) }
+    let later = town.projects.first { $0.isBoathouse }!
+    precondition(
+      later.sailings! > 8 && later.firstPassage == first && later.history.contains(first!.story))
+    precondition(later.commission?.account == record.account)
+  }
+  print(
+    "Skiff", seed, town.projects.map(\.name), record.sponsor, record.sessions, record.shared,
+    site.passages![0].story, Int(town.time))
+}
+precondition(inheritedPaint > 0)
+var parcels = World(seed: 31)
+parcels.give("blue pigment")
+parcels.give("apple seeds")
+parcels.give("apple seeds")
+parcels.proposal = "Lantern Workshop"
+for _ in 0..<36000 { parcels.tick(0.1) }
+precondition(parcels.projects[0].commission?.parcel?.serial == 1)
+precondition(parcels.projects[1].commission?.parcel?.serial == 2)
+precondition(parcels.orchard!.trees.filter(\.gifted).count == 2 && parcels.waitingParcels.isEmpty)
+print("Three gifts traced from arrival to roof and trees")

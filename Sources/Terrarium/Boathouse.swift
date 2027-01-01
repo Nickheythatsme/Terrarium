@@ -12,6 +12,11 @@ extension Node {
           cos(a) * 0.103, 0.127, sin(a) * 0.103, 0.071, 0.077, 0.071,
           i % 2 == 0 ? "DD452B" : "F5B23D")
       }
+    case "blue hull planks":
+      for j in 0...2 {
+        box(0, Double(j) * 0.061 - 0.061, 0, 0.21, 0.057, 1.49, "386B89")
+      }
+      for z in [-0.46, 0.46] { box(0, 0, z, 0.22, 0.203, 0.039, "DBAD75") }
     case "timber": box(0, 0, 0, 0.16, 0.16, 1.6, "BC8557")
     case "rope":
       for j in 0...2 {
@@ -138,20 +143,7 @@ extension Node {
           "E6BB79")
       }
     }
-    if stage >= 16 {
-      let hull = add(0, -0.065, 2.9)
-      hull.name = "skiff"
-      for i in 0...16 {
-        let t = Double(i - 8) / 8
-        let beam = 0.46 * (1 - 0.89 * t * t)
-        hull.box(0, 0.09 * t * t, t * 1.37, 2 * beam, 0.14, 0.18, oak)
-        for sign in [-1.0, 1] {
-          hull.box(sign * beam, 0.11 + t * t * 0.15, t * 1.37, 0.065, 0.28, 0.19, project.roof)
-          hull.box(sign * beam, 0.25 + t * t * 0.15, t * 1.37, 0.079, 0.045, 0.19, pine)
-        }
-      }
-      for z in [-0.51, 0.34] { hull.box(0, 0.195, z, 0.82, 0.066, 0.2, pine) }
-    }
+    if stage >= 16 { launchSkiff(project) }
   }
 }
 

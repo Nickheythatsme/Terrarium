@@ -9,7 +9,9 @@ extension Node {
     NSGradient(colors: [
       NSColor.white, NSColor.white.withAlphaComponent(0.64), NSColor.white.withAlphaComponent(0.23),
       NSColor.white.withAlphaComponent(0.048), NSColor.white.withAlphaComponent(0),
-    ])!.draw(in: NSRect(x: 0, y: 0, width: 128, height: 128), relativeCenterPosition: .zero)
+    ])!.draw(
+      fromCenter: NSPoint(x: 64, y: 64), radius: 0, toCenter: NSPoint(x: 64, y: 64), radius: 64,
+      options: [.drawsAfterEndingLocation])
     image.unlockFocus()
     return image
   }()
