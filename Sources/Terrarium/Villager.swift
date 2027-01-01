@@ -136,7 +136,6 @@ final class Villager {
     hammer.box(0, -0.225, 0.08, 0.024, 0.024, 0.31, "A77847")
     hammer.box(0, -0.22, 0.21, 0.065, 0.146, 0.058, "504A49")
     arms[0].addChildNode(bread)
-    bread.ball(0, -0.24, 0.057, 0.074, 0.086, 0.061, "F3AC4E")
     root.addChildNode(rod)
     let stool = rod.add(-0.17, -0.464, -0.16)
     stool.add(0, 0.24, 0, SCNCylinder(radius: 0.174, height: 0.046), "BD8A56")
@@ -213,12 +212,17 @@ final class Villager {
     let walking = a.distance(b) > 0.001
     let stride = walking ? sin(phase * 9) : 0
     let falloff = a.z < 0 ? 1.0 : 1.0 / 2.38
-    let lane = a.z + Ground.lane(a.x) * max(0, 1 - abs(a.z) * (a.x > 5.97 ? falloff : 1.0))
+    var lane = a.z + Ground.lane(a.x) * max(0, 1 - abs(a.z) * (a.x > 5.97 ? falloff : 1.0))
+    // Project bakery stops onto the apron in front of the deep display case.
+    // Keep the same position on the return trip as the activity changes.
+    let apron = Ground.fade((a.x + 2.5) / 0.4) * Ground.fade((0.72 - a.x) / 0.44)
+    if a.z < 0 { lane += apron * min(-a.z, 1.0) * Ground.fade((a.z + 1.8) / 0.78) * 0.925 }
     let crossing = abs(a.x - Bridge.centre) < Bridge.reach && abs(a.z) < 0.5
     let rise =
       crossing
       ? Bridge.deck(a.x - Bridge.centre)
       : (a.z > 0.92 ? 0.135 : Ground.height(a.x, lane))
+    let baking = !walking && ["baking", "baking pies"].contains(p.activity)
     let fishing = !walking && p.activity == "fishing"
     let working =
       !walking
@@ -234,7 +238,9 @@ final class Villager {
     let resting = !walking && p.activity == "resting"
     root.position = SCNVector3(a.x, rise + (fishing ? 0.024 : 0), lane)
     var turn = walking ? atan2(b.x - a.x, b.z - a.z) : 0
-    if fishing {
+    if baking {
+      turn = Double.pi + 0.3 * sin(phase * 0.8)
+    } else if fishing {
       turn = 0.88
     } else if tending {
       turn = 1.35
@@ -265,6 +271,24 @@ final class Villager {
     }
     load.isHidden = present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil
     hammer.isHidden = !working
+    if eating {
+      let food = p.activity == "lunch" ? p.lunchLoaf?.kind.rawValue ?? "soup" : "pie"
+      if bread.name != food {
+        bread.childNodes.forEach { $0.removeFromParentNode() }
+        let snack = bread.add(0, -0.242, 0.051)
+        if let kind = Bread(rawValue: food) {
+          snack.scale = SCNVector3(0.62, 0.62, 0.62)
+          snack.crust(kind)
+        } else if food == "soup" {
+          snack.add(
+            0, 0, 0, SCNCone(topRadius: 0.094, bottomRadius: 0.043, height: 0.076), "90B2BC")
+          snack.add(0, 0.038, 0, SCNCylinder(radius: 0.08, height: 0.009), "E7A642")
+        } else {
+          snack.ball(0, 0, 0, 0.086, 0.042, 0.085, "D3812B")
+        }
+        bread.name = food
+      }
+    }
     bread.isHidden = !eating
     rod.isHidden = !fishing
     for j in 0...1 {
@@ -274,6 +298,7 @@ final class Villager {
       knees[j].eulerAngles.x = fishing ? 1.21 + 0.11 * sin(t * 2 + Double(j)) : bend
       arms[j].eulerAngles.x = load.isHidden && !fishing ? -step * 0.48 : -1.23
       arms[j].eulerAngles.z = 0
+      if baking { arms[j].eulerAngles.x = -1.64 + 0.37 * sin(phase * 3.7 + Double(j) * 0.74) }
       if tending { arms[j].eulerAngles.x = -1.48 + (j == 0 ? 0.56 : -0.33) * sin(t * 3) }
     }
     let passenger = p.activity == "riding in the skiff"

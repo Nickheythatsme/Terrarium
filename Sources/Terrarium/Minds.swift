@@ -35,6 +35,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.acceptanceAction(p).map{"A friend has asked you to " + $0 + ". Choose it to accept, or choose your own activity to decline."} ?? "")
       \(village.companionAction(p).map{"You may " + $0 + ". Choose rowing for a quiet trip alone."} ?? "")
       \(village.acceptanceAction(p) != nil ? (village.crossing?.reason ?? "") : "")
+      Your favourite bread is \(p.favouriteBread.rawValue). The bakery has \(village.bakery?.count ?? 0) loaves. If baking, consider what friends would like. Recent bakery news: \(village.bakery?.events.suffix(3) ?? []). \(village.people.map{$0.name+" likes "+$0.favouriteBread.rawValue}.joined(separator:", ")).
       Recent experiences: \(p.memories.suffix(4)). Friends: \(p.friends).
       You have been \(p.activity). Decide how to spend your next break.
       """

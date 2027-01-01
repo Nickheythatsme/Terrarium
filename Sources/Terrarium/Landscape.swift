@@ -128,6 +128,7 @@ final class Landscape {
   var spill: SCNMaterial?
   let wheel = Node()
   let bankFlowers = Node()
+  let bakeShop = BakeShop()
   var seed: UInt64 = 718
   func rand() -> Double {
     seed = seed &* 6_364_136_223_846_793_005 &+ 1
@@ -224,18 +225,8 @@ final class Landscape {
       }
       if w == 3.1 {
         home.bakery()
-        for j in 0..<7 {
-          let stripe = home.box(
-            0.59 + Double(j - 3) * 0.24, 1.76, 1.42, 0.245, 0.059, 1.12,
-            j % 2 == 0 ? "B34528" : "FFE5AA")
-          stripe.eulerAngles.x = 0.385
-          let hem = home.ball(
-            stripe.position.x, 1.517, 1.935, 0.124, 0.082, 0.03, j % 2 == 0 ? "B34528" : "FFE5AA")
-          for node in [stripe, hem] {
-            node.geometry?.firstMaterial?.emission.contents = color(
-              j % 2 == 0 ? "7D3218" : "AF8B51")
-          }
-        }
+        home.addChildNode(bakeShop.shelf)
+        bakeShop.home = home
       } else if w < 3 {
         let dormer = home.add(0.42, 2.1, 0.78)
         dormer.box(0, 0, 0, 0.65, 0.65, 0.62, "EDBC80")
@@ -290,6 +281,7 @@ final class Landscape {
   func draw(_ world: World) {
     let t = world.time
     apiary.update(world)
+    bakeShop.update(world)
     harvest.update(world)
     workshop.update(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }

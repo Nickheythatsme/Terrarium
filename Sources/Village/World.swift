@@ -20,6 +20,9 @@ public struct Person: Codable {
   public var memories = [String]()
   public var friends = [String: Int]()
   public var plan: String?
+  public var lunchStarted: Bool?
+  public var lunchLoaf: Loaf?
+  public var recipe: Bread?
   public var slot: Int?
   public var additionTask: AdditionTask?
   public var upstairs: Upstairs?
@@ -66,6 +69,7 @@ public struct Project: Codable {
   }
 }
 public struct World: Codable {
+  public var bakery: Bakehouse? = Bakehouse()
   public var petition: Petition?
   public var nextAddition: Double?
   public static let timber = Point(-8, 0)
@@ -179,6 +183,7 @@ public struct World: Codable {
   }
   // Fixed time steps keep travel and construction independent of the frame rate.
   public mutating func tick(_ dt: Double) {
+    if bakery == nil { bakery = Bakehouse() }
     let previousSecond = Int(time)
     time += dt
     if Int(time) != previousSecond {
@@ -200,6 +205,10 @@ public struct World: Codable {
       if p.life == nil { p.life = Life() }
       defer {
         if p.activity != people[i].activity {
+          if p.activity != "lunch" {
+            p.lunchStarted = nil
+            p.lunchLoaf = nil
+          }
           p.life!.settled = 0
           if p.slot != nil || p.activity == "building" {
             p.life!.intention = "Helping with " + (projects.last?.name ?? "construction")
@@ -215,6 +224,7 @@ public struct World: Codable {
       if sail(&p) { continue }
       if p.route == nil && p.position.distance(p.destination) > 0.001 { p.prepareRoute() }
       if p.walk(dt) { continue }
+      serveLunch(&p)
       p.wait -= dt
       if p.wait > 0 { continue }
       if sail(&p) { continue }
@@ -234,6 +244,7 @@ public struct World: Codable {
       if p.activity == p.job || p.activity == p.love || p.activity == "building" {
         p.life?.practice += 1
       }
+      finishBread(&p)
       finishVisit(&p)
       if p.slot == nil && !p.carrying && tendMeadow(&p) { continue }
       if p.slot == nil && !p.carrying && gardenTask(&p) { continue }
@@ -301,6 +312,10 @@ public struct World: Codable {
         p.plan =
           p.job == "fishing" && destinations.contains(where: { $0.isBoathouse })
           ? "mending nets" : "baking"
+      }
+      if let request = p.plan, let kind = bakery?.menu.first(where: { $0.request == request }) {
+        p.plan = "baking"
+        p.recipe = kind
       }
       let choice = p.plan ?? (random() < 0.5 ? p.job : random() < 0.8 ? p.love : "meeting")
       p.plan = nil

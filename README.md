@@ -66,3 +66,13 @@ From year two, once the skiff has made a trip, a rower may ask a friend to join 
 After two completed trips as a passenger a resident can take the oars. Click either traveller for their most recent shared outing, or inspect Reed Boathouse for the first shared voyage and recent trips. The on-device model can choose an invitation or decide how to respond.
 
 Try `swift run Terrarium --preview --companions` for a voyage reached through local decisions after one blue pigment gift. Add `--follow Kit` for the close view. This preview searches the running simulation for a shared crossing without assigning a passenger.
+
+### The bakery
+
+Click the bakery to see what is on its twelve shelves and who has stopped by. An established village starts with a full display. Residents choose a loaf when they reach lunch, favouring bread baked with them in mind. When the shelves are empty they have soup. Completed baking sessions fill the gaps, up to four loaves for Bram and two for neighbours.
+
+Press R to give the bakery a jar of sourdough starter. A culture lasts across seasons. Each sourdough loaf records the parcel it came from. Residents can also choose poppy rolls, oat loaves and braids. The on-device model can suggest a recipe when there is shelf space.
+
+Run `swift run Terrarium --preview --bakery` to send a starter through the keyboard handler and watch the simulation advance to the first sourdough. The preview checks each rendered loaf against the ledger and clicks the bakery window. Add `--seconds 203` to see the earlier dusk view.
+
+Use `swift run Terrarium --preview --bakery --seconds 5010` to check the window click while the harvest lanterns hang in front of the shop.

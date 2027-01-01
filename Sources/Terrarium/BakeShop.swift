@@ -1,0 +1,161 @@
+import SceneKit
+import Village
+
+extension Node {
+  func crust(_ kind: Bread) {
+    let golden = "D67C24"
+    func bun(
+      _ x: Double, _ y: Double, _ z: Double, _ w: Double, _ h: Double, _ d: Double, _ tint: String
+    ) -> Node {
+      let part = ball(x, y, z, w, h, d, tint)
+      let material = part.geometry!.firstMaterial!
+      material.emission.contents = color(tint).blended(withFraction: 0.32, of: .black)
+      return part
+    }
+    switch kind {
+    case .braid:
+      for i in 0..<5 {
+        let s = i % 2 == 0 ? 1.0 : -1.0
+        bun(
+          Double(i - 2) * 0.047, 0.065, s * 0.021, 0.06, 0.076, 0.092,
+          i % 2 == 0 ? "E29739" : "C76B23"
+        ).eulerAngles.z = s * 0.45
+      }
+    case .roll:
+      _ = bun(0, 0.074, 0, 0.134, 0.098, 0.12, "E49132")
+      for i in 0...15 {
+        let a = Double(i) * 2.4
+        let f = Double(i) / 18
+        bun(
+          cos(a) * 0.097 * f, 0.078 + 0.093 * cos(f), sin(a) * 0.09 * f, 0.009, 0.006, 0.006,
+          "734427"
+        ).eulerAngles.y = a
+      }
+    case .oat, .sour:
+      let sour = kind == .sour
+      let h = sour ? 0.113 : 0.089
+      _ = bun(0, h * 0.81, 0, 0.166, h, 0.128, sour ? "B96327" : golden)
+      for i in -1...1 {
+        let x = Double(i) * 0.076
+        let cut = bun(x, h * (1.553 - Double(abs(i)) * 0.124), 0.074, 0.012, 0.029, 0.077, "FFE0A1")
+        cut.eulerAngles = SCNVector3(0.596, 0.42, -x * 3.3)
+      }
+    }
+  }
+}
+
+final class BakeShop {
+  weak var home: Node?
+  let shelf = Node()
+  let jar = Node()
+  private var places = [Node]()
+  private let steam = Node()
+  private var cooledAt = -1.0
+  private var previous = [Loaf?]()
+  private let models: [Bread: Node]
+  init() {
+    models = Dictionary(
+      uniqueKeysWithValues: Bread.allCases.map { kind in
+        let n = Node()
+        n.crust(kind)
+        return (kind, n.flattenedClone())
+      })
+    for i in 0..<Bakehouse.capacity {
+      let x = 0.59 + Double(i % 4) * 0.357 - 0.536
+      let y = [0.693, 0.997, 1.30][i / 4]
+      let slot = shelf.add(x, y, 1.477 + 0.016 * sin(Double(i) * 5.8))
+      slot.eulerAngles.y = 0.21 * sin(Double(i) * 2.15)
+      places.append(slot)
+    }
+    shelf.addChildNode(jar)
+    jar.position = SCNVector3(-0.159, 0.805, 1.707)
+    jar.add(0, -0.024, 0, SCNCylinder(radius: 0.093, height: 0.19), "B0744A")
+    jar.ball(0, 0.07, 0, 0.106, 0.043, 0.102, "FFE1AD")
+    jar.add(0, 0.044, 0, SCNTorus(ringRadius: 0.095, pipeRadius: 0.012), "93432C")
+    jar.box(0, -0.024, 0.093, 0.094, 0.068, 0.009, "F8DAA1")
+    shelf.box(-0.156, 0.66, 1.698, 0.267, 0.047, 0.283, "804B28")
+    shelf.addChildNode(steam)
+    for _ in 0..<6 { steam.haze(0, 0, 0, 0.18, "FFE7B4", 0.15) }
+    awning()
+    flowerPot()
+    shelf.box(0.59, 1.596, 1.469, 1.568, 0.074, 0.254, "7C4426")
+    for x in [0.237, 0.95] {
+      shelf.box(x, 1.068, 1.223, 0.026, 0.954, 0.064, "784327")
+    }
+  }
+
+  private func awning() {
+    let canvas = Node()
+    for i in 0...6 {
+      let x = 0.59 + Double(i - 3) * 0.242
+      let tone = i % 2 == 0 ? "A74727" : "FFE0A6"
+      let stripe = canvas.add(x, 2.046, 1.034)
+      for j in 0..<8 {
+        let u = (Double(j) + 0.5) / 8
+        let y = -0.318 * u - 0.062 * sin(u * Double.pi)
+        let segment = stripe.box(0, y, u * 0.92, 0.244, 0.034, 0.136, tone)
+        segment.eulerAngles.x = atan((0.318 + 0.062 * Double.pi * cos(u * Double.pi)) / 0.92)
+      }
+      stripe.box(0, -0.362, 0.922, 0.242, 0.113, 0.034, tone)
+      stripe.ball(0, -0.407, 0.922, 0.121, 0.069, 0.018, tone)
+      for part in stripe.childNodes {
+        part.geometry?.firstMaterial?.emission.contents = color(i % 2 == 0 ? "8A3520" : "BB9064")
+      }
+    }
+    shelf.addChildNode(canvas)
+  }
+  private func flowerPot() {
+    let pot = shelf.add(1.535, 0, 1.479)
+    pot.add(0, 0.143, 0, SCNCone(topRadius: 0.197, bottomRadius: 0.128, height: 0.296), "B45E3B")
+    pot.add(0, 0.275, 0, SCNTorus(ringRadius: 0.198, pipeRadius: 0.026), "CA784F")
+    for i in 0..<18 {
+      let a = Double(i) * 2.4
+      let x = 0.173 * cos(a)
+      let z = 0.161 * sin(a)
+      pot.ball(x, 0.334, z, 0.073, 0.124, 0.066, i % 2 == 0 ? "729044" : "516636").eulerAngles.z =
+        -cos(a)
+      pot.ball(
+        x * 1.17, 0.447 + 0.055 * cos(a * 3), z, 0.045, 0.051, 0.048,
+        i % 3 == 0 ? "FFDF8C" : "FFF2DA")
+    }
+  }
+
+  func checkDisplay(_ shop: Bakehouse) {
+    precondition(jar.isHidden == shop.starters.isEmpty)
+    for (i, slot) in places.enumerated() {
+      precondition(slot.childNodes.first?.name == shop.shelves[i]?.kind.rawValue)
+      if shop.shelves[i] != nil { precondition(slot.boundingSphere.radius > 0.06) }
+    }
+  }
+  func update(_ world: World) {
+    guard let shop = world.bakery else { return }
+    jar.isHidden = shop.starters.isEmpty
+    let t = world.time
+    if t >= cooledAt {
+      steam.isHidden = true
+    } else {
+      steam.isHidden = false
+      for (index, puff) in steam.childNodes.enumerated() {
+        let u = (t * 0.63 + Double(index) / 6).truncatingRemainder(dividingBy: 1)
+        puff.position = SCNVector3(sin(u * 5 + t + Double(index)) * 0.041, u * 0.25, 0)
+        puff.opacity = 0.2 * (1 - u) * min(1, (cooledAt - t) / 4)
+      }
+    }
+    guard previous != shop.shelves else { return }
+    for i in places.indices where !previous.indices.contains(i) || previous[i] != shop.shelves[i] {
+      let slot = places[i]
+      slot.childNodes.forEach { $0.removeFromParentNode() }
+      if let loaf = shop.shelves[i], let model = models[loaf.kind] {
+        if !previous.isEmpty {
+          cooledAt = t + 18
+          steam.position = SCNVector3(
+            slot.position.x, slot.position.y + 0.16, slot.position.z + 0.125)
+        }
+        let fresh = model.clone()
+        fresh.name = loaf.kind.rawValue
+        slot.addChildNode(fresh)
+      }
+    }
+    previous = shop.shelves
+  }
+}

@@ -21,6 +21,7 @@ extension Node {
     let n = add(x, y, z, SCNPlane(width: width, height: width))
     let m = n.geometry!.firstMaterial!
     m.lightingModel = .constant
+    n.name = "ambient glow"
     m.diffuse.contents = Node.softSpot
     m.multiply.contents = color(tint)
     m.writesToDepthBuffer = false
@@ -57,16 +58,6 @@ extension Node {
     haze(0.62, 1.07, 1.23, 2.15, "FF922C", 0.22)
     haze(-0.56, 1.08, 1.13, 1.4, "FF9D34", 0.14)
     if bakery {
-      box(0.58, 1.11, 1.18, 1.24, 0.73, 0.042, "FFD487")
-      for i in 0..<2 {
-        box(0.56, 0.76 + Double(i) * 0.34, 1.29, 1.31, 0.066, 0.28, wood)
-        for k in 0..<5 {
-          let loaf = ball(
-            0.08 + Double(k) * 0.238, 0.855 + Double(i) * 0.34, 1.345, 0.114, 0.081, 0.103, "EB9D47"
-          )
-          loaf.geometry?.firstMaterial?.emission.contents = color("AD5E19")
-        }
-      }
       haze(0.19, 1.24, 1.91, 3.1, "FF8B22", 0.14)
       haze(-0.79, 0.73, 1.91, 1.9, "FFB456", 0.1)
     }
@@ -85,6 +76,23 @@ extension SCNMaterial {
       float rings=sin(h*81.0+2.0*sin(4.0*s+7.0*h)+0.7*sin(12.0*s+13.0*h));
       float stain=sin(15.0*h+sin(8.0*s))*cos(13.2*s+sin(9.0*h));
       _surface.diffuse.rgb*=0.9+0.16*speckle+0.086*rings+0.092*stain;
+      """
+    ]
+  }
+}
+
+extension SCNMaterial {
+  func limewash() {
+    shaderModifiers = [
+      .surface: """
+      #pragma body
+      float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
+      float2 q=p.xy+float2(p.z*0.23,0.17*p.z);
+      float speckle=fract(sin(dot(floor(q*182.0),float2(19.753,7.142)))*8731.7);
+      float patches=sin(19.0*q.x+sin(15.0*q.y))*cos(22.0*q.y+sin(14.0*q.x));
+      float patina=0.97+0.087*patches+0.146*(speckle-0.5);
+      _surface.diffuse.rgb*=patina;
+      _surface.emission.rgb*=patina;
       """
     ]
   }

@@ -29,17 +29,25 @@ final class App: NSObject, NSApplicationDelegate {
   var panel: NSTextView?
   var scroll: NSScrollView?
   var selectedHive = false
+  var selectedBakery = false
   var selectedSite: Int?
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
+    selectedBakery = false
     selectedHive = false
     selectedSite = nil
     selectedPerson = nil
     for hit in view.hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue]) {
+      // Transparent edges of lantern and steam sprites can cover other buildings.
+      if hit.node.name == "ambient glow" { continue }
       var node: Node? = hit.node
       while let current = node {
         if current.parent === land.workshop.node {
           selectedPerson = world.people.firstIndex { $0.name == current.name }
+          break
+        }
+        if current === land.bakeShop.home {
+          selectedBakery = true
           break
         }
         if current === land.apiary.node {
@@ -60,9 +68,9 @@ final class App: NSObject, NSApplicationDelegate {
         }
         node = current.parent
       }
-      if selectedHive || selectedSite != nil || selectedPerson != nil { break }
+      if selectedBakery || selectedHive || selectedSite != nil || selectedPerson != nil { break }
     }
-    if selectedHive || selectedSite != nil || selectedPerson != nil {
+    if selectedBakery || selectedHive || selectedSite != nil || selectedPerson != nil {
       if panel == nil { togglePanel() }
       scroll?.frame.origin.x = point.x < view.bounds.midX ? max(12, view.bounds.width - 376) : 18
       scroll?.autoresizingMask = point.x < view.bounds.midX ? [.height, .minXMargin] : [.height]
@@ -77,6 +85,7 @@ final class App: NSObject, NSApplicationDelegate {
     if panel != nil {
       scroll?.removeFromSuperview()
       scroll = nil
+      selectedBakery = false
       selectedHive = false
       selectedSite = nil
       selectedPerson = nil
@@ -111,6 +120,13 @@ final class App: NSObject, NSApplicationDelegate {
   }
   func updatePanel() {
     guard let panel else { return }
+    if selectedBakery, let shop = world.bakery {
+      let text =
+        "MILLPOND    /    The bakery\n\n" + shop.ledger
+        + "\n\nR  Send sourdough starter    I  Close"
+      if panel.string != text { panel.string = text }
+      return
+    }
     if selectedHive, let garden = world.meadow {
       let text =
         "MILLPOND    /    The bee garden\n\n" + garden.almanac
@@ -135,7 +151,11 @@ final class App: NSObject, NSApplicationDelegate {
       let p = world.people[index]
       let friends = p.friends.keys.sorted().map { "\($0) · \(p.friends[$0]!) shared moments" }
       let description =
-        ([p.name, p.job.capitalized + "  /  loves " + p.love, p.selfPortrait, "Now " + p.activity]
+        ([
+          p.name, p.job.capitalized + "  /  loves " + p.love, p.selfPortrait,
+          "Favourite bread · " + p.favouriteBread.rawValue,
+          "Now " + p.activity + (p.lunchLoaf.map { " · " + $0.kind.rawValue } ?? ""),
+        ]
         + friends
         + Array(p.memories.suffix(5)) + ["I  Close"]).joined(separator: "\n\n")
       if panel.string != description { panel.string = description }
@@ -159,7 +179,7 @@ final class App: NSObject, NSApplicationDelegate {
     let stock = world.waitingParcels.isEmpty ? [] : ["In store · " + world.inventory]
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
+      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
     let info =
       ([summary, detail] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -173,6 +193,7 @@ final class App: NSObject, NSApplicationDelegate {
         exit(1)
       }
     }
+    if world.bakery == nil { world.bakery = Bakehouse() }
     view.scene = land.scene
     view.pointOfView = land.camera
     view.antialiasingMode = .multisampling4X
@@ -188,7 +209,17 @@ final class App: NSObject, NSApplicationDelegate {
       case "a": world.give("apple seeds")
       case "i": togglePanel()
       case "w": world.give("wildflower seeds")
+      case "r":
+        world.give("sourdough starter")
+        selectedHive = false
+        selectedSite = nil
+        selectedPerson = nil
+        selectedBakery = true
+        if panel == nil { togglePanel() }
+        updatePanel()
+        panel?.scrollToBeginningOfDocument(nil)
       case "h":
+        selectedBakery = false
         selectedHive = true
         selectedSite = nil
         selectedPerson = nil
@@ -196,6 +227,7 @@ final class App: NSObject, NSApplicationDelegate {
         updatePanel()
         panel?.scrollToBeginningOfDocument(nil)
       case "c":
+        selectedBakery = false
         selectedHive = false
         if let last = land.following {
           land.following = last + 1 < world.people.count ? last + 1 : nil
@@ -206,11 +238,13 @@ final class App: NSObject, NSApplicationDelegate {
         selectedSite = nil
         updatePanel()
       case "\u{1b}":
+        selectedBakery = false
         selectedHive = false
         land.following = nil
         selectedPerson = nil
         updatePanel()
       case "1", "2", "3", "4":
+        selectedBakery = false
         selectedHive = false
         if let number = Int(key), world.projects.count >= number {
           selectedPerson = nil
@@ -220,6 +254,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
       case "s": world.suggest()
       case "o":
+        selectedBakery = false
         selectedHive = false
         selectedPerson = nil
         selectedSite = world.projects.firstIndex { $0.name == "Orchard Cottage" }
@@ -259,6 +294,12 @@ final class App: NSObject, NSApplicationDelegate {
         world.proposal = "Reed Boathouse"
         world.give("blue pigment")
       }
+      let starter = CommandLine.arguments.contains("--bakery")
+      if starter {
+        view.key?("r")
+        precondition(selectedBakery && world.bakery?.starters.first?.serial == 1)
+        togglePanel()
+      }
       var ticks = voyage ? 22840 : boat ? 4800 : bees ? 25280 : 2000
       if let i = CommandLine.arguments.firstIndex(of: "--seconds"),
         i + 1 < CommandLine.arguments.count,
@@ -267,6 +308,13 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       for _ in 0..<ticks { world.tick(0.1) }
+      if starter && !CommandLine.arguments.contains("--seconds") {
+        for _ in 0..<60000 {
+          if world.bakery?.firstSourdough != nil { break }
+          world.tick(0.1)
+        }
+        precondition(world.bakery?.firstSourdough?.starter?.serial == 1)
+      }
       if companions {
         if !CommandLine.arguments.contains("--seconds") {
           for _ in 0..<160000 {
@@ -380,6 +428,15 @@ final class App: NSObject, NSApplicationDelegate {
         let data = NSBitmapImageRep(data: view.snapshot().tiffRepresentation!)!.representation(
           using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
+        if starter, let shop = world.bakery, land.following == nil {
+          land.bakeShop.checkDisplay(shop)
+          let spot = view.projectPoint(
+            land.bakeShop.shelf.convertPosition(SCNVector3(0.49, 2.46, 1.47), to: nil))
+          inspect(NSPoint(x: spot.x, y: spot.y))
+          precondition(
+            selectedBakery && panel?.string.contains("sourdough starter from day 1") == true)
+          print("Picked bakery", world.time, shop.ledger)
+        }
         if bees && ticks == 25280 && land.following == nil && !timed {
           let spot = view.projectPoint(SCNVector3(Meadow.hive.x - 0.33, 0.44, Meadow.hive.z))
           inspect(NSPoint(x: spot.x, y: spot.y))

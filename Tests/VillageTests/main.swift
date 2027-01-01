@@ -484,3 +484,52 @@ func testCompanions() throws {
   precondition(voyages > 8 && checkpoints.count == 5 && newRower)
 }
 try testCompanions()
+
+func testBakehouse() throws {
+  func restored(_ w: World) throws -> World {
+    try JSONDecoder().decode(World.self, from: JSONEncoder().encode(w))
+  }
+  var town = World(seed: 403)
+  precondition(!town.bakery!.menu.contains(.sour))
+  town.give("sourdough starter")
+  town.give("blue pigment")
+  precondition(
+    town.waitingParcels.map(\.serial) == [2] && town.bakery!.starters.map(\.serial) == [1])
+  town.people[0].plan = "lunch"
+  town.tick(0.1)
+  precondition(town.people[0].activity == "lunch" && town.bakery!.served == 0)
+  for _ in 0..<250 {
+    town.tick(0.1)
+    if town.people[0].lunchStarted == true { break }
+  }
+  precondition(town.people[0].lunchLoaf?.kind == .oat)
+  town = try restored(town)
+  let total = town.bakery!.served
+  town.tick(0.1)
+  precondition(town.bakery!.served == total && town.people[0].lunchLoaf?.kind == .oat)
+  let baker = town.people.firstIndex { $0.name == "Bram" }!
+  let choice = Bread.sour.request
+  precondition(town.options(for: town.people[baker]).contains(choice))
+  town.people[baker].plan = choice
+  for _ in 0..<2400 {
+    town.tick(0.1)
+    if town.people[baker].recipe == .sour { break }
+  }
+  precondition(town.people[baker].recipe == .sour)
+  town = try restored(town)
+  for _ in 0..<60000 {
+    town.tick(0.2)
+    let shop = town.bakery!
+    precondition(shop.count + shop.served == Bakehouse.capacity + shop.baked)
+    precondition(shop.shelves.count == Bakehouse.capacity && shop.events.count <= 10)
+  }
+  let shop = try restored(town).bakery!
+  precondition(
+    shop.sourdoughs > 6 && shop.firstSourdough?.starter == shop.starters.first
+      && shop.firstShare != nil)
+  precondition(shop.ledger.contains("parcel 1"))
+  print(
+    "Bakery", shop.baked, "baked", shop.served, "served", shop.sourdoughs, "sourdough loaves",
+    shop.firstShare!)
+}
+try testBakehouse()

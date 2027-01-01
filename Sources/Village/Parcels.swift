@@ -51,10 +51,17 @@ extension World {
     return stock.isEmpty ? "none" : stock.joined(separator: ", ")
   }
   public mutating func give(_ item: String) {
-    guard ["apple seeds", "blue pigment", "wildflower seeds"].contains(item) else { return }
+    guard ["apple seeds", "blue pigment", "wildflower seeds", "sourdough starter"].contains(item)
+    else { return }
     let next = (parcelNumber ?? 0) + 1
     parcelNumber = next
     let parcel = Parcel(item: item, day: day, serial: next)
+    if item == "sourdough starter" {
+      if bakery == nil { bakery = Bakehouse() }
+      bakery!.starters.append(parcel)
+      log("A jar of starter arrived at the bakery.")
+      return
+    }
     if item == "wildflower seeds" {
       if meadow == nil { meadow = Meadow() }
       meadow!.packets.append(parcel)

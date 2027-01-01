@@ -116,6 +116,7 @@ extension World {
   func dailyLife() -> [String] { ["resting", "lunch", "visiting a friend"] }
   public func options(for person: Person) -> [String] {
     var result = options + ["resting", "lunch"]
+    if let bakery, bakery.count < Bakehouse.capacity { result += bakery.menu.map(\.request) }
     if person.closeFriend != nil { result.append("visiting a friend") }
     if canSow && person.job == "gardening" { result.append("sowing wildflowers") }
     if canRow(person) {
@@ -232,6 +233,8 @@ extension World {
         p.wait = 54
       } else {
         p.activity = "lunch"
+        p.lunchStarted = nil
+        p.lunchLoaf = nil
         let seat = people.firstIndex(where: { $0.name == p.name }) ?? 0
         p.destination = Point(-1.86 + Double(seat) * 0.46, -0.74)
         p.life!.intention = "Stopping for warm bread"
@@ -282,7 +285,11 @@ extension World {
         return true
       }
     }
-    if let plan = p.plan, !options.contains(plan) { p.plan = nil }
+    if let plan = p.plan, !options.contains(plan),
+      bakery?.menu.contains(where: { $0.request == plan }) != true
+    {
+      p.plan = nil
+    }
     if p.plan == nil, life.company > 0.9 && random() < 0.40 { p.plan = "meeting" }
     return false
   }
