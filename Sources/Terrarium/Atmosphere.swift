@@ -31,16 +31,6 @@ extension Node {
     return n
   }
 
-  func contact(
-    _ x: Double, _ y: Double, _ z: Double, width: Double, depth: Double, opacity: Double = 0.62
-  ) {
-    let spot = haze(x, y, z, width, "170F18", opacity)
-    spot.eulerAngles.x = -.pi / 2
-    spot.scale.y = depth / width
-    spot.geometry?.firstMaterial?.blendMode = .alpha
-    spot.renderingOrder = 1
-  }
-
   func frontage(_ width: Double, _ bakery: Bool) {
     let w = width / 2
     let wood = "694332"

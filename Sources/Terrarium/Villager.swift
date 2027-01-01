@@ -17,7 +17,6 @@ final class Villager {
     let skin = angler ? "C47B54" : baker ? "DE9563" : "F6B687"
     let trim = carver ? "F7CA69" : gardener ? "F4DF90" : angler ? "ED9C32" : "FFF1CF"
     root.addChildNode(body)
-    root.contact(0, 0.024, 0, width: 1.12, depth: 0.66, opacity: 0.79)
     body.position.y = 0.26
     body.ball(0, 0.147, 0, 0.181, 0.191, 0.144, p.coat)
     body.add(

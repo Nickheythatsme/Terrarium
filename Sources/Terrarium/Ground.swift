@@ -55,6 +55,12 @@ enum Ground {
       #pragma arguments
       float frost;
       float russet;
+      float3 resident0;
+      float3 resident1;
+      float3 resident2;
+      float3 resident3;
+      float3 resident4;
+
       #pragma body
       float3 pt=(scn_frame.inverseViewTransform * float4(_surface.position,1)).xyz;
       float2 uv=pt.xz;
@@ -67,6 +73,19 @@ enum Ground {
       meadow=mix(meadow,float3(0.32,0.14,0.03)*(0.77+0.17*mottling),russet*0.58);
       float3 ground=mix(meadow,clay,road)*(0.81+0.38*grain);
       _surface.diffuse.rgb=mix(ground,float3(0.75,0.83,0.96)*(0.93+0.055*mottling),frost*(1.0-0.64*road));
+      float3 residents[5]={resident0,resident1,resident2,resident3,resident4};
+      float shade=1.0;
+      for(int i=0;i<5;i++){
+        float3 delta=(pt-residents[i])*float3(2.45,4.0,3.85);
+        shade*=1.0-0.69*exp(-2.1*dot(delta,delta));
+      }
+      float2 walls[5]={float2(-7.58,-1.72),float2(-0.88,-2.24),float2(2.65,-2.85),float2(5.7,-4.5),float2(-3.6,-6.28)};
+      float widths[5]={1.7,1.55,1.17,1.02,1.29};
+      for(int i=0;i<5;i++){
+        float2 d=max(abs(uv-walls[i])-float2(widths[i],1.0),float2(0.0));
+        shade*=1.0-0.58*exp(-5.0*dot(d,d));
+      }
+      _surface.diffuse.rgb*=shade;
       """
     ]
     mesh.materials = [grass]

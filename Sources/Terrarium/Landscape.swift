@@ -100,6 +100,7 @@ extension Node {
 }
 final class Landscape {
   let scene = SCNScene()
+  let earth = Node(geometry: Ground.surface())
   let harvest = HarvestScene()
   let workshop = Workshop()
   let seasons = Seasons()
@@ -174,7 +175,6 @@ final class Landscape {
     sun.light?.shadowColor = NSColor.black.withAlphaComponent(0.55)
     skyLight = sky.light
     sunLight = sun.light
-    let earth = Node(geometry: Ground.surface())
     earth.categoryBitMask = 2
     root.addChildNode(earth)
     root.box(0, -1.13, -16, 64, 1, 12, "495C34").categoryBitMask = 2
@@ -202,9 +202,6 @@ final class Landscape {
       lamp.light?.attenuationEndDistance = 3.35
       lamps.append(lamp.light!)
       home.frontage(w, w == 3.1)
-      for x in [-0.4, 0, 0.4] {
-        home.contact(w * x, 0.073, 1.07, width: w * 0.74, depth: 1.23, opacity: 0.46)
-      }
       let vent = home.add(-w * 0.29, 3.24, -0.3)
       for _ in 0..<14 {
         let cloud = vent.haze(0, 0, 0, 1, "CCDAEB", 0.16)
@@ -328,6 +325,10 @@ final class Landscape {
         root.addChildNode(rig.root)
       }
       rigs[i].animate(p, world, i)
+      if i < 5 {
+        earth.geometry?.firstMaterial?.setValue(
+          NSValue(scnVector3: actors[i].position), forKey: "resident" + String(i))
+      }
     }
     let desired = following.map { actors[$0].position } ?? SCNVector3Zero
     if following != tracked {
