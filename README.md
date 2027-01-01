@@ -37,6 +37,10 @@ Click a villager for recent memories or a new building to inspect deliveries, us
 
 Drag the scene to pan. Scroll or pinch to zoom between 1× and 5×. Zoom centres on the middle of the window. The farther in you go, the farther you can pan. Press 0 to restore the current framing, including while following a villager. Esc takes you back to the wide pond. Camera adjustments last until you change shots. Run `swift run Terrarium --preview --navigate` to check zoom, reflection alignment, pan and reset.
 
+Press **Z** for cinematic mode. After 15 seconds at the pond, the camera looks for something happening in the village. You might catch a pair of friends talking, a builder fitting shingles or a swallow visiting its shelf. Each detail lasts 12–22 seconds. The camera spends at least 24 seconds back at the pond between visits and waits 80 seconds before picking the same subject again. Pausing also pauses the shot timer. Fast-forward keeps the same camera pace.
+
+Click, drag, zoom, open a book or use a camera shortcut to take control. Z again or Esc returns to the wide pond. Each launch starts in manual mode. Reduce Motion in macOS skips the dissolve. Try `swift run Terrarium --preview --cinema` to check manual overrides and capture the first detail the director chooses.
+
 Press J to watch the latest building site. The camera follows the next project when work begins there. To keep watching one building, open its inspector with 1–4 and press J. Press I to hide the text. Number keys change buildings while you watch. Press J again or Esc to return to the pond.
 
 Select a cottage, workshop or lodge with 1–4 and press G for a close look at the front door. Press I to hide the inspector. You can still pan and zoom. G returns to the building overview and Esc returns to the pond. The boathouse has its own landing view on L.

@@ -266,10 +266,38 @@ for seed in [2, 403, 777, 821] {
   night.give("apple seeds")
   var savedBasket = false
   var savedFeast = false
+  var director = PondDirector()
+  var lastCut = 0
+  var shown = [PondShot: Int]()
+  var pondSeconds = 0
   var bridgeSteps = 0
   for step in 0..<144000 {
     let previous = night.people.map { $0.bridgeStep }
     night.tick(0.2)
+    if step % 5 == 4 {
+      let second = (step + 1) / 5
+      let before = director.shot
+      let shot = director.advance(in: night, elapsed: 1)
+      if shot == .pond { pondSeconds += 1 }
+      if before != shot {
+        let duration = second - lastCut
+        if before == .pond {
+          precondition(duration >= (lastCut == 0 ? 15 : 24))
+          if let previous = shown[shot] { precondition(second - previous >= 80) }
+          shown[shot] = second
+          switch shot {
+          case .resident(let i): precondition(night.people.indices.contains(i))
+          case .building(let i): precondition(night.projects.indices.contains(i))
+          case .skiff: precondition(night.crossing?.launch != nil)
+          case .bench: precondition(!night.benchGifts.isEmpty)
+          default: break
+          }
+        } else {
+          precondition(shot == .pond && (12...22).contains(duration))
+        }
+        lastCut = second
+      }
+    }
     for (person, before) in zip(night.people, previous) {
       guard let a = before, let b = person.bridgeStep else { continue }
       precondition(hypot(b.x - a.x, b.side - a.side) <= 0.244001, "Skipped a bridge stride")
@@ -293,6 +321,8 @@ for seed in [2, 403, 777, 821] {
       savedFeast = true
     }
   }
+  print("Cinematic subjects", seed, shown.count, "pond seconds", pondSeconds)
+  precondition(shown.count >= 8 && pondSeconds > 14400 && pondSeconds < 26000)
   let entries = night.chronicleEntries
   precondition(entries.count <= 96 && entries.filter { $0.title.hasSuffix(" opens") }.count == 4)
   precondition(zip(entries, entries.dropFirst()).allSatisfy { $0.time <= $1.time })

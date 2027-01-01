@@ -55,6 +55,70 @@ final class App: NSObject, NSApplicationDelegate {
     return World(seed: 403)
   }()
   var speed = 1.0
+  private var director: PondDirector?
+  private let dissolve = PondDissolve()
+
+  private func takeControl() {
+    guard director != nil else { return }
+    director = nil
+    dissolve.cancel()
+    cinemaNotice?.removeFromSuperview()
+    window.title = "Terrarium"
+  }
+
+  private func toggleCinema() {
+    let start = director == nil
+    takeControl()
+    closeChronicle()
+    if panel != nil { togglePanel() }
+    selectedPerson = nil
+    selectedSite = nil
+    selectedPier = false
+    selectedMill = false
+    selectedBakery = false
+    selectedHive = false
+    land.following = nil
+    land.viewMode = .pond
+    if start {
+      director = PondDirector()
+      window.title = "Terrarium · Cinematic"
+    }
+    let label = NSTextField(labelWithString: start ? "Cinematic   ·   Z to exit" : "Pond view")
+    label.font = .systemFont(ofSize: 13, weight: .medium)
+    label.textColor = .white
+    label.alignment = .center
+    label.wantsLayer = true
+    label.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor
+    label.layer?.cornerRadius = 8
+    label.frame = NSRect(x: view.bounds.midX - 85, y: 28, width: 170, height: 22)
+    label.autoresizingMask = [.minXMargin, .maxXMargin, .maxYMargin]
+    cinemaNotice?.removeFromSuperview()
+    cinemaNotice = label
+    view.addSubview(label)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak label] in label?.removeFromSuperview() }
+  }
+  private weak var cinemaNotice: NSTextField?
+
+  private func direct(_ elapsed: Double) {
+    guard speed > 0, let previous = director?.shot,
+      let shot = director?.advance(in: world, elapsed: elapsed), shot != previous else { return }
+    dissolve.begin(in: view)
+    land.following = nil
+    switch shot {
+    case .pond: land.viewMode = .pond
+    case .building(let i):
+      land.watchBuild = true
+      land.pinnedBuild = i
+    case .resident(let i): land.following = i
+    case .skiff: land.viewMode = .skiff
+    case .brook: land.viewMode = .brook
+    case .mill: land.viewMode = .mill
+    case .nest: land.viewMode = .nest
+    case .bench: land.viewMode = .bench
+    case .lilies: land.viewMode = .lilies
+    }
+  }
+
   private var sounds: Soundscape?
   private var soundLevel = UserDefaults.standard.object(forKey: "SoundLevel") as? Int ?? 45
   private var muted = UserDefaults.standard.bool(forKey: "Muted")
@@ -378,7 +442,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
+      "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nZ  Cinematic\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
     let info =
       ([summary, detail, "K  Village chronicle    T  Boathouse story"] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -416,11 +480,25 @@ final class App: NSObject, NSApplicationDelegate {
     view.antialiasingMode = .multisampling4X
     view.preferredFramesPerSecond = 30
     view.isPlaying = true
-    view.pick = { [weak self] point in self?.inspect(point) }
-    view.drag = { [weak self] x, y in self?.land.navigation.pan(dx: x, dy: y) }
-    view.zoom = { [weak self] change in self?.land.navigation.magnify(by: change) }
+    view.pick = { [weak self] point in
+      self?.takeControl()
+      self?.inspect(point)
+    }
+    view.drag = { [weak self] x, y in
+      self?.takeControl()
+      self?.land.navigation.pan(dx: x, dy: y)
+    }
+    view.zoom = { [weak self] change in
+      self?.takeControl()
+      self?.land.navigation.magnify(by: change)
+    }
     view.key = { [weak self] key in
       guard let self else { return }
+      if key == "z" || key == "Z" { toggleCinema(); return }
+      if ["0", "t", "T", "k", "K", "i", "p", "m", "h", "c", "u", "y", "n", "g", "j",
+          "d", "e", "x", "l", "\u{1b}", "1", "2", "3", "4", "o"].contains(key) {
+        takeControl()
+      }
       let before = world.parcelNumber
       defer {
         if world.parcelNumber != before { sounds?.parcel() }
@@ -1557,6 +1635,32 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(world.chronicleEntries.allSatisfy { book.page.string.contains($0.title) })
         if world.lastVisit != nil { precondition(book.page.string.contains("Reopened here")) }
       }
+      let cinema = CommandLine.arguments.contains("--cinema")
+      if cinema {
+        view.key?("z")
+        view.key?(" ")
+        direct(16)
+        precondition(director?.shot == .pond)
+        view.key?(" ")
+        view.zoom?(log(2))
+        precondition(director == nil && land.navigation.zoom == 2)
+        view.key?("z")
+        view.drag?(0.01, 0)
+        precondition(director == nil && land.navigation.x > 0)
+        view.key?("z")
+        view.key?("u")
+        precondition(director == nil && land.viewMode == .brook)
+        view.key?("z")
+        land.draw(world)
+        for _ in 0..<180 {
+          for _ in 0..<10 { world.tick(0.1) }
+          direct(1)
+          if director?.shot != .pond { break }
+        }
+        precondition(director!.shot != .pond)
+        print("First cinematic detail", director!.shot, world.time)
+        land.draw(world)
+      }
       let timed = CommandLine.arguments.contains("--timed")
       var samples = [Double]()
       var updates = [Double]()
@@ -1572,7 +1676,7 @@ final class App: NSObject, NSApplicationDelegate {
           if samples.count >= 180 { timer.invalidate() }
         }
       }
-      DispatchQueue.main.asyncAfter(deadline: .now() + (timed ? 7 : 1)) { [self] in
+      DispatchQueue.main.asyncAfter(deadline: .now() + (timed ? 7 : cinema ? 2.2 : 1)) { [self] in
         if timed {
           print(
             "Ticks", samples.count, "median interval", samples.sorted()[samples.count / 2],
@@ -1586,6 +1690,10 @@ final class App: NSObject, NSApplicationDelegate {
         }
         updateSubtitle()
         if thanks || tip || (paintTalk && !reading && land.following != nil) { precondition(!subtitle.isHidden) }
+        if cinema {
+          precondition(!view.subviews.contains { $0 is NSImageView })
+          precondition(land.following != nil || land.viewMode != .pond)
+        }
         let scene = view.snapshot()
         var snapshot = scene
         let showSkiff = CommandLine.arguments.contains("--logbook")
@@ -1627,6 +1735,12 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(failures < 3, "Check the SceneKit log for shader failures")
         let data = frame.representation(using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
+        if cinema {
+          for _ in 0..<25 where director?.shot != .pond { direct(1) }
+          precondition(director?.shot == .pond && land.viewMode == .pond && land.following == nil)
+          view.key?("\u{1b}")
+          precondition(director == nil)
+        }
         if lights && world.winterLights.count == 5 && land.following == nil {
           for light in world.winterLights {
             let hook = land.winterBank.root.childNode(withName: light.maker, recursively: false)!
@@ -1799,6 +1913,7 @@ final class App: NSObject, NSApplicationDelegate {
         dt -= t
       }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
+      direct(frameTime)
       land.draw(world)
       updateSubtitle()
       let focus: Point?

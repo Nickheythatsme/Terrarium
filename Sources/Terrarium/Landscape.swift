@@ -847,11 +847,16 @@ final class Landscape {
           let side = high ? 0.1 : site.isBoathouse ? 7.1 : (x < 0 ? 0.62 : 3.1)
           let eye = SCNVector3(x + side, level + (high ? 12.7 : upstream ? 8.12 : 5.15), z + (high ? 6.4 : 10.9))
           camera.position = eye
-          camera.look(at: SCNVector3(x, level + 1.22, z + 0.47))
+          // Cottage deliveries pass between the hive and the shop. Keep the
+          // road in frame so the carrier stays visible through the handoff.
+          let cottage = site.name == "Orchard Cottage"
+          let targetY = level + (cottage ? 0.92 : 1.22)
+          let angle: CGFloat = cottage ? 24 : 20
+          camera.look(at: SCNVector3(x, targetY, z + 0.47))
           reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
-          reflection.eye.look(at: SCNVector3(x, -0.46 - level - 1.22, z + 0.47))
-          camera.camera?.fieldOfView = 20
-          reflection.eye.camera?.fieldOfView = 20
+          reflection.eye.look(at: SCNVector3(x, -0.46 - targetY, z + 0.47))
+          camera.camera?.fieldOfView = angle
+          reflection.eye.camera?.fieldOfView = angle
         }
         reflection.nextTime = -1
       }

@@ -55,3 +55,9 @@ Check the moving reflections with `--voyage --bow --timed`, then compare the sca
 At dusk, look for the fork of the alder on the left and an open gap above the mill chimney. The mill wall should meet the water behind the wheel, with ivy hanging over the stone cap. Keep the warm pier lantern distinct from the falling water and the red and ivory float legible against the dark pond. Compare the low opening view with the later landing using `--landing-pan`.
 
 Fireflies use the same village clock and flower beds as the gardeners. Compare `--fireflies --call` with `--fireflies`. The observer’s eyes should move from the gold flash to the answering green light. Keep the observer off the timber lane and the two flashes separate. Check daytime, rain and winter with `--seconds 900`, `--seconds 1600` and `--seconds 3900`.
+
+### Watching from the couch
+
+Keep the pond as the resting view. Let the viewer see what drew the camera closer through visible activity, without a caption announcing the event. Follow a carrier on the road and favour the building itself once the delivery is close. Let the village continue moving under the fading still. Use the existing authored shots so the reflected camera, sound focus and foreground branches move with the subject.
+
+Compare the first detail from `--cinema` with `--cinema --seed 891` and the pond at `--fishing --waiting --wide`. Check that the worker and the work are legible together, the subject is clear at couch distance, and returning to the pond restores the overhanging alder.
