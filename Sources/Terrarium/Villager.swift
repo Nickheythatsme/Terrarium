@@ -174,6 +174,7 @@ final class Villager {
       across = false
       forward = 0.268
       switch material {
+      case "rose cutting": grip = V(0.154, -0.016, 0)
       case "sheaf": grip = V(0.106, 0, 0)
       case "honey", "lanterns": grip = V(0.093, -0.024, 0)
       case "seeds": grip = V(0.12, -0.033, 0)
@@ -295,7 +296,7 @@ final class Villager {
       !walking
       && [
         "sowing wheat", "cutting wheat", "sowing wildflowers", "collecting honey", "picking apples",
-        "planting a tree",
+        "planting a tree", "planting a climbing rose", "training a climbing rose", "weaving a trellis",
         "watering the orchard", "grafting a tree", "gardening",
       ].contains(p.activity)
     let eating = !walking && ["lunch", "eating pie", "sharing supper"].contains(p.activity)
@@ -325,7 +326,7 @@ final class Villager {
     } else if fishing {
       turn = Tackle.yaw(at: a)
     } else if tending {
-      turn = 1.35
+      turn = p.roseWork == nil ? 1.35 : Double.pi
     } else if working {
       if p.activity == "making a carved bench" {
         turn = -.pi + 0.39
@@ -359,9 +360,15 @@ final class Villager {
       p.activity == "bringing honey" ? "honey" : p.activity == "sowing wildflowers" ? "seeds" : nil
     let cargo = p.cutting != nil && p.carrying ? "hazel" : p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
     let cargoKey = cargo == "apples" ? "apples-\(p.appleBatch?.count ?? 6)" : cargo
-    if p.lampWork == nil, let material = cargo, load.name != cargoKey {
+    let label = cargo == "rose cutting" ? "rose cutting" + (p.roseWork?.rose.ribbon ?? "") : cargoKey
+    if p.lampWork == nil, let material = cargo, load.name != label {
       load.childNodes.forEach { $0.removeFromParentNode() }
-      if material == "shelf boards" {
+      if material == "rose cutting", let rose = p.roseWork?.rose {
+        let sprig = load.add(0, -0.085, 0)
+        sprig.scale = SCNVector3(0.8, 0.8, 0.8)
+        sprig.rosePot(trellis: false, ribbon: rose.ribbon)
+        sprig.climbingRose(stage: 1, variety: rose.variety, seed: Int(rose.planted), winter: false, bloom: false)
+      } else if material == "shelf boards" {
         load.shelfBundle(p.coat)
       } else if material == "pennant", let flag = p.pennantWork?.cloth {
         load.foldedPennant(flag.field, flag.edging)
@@ -372,7 +379,7 @@ final class Villager {
       } else {
         load.cargo(material)
       }
-      load.name = cargoKey
+      load.name = label
     }
     load.isHidden = p.lampWork != nil
       || (present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil)

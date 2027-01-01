@@ -61,3 +61,9 @@ Fireflies use the same village clock and flower beds as the gardeners. Compare `
 Keep the pond as the resting view. Let the viewer see what drew the camera closer through visible activity, without a caption announcing the event. Follow a carrier on the road and favour the building itself once the delivery is close. Let the village continue moving under the fading still. Use the existing authored shots so the reflected camera, sound focus and foreground branches move with the subject.
 
 Compare the first detail from `--cinema` with `--cinema --seed 891` and the pond at `--fishing --waiting --wide`. Check that the worker and the work are legible together, the subject is clear at couch distance, and returning to the pond restores the overhanging alder.
+
+### The rose at the door
+
+The original cottage arch belongs to Elowen. Keep it in the street view and step inside it for G so that the newer rose can be read against the left doorpost. Look for a turned clay bowl, contrasting slip decoration, the recipient’s coat colour on the bow, interlaced hazel and curved petals with deeper centres. Keep the same branching pattern after leaf fall.
+
+Compare `--roses --front --cutting`, `--roses --front --trellis`, `--roses --front` and `--roses --front --bare`. Check that the plant remains clear of supper plates, the upper room supports and the ladder on all three fronts. A new supper plate rebuilds the house geometry and must leave the plant intact.

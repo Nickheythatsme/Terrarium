@@ -46,6 +46,10 @@ public struct PondDirector {
       consider(.nest, 100, 16)
     }
     for (i, p) in world.people.enumerated() {
+      if let work = p.roseWork, work.phase == .working,
+        let site = world.projects.firstIndex(where: { $0.name == work.site }) {
+        consider(.building(site), 96, 16)
+      }
       if p.shelfTask?.phase == .fitting { consider(.nest, 100, 14) }
       if p.life?.benchSeat?.arrived != nil { consider(.bench, 75, 17) }
       if p.activity == World.brookAction { consider(.brook, 85, 16) }

@@ -198,6 +198,7 @@ final class Landscape {
     }
   }
   private var trackedDoorstep = false
+  private var framedRose = false
   private var trackedBuild: String?
   var pinnedBuild: Int? { didSet { navigation.reset() } }
   func buildingIndex(in world: World) -> Int? {
@@ -211,6 +212,7 @@ final class Landscape {
   var sites = [Node]()
   private var eaves = [Int: EaveWork]()
   var stages = [Int]()
+  private var roses = [Int: (phase: Int, node: Node)]()
   var raising: Raising?
   let mist = ValleyMist()
   let swallow = Swallow()
@@ -471,6 +473,9 @@ final class Landscape {
     let seasonTime = t.truncatingRemainder(dividingBy: 4800)
     let growth = Ground.fade((seasonTime + 48) / 110) * (1 - Ground.fade((seasonTime - 2190) / 635))
     workshop.update(world, growth: growth)
+    // Stand just inside the arch when inspecting the cottage door.
+    workshop.node.childNode(withName: "Elowen", recursively: false)?.isHidden =
+      doorstep && buildingIndex(in: world).map { world.projects[$0].name == "Orchard Cottage" } == true
     roseBlooms.isHidden = growth < 0.08
     roseBlooms.opacity = growth
     bankFlowers.isHidden = growth < 0.04
@@ -581,6 +586,29 @@ final class Landscape {
           precondition(casements[i]?.count == (b.isBoathouse || b.pieces < 14 ? 0 : 2))
         }
         stages[i] = signature
+      }
+      if let rose = b.rose {
+        let winter = world.season == .winter
+        let bloom = rose.flowering(at: t)
+        let phase = rose.stage * 4 + (winter ? 1 : bloom ? 2 : 0)
+        if roses[i]?.phase != phase || roses[i]?.node.parent == nil {
+          roses[i]?.node.removeFromParentNode()
+          let root = sites[i].add(-b.width / 2 + 0.06, 0, 1.18)
+          root.name = "House rose"
+          let foot = root.worldPosition
+          let ground = Ground.height(foot.x, foot.z)
+          root.position.y = (ground - foot.y) / sites[i].scale.y + 0.044
+          // A flat stone beds the pot into the uneven verge.
+          let slab = root.add(0, -0.074, 0, SCNCylinder(radius: 0.199, height: 0.146), "77675B")
+          slab.geometry?.firstMaterial?.limewash()
+          slab.geometry?.firstMaterial?.emission.contents = color("423731")
+          root.ball(0, 0, 0, 0.165, 0.006, 0.165, "44382F")
+          root.rosePot(trellis: rose.stage > 1, ribbon: rose.ribbon)
+          root.climbingRose(stage: rose.stage, variety: rose.variety, seed: Int(rose.planted),
+            winter: winter, bloom: bloom)
+          roses[i] = (phase, root)
+          reflection.nextTime = -1
+        }
       }
       eaves[i]?.update(b, time: t, growth: growth, daylight: daylight,
         wind: max(weather.drizzle, weather.snowfall))
@@ -819,7 +847,8 @@ final class Landscape {
     } else if watchBuild, let index = buildingIndex(in: world) {
       let site = world.projects[index]
       detailView = nil
-      if trackedBuild != site.name || trackedDoorstep != doorstep {
+      if trackedBuild != site.name || trackedDoorstep != doorstep || framedRose != (site.rose != nil) {
+        framedRose = site.rose != nil
         trackedDoorstep = doorstep
         trackedBuild = site.name
         tracked = nil
@@ -838,8 +867,9 @@ final class Landscape {
           camera.look(at: aim, up: up, localFront: front)
           reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
           reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z), up: up, localFront: front)
-          camera.camera?.fieldOfView = 28
-          reflection.eye.camera?.fieldOfView = 28
+          let doorAngle: CGFloat = site.rose == nil || site.name == "Orchard Cottage" ? 28 : 31
+          camera.camera?.fieldOfView = doorAngle
+          reflection.eye.camera?.fieldOfView = doorAngle
         } else {
           // Look down past the neighbouring rooftops on the upper terrace.
           let high = site.name == "Honeysuckle Lodge"

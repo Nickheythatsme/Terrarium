@@ -894,7 +894,8 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(land.doorstep && land.pinnedBuild == 0)
           view.key?("g")
           land.draw(world)
-          precondition(!land.doorstep && land.camera.camera!.fieldOfView == 20)
+          let siteAngle: CGFloat = world.projects[0].name == "Orchard Cottage" ? 24 : 20
+          precondition(!land.doorstep && land.camera.camera!.fieldOfView == siteAngle)
           view.key?("g")
           land.draw(world)
           view.key?("\u{1b}")
@@ -1416,6 +1417,52 @@ final class App: NSObject, NSApplicationDelegate {
         land.darters.checkSeasons(in: world)
         view.key?("u")
         precondition(land.viewMode == .brook && land.following == nil)
+      }
+      let rosePreview = CommandLine.arguments.contains("--roses")
+      if rosePreview {
+        let args = Set(CommandLine.arguments)
+        let name = args.contains("--lodge") ? "Honeysuckle Lodge"
+          : args.contains("--workshop") ? "Lantern Workshop" : "Orchard Cottage"
+        var found = false
+        for _ in 0..<160000 {
+          world.tick(0.2)
+          if args.contains("--rosetalk") {
+            guard let i = world.people.firstIndex(where: { world.conversation(with: $0)?.roseSite != nil }) else { continue }
+            land.following = i
+            print(world.conversation(with: world.people[i])!.opening)
+            found = true
+            break
+          }
+          if args.contains("--carrier") {
+            guard let i = world.people.firstIndex(where: { $0.load == "rose cutting" && $0.roseWork?.site == name && $0.position.x < 2 }) else { continue }
+            land.following = i
+            found = true
+            break
+          }
+          guard let i = world.projects.firstIndex(where: { $0.name == name }), let rose = world.projects[i].rose else { continue }
+          if args.contains("--cutting") {
+            guard rose.stage == 1, world.time - rose.planted > 45 else { continue }
+          } else if args.contains("--trellis") {
+            guard rose.stage == 2, world.time - rose.staked! > 45 else { continue }
+          } else if args.contains("--bare") {
+            guard rose.stage == 3, world.season == .winter else { continue }
+          } else {
+            guard rose.flowering(at: world.time), !args.contains("--noticed") || rose.noticed != nil else { continue }
+          }
+          print(rose.story)
+          world = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+          view.key?(String(i + 1))
+          precondition(panel?.string.contains(rose.story) == true)
+          if !args.contains("--wide") { view.key?(args.contains("--front") ? "g" : "j") }
+          view.key?("i")
+          land.draw(world)
+          let vine = land.sites[i].childNode(withName: "House rose", recursively: false)!
+          precondition((vine.childNode(withName: "Rose petals", recursively: false) != nil) == rose.flowering(at: world.time))
+          precondition((vine.childNode(withName: "Rose leaves", recursively: false) == nil) == (world.season == .winter))
+          found = true
+          break
+        }
+        precondition(found, "No matching rose visit")
       }
       let lintel = CommandLine.arguments.contains("--lintel")
       if lintel { view.key?("l") }

@@ -19,7 +19,7 @@ extension World {
 
   func canInvite(_ host: Person, _ p: Person) -> Bool {
     p.name != host.name && host.friends[p.name, default: 0] >= 2 && p.cutting == nil
-      && p.slot == nil && !p.carrying
+      && p.slot == nil && p.roseWork == nil && !p.carrying
       && p.basket == nil && p.packet == nil && p.honey == nil && p.life?.promise == nil
       && p.pennantWork == nil && p.additionTask == nil && p.shelfTask == nil && p.upstairs == nil && p.wait < 29
   }

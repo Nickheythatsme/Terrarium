@@ -167,6 +167,15 @@ Neighbours collect supplies one load at a time and install beams, decking, a gab
 
 Run `swift run Terrarium --preview --rooms` to see a resident upstairs and check the stage geometry. Add `--seconds 9803` for a spring view of the mature village.
 
+### A rose for a regular visitor
+
+Once all four upstairs rooms open, Rose and Elowen can choose to grow a climbing rose for a friend in spring or summer. They look for someone they’ve met at least twice who has made three or more visits to the cottage, workshop or lodge. The on-device model can choose from the gardener’s ideas. Left to themselves, gardeners favour frequent visitors and friends who haven’t received a rose yet.
+
+Look for the pot on the road from the garden. Its ribbon matches the friend’s coat. The gardener returns with a length of hazel from the yard and later trains the canes. The flowers open from spring through summer and the woody framework stays over winter. The recipient has to visit while the rose is in flower to notice it. Listen for a thank-you when the two meet again.
+
+Press 1–4 to read the dedication, the visit count when the plant was chosen and the origin of the wood. Press G and then I to see the doorstep. Try `swift run Terrarium --preview --roses --front`. Add `--cutting`, `--trellis`, `--bare` or `--noticed` for different points in the story. Use `--roses --carrier` for the delivery or `--roses --rosetalk` for the conversation. These previews wait for the villagers to act.
+
+
 ### A second seat
 
 From year two, once the skiff has made a trip, a rower may ask a friend to join them. Keepsakes and shared time influence whom they ask. Guests can turn down a trip, and the rower waits up to 38 village seconds for an answer. Once accepted, both must reach the landing before casting off. A turn in the weather can still keep them ashore.

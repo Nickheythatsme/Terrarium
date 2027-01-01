@@ -43,6 +43,7 @@ extension Project {
   }
   public var history: String {
     var lines = [name, work, reason]
+    if let rose { lines.append(rose.story) }
     if let installation {
       lines.append(installation.worker + " is " + work.lowercased() + ".")
     }

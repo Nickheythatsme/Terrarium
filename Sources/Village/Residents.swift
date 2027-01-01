@@ -126,6 +126,7 @@ extension World {
   public func options(for person: Person) -> [String] {
     guard person.cutting == nil else { return [] }
     var result = options + ["resting", "lunch"]
+    result += roseIdeas(person).map(\.action)
     if season == .winter { result += lampChoices(person).map(\.action) }
     if let lamp = thanksVisit(person) { result.append(lamp.thanksAction) }
     if shelfIdea(person) != nil { result.append(NestShelf.action) }
@@ -276,6 +277,7 @@ extension World {
       }
       return true
     }
+    if startRose(&p) { return true }
     if season == .winter && startLamp(&p) { return true }
     if inviteBack(&p) { return true }
     if startPennant(&p) { return true }

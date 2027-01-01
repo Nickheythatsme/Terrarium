@@ -68,8 +68,8 @@ func testReturnTrip() throws {
   // Simulate both an unflowered first crossing and a remembered display.
   try returnTrip(seed: 37, maker: "Alden", originalBlooms: [])
   try returnTrip(seed: 46, maker: "Elowen", originalBlooms: [])
-  try returnTrip(seed: 22, maker: "Alden", originalBlooms: ["ivory", "rose"])
-  try returnTrip(seed: 39, maker: "Bram", originalBlooms: [], kitEarnsOars: true)
+  try returnTrip(seed: 4, maker: "Elowen", originalBlooms: ["ivory", "rose"])
+  try returnTrip(seed: 23, maker: "Bram", originalBlooms: [], kitEarnsOars: true)
 }
 
 private func returnTrip(

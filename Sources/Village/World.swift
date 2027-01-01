@@ -14,6 +14,7 @@ public struct Person: Codable {
   public var destination: Point
   public var life: Life?
   public var route: [Point]?
+  public var roseWork: RoseWork?
   public var lampWork: LampWork?
   public var shelfTask: ShelfTask?
   public var pennantWork: PennantWork?
@@ -45,6 +46,7 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var rose: HouseRose?
   public var plates: [SupperPlate]?
   public var shelf: NestShelf?
   public var pennants: [Pennant]?
@@ -156,6 +158,7 @@ public struct World: Codable {
     else { return }
     let count = (projects[index].visits ?? 0) + 1
     projects[index].visits = count
+    noticeRose(&p, at: index)
     if projects[index].regulars == nil { projects[index].regulars = [:] }
     projects[index].regulars![p.name, default: 0] += 1
     if weather.drizzle > 0.15 || weather.snowfall > 0.15 {
@@ -301,6 +304,7 @@ public struct World: Codable {
         advanceMillWork(&p)
         continue
       }
+      if let work = p.roseWork { tendRose(&p, work: work); continue }
       if p.lampWork != nil {
         advanceLamp(&p)
         continue
