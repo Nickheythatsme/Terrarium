@@ -295,8 +295,8 @@ final class Landscape {
   }
   // The water plane is at -0.23. Mirror the entire composition about it.
   private func framePond() {
-    let origin = SCNVector3(0.95, 5.55, 18.7)
-    let aim = SCNVector3(0.21, 0.61, 0)
+    let origin = SCNVector3(0.95, 4.35, 18.98)
+    let aim = SCNVector3(0.21, 0.69, 0)
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)

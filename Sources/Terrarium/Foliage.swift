@@ -143,7 +143,8 @@ extension Landscape {
         let length = size * (0.28 + rand() * 0.29)
         batches[tint].blade(
           x + dx * size * 0.78, y + v * size * 0.67, z + dz * size * 0.77,
-          a + rand() - 0.5, length, length * 0.38, size * (v * 0.23 - 0.14 + rand() * 0.14))
+          a + rand() - 0.5, length, length * (near ? 0.44 : 0.31),
+          size * (v * 0.26 - 0.19 + rand() * 0.23 + 0.08 * sin(a * 6.3)))
       }
     }
     func oak(_ x: Double, _ z: Double, _ h: Double, _ w: Double) {
@@ -197,6 +198,11 @@ extension Landscape {
         }
       }
     }
+    let oldSeed = seed
+    for (x, z, h, w) in [
+      (7.9, -11.3, 4.6, 1.32), (9.3, -11.6, 4.93, 1.58), (0.4, -12.8, 4.53, 1.41),
+    ] { oak(x, z, h, w) }
+    seed = oldSeed
     for i in 0..<70 {
       let x = Float(i) * 0.32 - 11
       if x > 4.33 && x < 6.16 { continue }
