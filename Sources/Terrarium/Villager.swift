@@ -288,6 +288,7 @@ final class Villager {
     forearms[1].isHidden = false
     palms[1].isHidden = false
     head.eulerAngles.z = 0
+    body.eulerAngles.y = 0
     for arm in arms { arm.isHidden = false }
     let a = p.position
     let b = p.nextStep
@@ -325,10 +326,20 @@ final class Villager {
         * Ground.fade((lane + 0.09) / 0.18)
     }
     let crossing = abs(a.x - Bridge.centre) < Bridge.reach && abs(a.z) < 0.5
-    let rise =
+    var rise =
       crossing
       ? Bridge.deck(a.x - Bridge.centre)
       : (a.z > 0.92 ? 0.135 : Ground.height(a.x, lane) * (1 - deck) + 0.151 * deck)
+    // Both the walk in and the return route use the same landing boards.
+    // The seat reservation is already released on the way out.
+    if (4.45...6.231).contains(a.x), (-1.76 ... -0.39).contains(a.z),
+      world.projects.contains(where: { $0.isBoathouse && $0.pieces >= 2 })
+    {
+      let platform = Ground.fade((-a.z - 0.39) / 0.21) * Ground.fade((a.z + 1.76) / 0.21)
+      lane += platform * (a.z - lane)
+      rise += platform * (Ground.benchHeight - rise)
+      deck = max(deck, platform)
+    }
     let baking = !walking && ["baking", "baking pies"].contains(p.activity)
     let fishing = !walking && p.activity == "fishing"
     let working =
@@ -369,7 +380,11 @@ final class Villager {
     } else if tending {
       turn = 1.35
     } else if working {
-      turn = p.cutting != nil ? -.pi / 2 : p.additionTask == nil ? -0.64 : Double.pi
+      if p.activity == "making a carved bench" {
+        turn = -.pi + 0.39
+      } else {
+        turn = p.cutting != nil ? -.pi / 2 : p.additionTask == nil ? -0.64 : Double.pi
+      }
     } else if !walking && !resting,
       let peer = world.people.filter({
         $0.name != p.name && $0.position.distance(a) < 1
@@ -480,6 +495,7 @@ final class Villager {
       arms[0].eulerAngles.z = 0.48
     }
     if fishing { tackle.pose(self, p, world) }
+    if resting, p.life?.benchSeat != nil { sit(p, in: world, phase: phase) }
     mouth.isHidden = true
     for brow in brows { brow.position.y = 0.047 }
     if !walking, let chat = world.conversation(with: p),
@@ -495,7 +511,7 @@ final class Villager {
         Ground.fade(elapsed / 0.34) * Ground.fade((Conversation.duration - elapsed) / 0.46)
       let target = atan2(other.position.x - a.x, other.position.z - a.z)
       let angle = atan2(sin(target - turn), cos(target - turn))
-      let pivot = fishing || baking || working || tending ? 0.0 : 0.52
+      let pivot = fishing || baking || working || tending || resting ? 0.0 : 0.52
       let face = eating ? target * 0.39 : turn + angle * pivot
       root.eulerAngles.y += attention * (face - turn)
       if eating {
@@ -513,7 +529,7 @@ final class Villager {
       if speaking {
         mouth.isHidden = false
         mouth.scale.y = 0.08 + emphasis * (0.62 + 0.41 * sin(beat * 20) + 0.12 * sin(beat * 31))
-        if !working && !tending && !baking && !fishing && load.isHidden {
+        if !working && !tending && !baking && !fishing && !resting && load.isHidden {
           arms[1].eulerAngles.x -= emphasis * (0.96 + 0.22 * nod)
           arms[1].eulerAngles.z += emphasis * (target > 0 ? 0.14 : 0.44)
         }

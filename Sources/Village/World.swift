@@ -94,6 +94,7 @@ public struct World: Codable {
   public var day: Int { 1 + Int(time / 1200) }
   public var journal = [String]()
   public var meadow: Meadow? = Meadow()
+  public var benchVisits: [BenchVisit]?
   public var fishery: Fishery? = Fishery()
   public var orchard: Orchard?
   public var crossing: Crossing?
@@ -253,10 +254,14 @@ public struct World: Codable {
       if sail(&p) { continue }
       if p.route == nil && p.position.distance(p.destination) > 0.001 { p.prepareRoute() }
       if p.walk(dt) { continue }
+      if p.life?.benchSeat != nil && p.life?.benchSeat?.arrived == nil {
+        p.life?.benchSeat?.arrived = time
+      }
       if p.activity == "fishing" { angle(&p) }
       serveLunch(&p)
       p.wait -= dt
       if p.wait > 0 { continue }
+      if p.life?.benchSeat != nil { p.life?.benchSeat = nil }
       p.cast = nil
       if sail(&p) { continue }
       if let index = p.cutting {
@@ -383,6 +388,7 @@ public struct World: Codable {
       p.destination = gatheringSpot(near: p.destination, for: p, preference: random() * 0.7 - 0.35)
       p.wait = 8 + random() * 22
     }
+    if Int(time) != previousSecond { rememberBench() }
     if crossing?.invited != nil { advanceSharedTrip() }
   }
 }

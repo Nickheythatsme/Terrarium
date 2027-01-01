@@ -17,7 +17,8 @@ final class Workshop {
       let location = world.craftPoint(person)
       let x = location.x
       let z = location.z
-      let scene = node.add(x, Ground.height(x, z), z)
+      let bench = work.item == "carved bench"
+      let scene = node.add(x, bench ? Ground.benchHeight : Ground.height(x, z), z)
       scene.name = person.name
       let timber = "955D3A"
       let oak = "694331"
@@ -28,17 +29,7 @@ final class Workshop {
       }
       switch work.item {
       case "carved bench":
-        for x in [-0.39, 0.39] {
-          scene.box(x, 0.15, 0, 0.1, 0.31, 0.36, oak)
-          scene.box(x, 0.44, -0.16, 0.073, 0.52, 0.068, timber)
-          scene.ball(x, 0.74, -0.16, 0.062, 0.073, 0.062, work.color)
-        }
-        for z in [-0.12, 0, 0.12] { scene.box(0, 0.32, z, 1.03, 0.071, 0.107, timber) }
-        scene.box(0, 0.58, -0.16, 1.03, 0.18, 0.058, timber)
-        for (i, c) in colours.enumerated() {
-          scene.box(Double(i) * 0.14 - 0.28, 0.58, -0.123, 0.085, 0.085, 0.035, c).eulerAngles.z =
-            0.785
-        }
+        scene.carvedBench(inlays: colours, paint: work.color)
       case "bread cart":
         scene.eulerAngles.y = 0.2
         for x in [-0.38, 0.38] {

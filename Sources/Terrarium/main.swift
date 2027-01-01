@@ -39,7 +39,8 @@ final class App: NSObject, NSApplicationDelegate {
   var selectedMill = false
   var selectedBakery = false
   var selectedPennant: String?
-  var selectedSite: Int? { didSet { selectedPennant = nil } }
+  var selectedBench = false
+  var selectedSite: Int? { didSet { selectedPennant = nil; selectedBench = false } }
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
     selectedPier = false
@@ -54,7 +55,12 @@ final class App: NSObject, NSApplicationDelegate {
       var node: Node? = hit.node
       while let current = node {
         if current.parent === land.workshop.node {
-          selectedPerson = world.people.firstIndex { $0.name == current.name }
+          if current.name == "Alden", !world.benchGifts.isEmpty {
+            selectedSite = world.projects.firstIndex { $0.isBoathouse }
+            selectedBench = true
+          } else {
+            selectedPerson = world.people.firstIndex { $0.name == current.name }
+          }
           break
         }
         if current.name == "Anglers pier" {
@@ -185,6 +191,18 @@ final class App: NSObject, NSApplicationDelegate {
     }
     if let index = selectedSite {
       let site = world.projects[index]
+      if selectedBench {
+        let inlays = world.benchGifts.map(\.story)
+        let visits = (world.benchVisits ?? []).reversed().filter {
+          guard let friend = $0.companion else { return true }
+          return $0.visitor < friend
+        }.prefix(8).map(\.story)
+        let text = (["BROOKSIDE    /    Alden’s bench", "Each diamond matches a friend’s coat."]
+          + inlays + ["Recent visits"] + (visits.isEmpty ? ["Waiting for the first visitor."] : visits)
+          + ["N  Bench view    I  Close"]).joined(separator: "\n\n")
+        if panel.string != text { panel.string = text }
+        return
+      }
       if let maker = selectedPennant, let flag = site.pennants?.first(where: { $0.maker == maker })
       {
         let shape = flag.passage.turningPoint == "the lily beds" ? "swallowtail" : "pointed"
@@ -358,6 +376,11 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "n":
+        if !world.benchGifts.isEmpty {
+          land.following = nil
+          land.viewMode = land.viewMode == .bench ? .pond : .bench
+        }
       case "j":
         if !world.projects.isEmpty {
           land.following = nil
@@ -415,6 +438,7 @@ final class App: NSObject, NSApplicationDelegate {
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(view)
     if preview {
+      let bench = CommandLine.arguments.contains("--bench")
       let raising = CommandLine.arguments.contains("--raising-frame")
       if CommandLine.arguments.contains("--roofing") {
         // Check real in-order and out-of-order arrivals against the geometry.
@@ -478,7 +502,31 @@ final class App: NSObject, NSApplicationDelegate {
       {
         ticks = seconds * 10
       }
-      if raising {
+      if bench {
+        world = World(seed: 608)
+        let alone = CommandLine.arguments.contains("--alone")
+        let talking = CommandLine.arguments.contains("--bench-talk")
+        let time = CommandLine.arguments.contains("--sitting") ? 1.22 : talking ? 8.2 : 11.3
+        var reached = false
+        for _ in 0..<144000 {
+          world.tick(0.2)
+          let arrivals = world.people.compactMap { $0.life?.benchSeat?.arrived }
+          guard arrivals.count == (alone ? 1 : 2), world.time - arrivals.max()! >= time,
+            world.people.filter({ $0.life?.benchSeat != nil }).allSatisfy({ $0.wait > 2 })
+          else { continue }
+          reached = true
+          break
+        }
+        precondition(reached)
+        world = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        print("Brook", world.time, world.benchGifts.last!.story, world.benchVisits?.last?.story ?? "")
+        if talking {
+          let chat = world.people.compactMap { world.conversation(with: $0) }.first!
+          precondition(chat.speaker(at: world.time) == "Alden" && chat.reply.contains("hazel"))
+          print(chat.opening, chat.reply)
+        }
+        if !CommandLine.arguments.contains("--wide") { view.key?("n") }
+      } else if raising {
         let cottage = CommandLine.arguments.contains("--cottage")
         if cottage { world.give("apple seeds") }
         else if CommandLine.arguments.contains("--workshop") { world.proposal = "Lantern Workshop" }
@@ -851,6 +899,27 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(failures < 3, "Check the SceneKit log for shader failures")
         let data = frame.representation(using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
+        if bench && land.viewMode == .bench {
+          for name in ["Bench finial", "Bench crest"] {
+            let knob = land.workshop.node.childNode(withName: name, recursively: true)!
+            let point = view.projectPoint(knob.worldPosition)
+            inspect(NSPoint(x: point.x, y: point.y))
+            if selectedBench { break }
+          }
+          precondition(selectedBench && panel?.string.contains(world.benchGifts.last!.story) == true)
+          print("Picked the bench and verified its dedication")
+          togglePanel()
+          if CommandLine.arguments.contains("--bench-talk") {
+            let speaker = world.people.firstIndex { $0.name == "Alden" }!
+            let face = view.projectPoint(land.rigs[speaker].head.worldPosition)
+            inspect(NSPoint(x: face.x, y: face.y))
+            precondition(selectedPerson == speaker && panel?.string.contains("hazel number") == true)
+            togglePanel()
+          }
+          view.key?("n")
+          land.draw(world)
+          precondition(land.viewMode == .pond)
+        }
         if lintel {
           let i = world.projects.firstIndex { $0.isBoathouse }!
           let sign = land.sites[i].childNode(withName: "Trout sign", recursively: false)!
@@ -956,7 +1025,7 @@ final class App: NSObject, NSApplicationDelegate {
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
       let focus = land.following.map { world.people[$0].position }
-        ?? (land.watchBuild ? world.projects.last?.site : land.watchLanding ? Point(8, 1) : nil)
+        ?? (land.viewMode == .bench ? World.benchPoint : land.watchBuild ? world.projects.last?.site : land.watchLanding ? Point(8, 1) : nil)
       sounds?.update(world, focus: focus, following: land.following, speed: speed,
                      volume: muted ? 0 : Float(soundLevel) / 100, dt: frameTime)
       if speed > 0 { consider() }

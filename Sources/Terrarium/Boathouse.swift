@@ -67,6 +67,10 @@ extension Node {
     let pine = "B97A48"
     let dark = "493128"
     let slope = atan(0.9 / half)
+    if includes(2) {
+      let brook = World.benchPoint
+      add(brook.x - project.site.x, Ground.benchHeight, brook.z - project.site.z).overlook()
+    }
     for sign in [-1.0, 1] {
       let x = sign * half
       if !assembling { box(x, 0.15, 1, 0.09, 0.35, 0.09, pine) }

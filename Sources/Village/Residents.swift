@@ -13,6 +13,8 @@ public struct Keepsake: Codable, Equatable {
 }
 
 public struct Life: Codable {
+  public var benchSeat: BenchSeat?
+  public var lastBenchVisit: BenchVisit?
   public var conversation: Conversation?
   public var breadNotes: [String: BreadMemory]?
   public var lessons: Int?
@@ -91,7 +93,7 @@ extension Person {
     return [
       temperament, life.feeling + " · " + life.intention, wish,
       "Practice · " + String(life.practice) + " sessions", life.made.last?.story,
-      life.received.last?.story, life.lastOuting?.story,
+      life.received.last?.story, life.lastOuting?.story, life.lastBenchVisit?.story,
     ].compactMap { $0 }.joined(separator: "\n\n")
   }
   mutating func passSecond() {
@@ -121,6 +123,7 @@ extension World {
   public func options(for person: Person) -> [String] {
     guard person.cutting == nil else { return [] }
     var result = options + ["resting", "lunch"]
+    if benchChoice(person) != nil { result.append(Self.benchAction) }
     if let task = millWork(for: person) { result.append(task.rawValue) }
     if let bakery, mill?.stores.isEmpty == false, bakery.count < Bakehouse.capacity {
       result += bakery.menu.map(\.request)
@@ -181,6 +184,7 @@ extension World {
       let friend = p.nextRecipient, p.friends[friend, default: 0] >= 2,
       projects.contains(where: { $0.name == p.craft.place && $0.completed != nil })
     else { return false }
+    if p.name == "Alden" && people.contains(where: { $0.life?.benchSeat != nil }) { return false }
     if let prior = life.made.last { return (prior.day - 1) / 4 < year && day > prior.day + 1 }
     return true
   }
@@ -188,7 +192,7 @@ extension World {
   public func craftPoint(_ p: Person) -> Point {
     let site = projects.first { $0.name == p.craft.place }?.site ?? p.position
     switch p.name {
-    case "Alden": return Point(6.73, 0.27)
+    case "Alden": return Self.benchPoint
     case "Bram": return Point(-2.83, -0.61)
     case "Kit": return Point(8.88, 0.66)
     case "Rose": return Point(1.04, -0.9)
@@ -205,7 +209,7 @@ extension World {
       p.life!.stage = 2
       p.activity = "carrying " + promise.material
       let site = craftPoint(p)
-      p.destination = Point(site.x + 0.46, site.z - 0.27)
+      p.destination = p.name == "Alden" ? Point(site.x + 0.33, site.z + 0.30) : Point(site.x + 0.46, site.z - 0.27)
       p.wait = 1
     case 2:
       p.life!.stage = 3
@@ -239,6 +243,7 @@ extension World {
     let rest = p.plan == "resting" || life.energy < 0.19
     let meal = p.plan == "lunch" || life.appetite > 0.84
     if answerInvitation(&p, unavailable: rest || meal) { return true }
+    if !meal && takeBench(&p, tired: rest) { return true }
     if rest || meal {
       p.plan = nil
       if rest {

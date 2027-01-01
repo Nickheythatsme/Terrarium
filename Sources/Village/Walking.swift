@@ -7,6 +7,10 @@ extension Person {
   // Store a stack so saving mid-trip preserves both the entrance and the return path.
   mutating func prepareRoute() {
     func lane(from p: Point) -> [Point] {
+      if abs(p.z - (World.benchPoint.z + 0.30)) < 0.001,
+        abs(abs(p.x - World.benchPoint.x) - 0.33) < 0.001 {
+        return [Point(p.x, -0.75), Point(6.23, -0.75), Point(6.23, 0)]
+      }
       if p.z < -2.4 {
         let gap = p.x > 5 ? 6.23 : 1.11
         return [Point(gap, p.z), Point(gap, 0)]

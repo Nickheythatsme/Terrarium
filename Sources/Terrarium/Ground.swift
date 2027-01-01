@@ -1,6 +1,7 @@
 import SceneKit
 
 enum Ground {
+  static let benchHeight = 0.11
   static let plots = 9
   static func fade(_ x: Double) -> Double {
     let f = max(0, min(1, x))
@@ -224,7 +225,10 @@ extension Landscape {
       }
     }
     line.rocks.removeAll { rock in
-      abs(rock.center.x - 8) < rock.radius + 0.48 && rock.center.z > 0.65
+      let slip = abs(rock.center.x - 8) < rock.radius + 0.48 && rock.center.z > 0.65
+      let overlook = abs(rock.center.x - 5.34) < rock.radius + 0.89
+        && abs(rock.center.z + 1.075) < rock.radius + 0.475
+      return slip || overlook
     }
     root.addChildNode(bank.flattenedClone())
   }

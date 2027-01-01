@@ -45,7 +45,15 @@ Use `swift run Terrarium --preview --seconds 2550` to inspect the first autumn a
 
 Press C to follow the selected villager or start with Alden. Press C again to cycle through the village, or Escape for the pond view. For a disposable close view, try `swift run Terrarium --preview --follow Elowen --seconds 0`.
 
-Residents work, seek company, eat and rest. Friends remember time spent together when both linger. With practice and a completed place to work, a resident can choose a friend, collect supplies and install a personal gift. Look for the bench, cart, arch, beacon and planter. Over successive years the recipients' coat colours appear on these shared objects. Click one to meet its maker.
+Residents work, seek company, eat and rest. Friends remember time spent together when both linger. With practice and a completed place to work, a resident can choose a friend, collect supplies and install a personal gift. Look for the bench, cart, arch, beacon and planter. Over successive years the recipients' coat colours appear on these shared objects. Click the cart, arch, beacon or planter to meet its maker.
+
+### The bench by the brook
+
+When the landing is built, a narrow deck overlooks the brook behind the bridge. Alden can carry wood there and carve a bench for a friend. The last five dedications appear as coloured diamonds in the backrest. The maker and those friends can choose the bench as a resting place. They take the weather, fatigue and the other seat into account. A shared break lasting five seconds strengthens their friendship.
+
+Press N once the bench exists to watch it, then N or Esc to return to the pond. Click the bench for the timber source, dedications and recent visits. Click either sitter to see their memories and catch what they say.
+
+Run `swift run Terrarium --preview --bench` to follow seed 608 until two villagers share the bench, without requests or gifts. Add `--bench-talk` to check the conversation about the timber, `--sitting` for the second arrival, `--alone` for a quiet break or `--wide` for the pond view.
 
 ### The hazel coppice
 

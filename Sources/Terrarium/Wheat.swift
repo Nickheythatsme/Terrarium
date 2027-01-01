@@ -35,8 +35,10 @@ final class Wheat {
       return Double(seed >> 11) / 9_007_199_254_740_992
     }
     for i in (section * 21)..<((section + 1) * 21) {
-      let x = 6.008 + Double(strip) * 0.218 + rand() * 0.19
+      let row = 6.008 + Double(strip) * 0.218 + rand() * 0.19
       let z = -0.61 - (Double(i) + rand()) * 0.023
+      // Leave the approach to the brook clear, with stalks along the east edge.
+      let x = row + max(0, 6.30 - row) * 0.92 * Ground.fade((z + 1.86) / 0.38)
       let base = Ground.height(x, z) - 0.028
       let h = 0.39 + rand() * 0.27
       let lean = 0.095 * (rand() - 0.5)

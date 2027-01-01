@@ -148,9 +148,24 @@ final class Landscape {
   var aspect = 16.0 / 9
   var actors = [Node]()
   var rigs = [Villager]()
-  var following: Int? { didSet { if following != nil { watchLanding = false; watchBuild = false } } }
-  var watchLanding = false { didSet { if watchLanding { watchBuild = false } } }
-  var watchBuild = false { didSet { if watchBuild { watchLanding = false } } }
+  var following: Int? { didSet { if following != nil { viewMode = .pond } } }
+  enum ViewMode { case pond, landing, building, bench }
+  var viewMode: ViewMode = .pond {
+    didSet {
+      // At arm’s length the pond-wide occlusion radius darkens whole faces.
+      camera.camera?.screenSpaceAmbientOcclusionRadius = viewMode == .bench ? 0.095 : 0.32
+      camera.camera?.screenSpaceAmbientOcclusionIntensity = viewMode == .bench ? 0.76 : 1.26
+    }
+  }
+  var watchLanding: Bool {
+    get { viewMode == .landing }
+    set { viewMode = newValue ? .landing : .pond }
+  }
+  var watchBuild: Bool {
+    get { viewMode == .building }
+    set { viewMode = newValue ? .building : .pond }
+  }
+  private var atBench = false
   private var trackedBuild: String?
   private var atLanding = false
   private var tracked: Int?
@@ -507,7 +522,25 @@ final class Landscape {
         desired.x += 0.46
       }
     }
-    if watchBuild, let site = world.projects.last {
+    if viewMode == .bench {
+      if !atBench {
+        atBench = true
+        tracked = nil
+        atLanding = false
+        trackedBuild = nil
+        foregroundBranches.isHidden = true
+        let eye = SCNVector3(5.76, 3.37, 2.95)
+        let aim = SCNVector3(World.benchPoint.x, 0.66, World.benchPoint.z)
+        camera.position = eye
+        camera.look(at: aim)
+        reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+        reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
+        camera.camera?.fieldOfView = 23
+        reflection.eye.camera?.fieldOfView = 23
+        reflection.nextTime = -1
+      }
+    } else if watchBuild, let site = world.projects.last {
+      atBench = false
       if trackedBuild != site.name {
         trackedBuild = site.name
         tracked = nil
@@ -529,6 +562,7 @@ final class Landscape {
         reflection.nextTime = -1
       }
     } else if watchLanding, let site = world.projects.first(where: { $0.isBoathouse }) {
+      atBench = false
       trackedBuild = nil
       if !atLanding {
         atLanding = true
@@ -543,7 +577,8 @@ final class Landscape {
         reflection.eye.camera?.fieldOfView = 17.4
         reflection.nextTime = -1
       }
-    } else if following != tracked || atLanding || trackedBuild != nil {
+    } else if following != tracked || atLanding || atBench || trackedBuild != nil {
+      atBench = false
       trackedBuild = nil
       atLanding = false
       foregroundBranches.isHidden = following != nil
