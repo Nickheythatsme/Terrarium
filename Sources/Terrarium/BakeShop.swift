@@ -9,7 +9,7 @@ extension Node {
     ) -> Node {
       let part = ball(x, y, z, w, h, d, tint)
       let material = part.geometry!.firstMaterial!
-      material.emission.contents = color(tint).blended(withFraction: 0.32, of: .black)
+      material.emission.contents = color(tint).blended(withFraction: 0.17, of: .black)
       return part
     }
     switch kind {
@@ -76,6 +76,11 @@ final class BakeShop {
     shelf.box(-0.156, 0.66, 1.773, 0.267, 0.047, 0.433, "804B28")
     shelf.addChildNode(steam)
     for _ in 0..<6 { steam.haze(0, 0, 0, 0.18, "FFE7B4", 0.15) }
+    // The oven shines through the gaps left when a loaf is taken.
+    for x in [0.052, 0.58, 1.079] {
+      shelf.haze(x, 1.094, 1.274, 1.215, "FFB340", 0.49)
+    }
+    shelf.haze(0.746, 1.117, 1.749, 1.682, "FFB444", 0.16)
     awning()
     flowerPot()
     shelf.box(0.59, 1.596, 1.469, 1.568, 0.074, 0.254, "7C4426")
@@ -85,25 +90,68 @@ final class BakeShop {
   }
 
   private func awning() {
-    let canvas = Node()
-    for i in 0...6 {
-      let x = 0.59 + Double(i - 3) * 0.242
-      let tone = i % 2 == 0 ? "A74727" : "FFE0A6"
-      let stripe = canvas.add(x, 2.046, 1.034)
-      for j in 0..<8 {
-        let u = (Double(j) + 0.5) / 8
-        let y = -0.198 * u - 0.052 * sin(u * Double.pi)
-        let segment = stripe.box(0, y, u * 0.92, 0.244, 0.034, 0.136, tone)
-        segment.eulerAngles.x = atan((0.198 + 0.052 * Double.pi * cos(u * Double.pi)) / 0.92)
-      }
-      stripe.box(0, -0.242, 0.922, 0.242, 0.113, 0.034, tone)
-      stripe.ball(0, -0.287, 0.922, 0.121, 0.069, 0.018, tone)
-      for part in stripe.childNodes {
-        part.geometry?.firstMaterial?.emission.contents = color(i % 2 == 0 ? "8A3520" : "BB9064")
+    // Stitched panels drape from the lintel, turn around the front rail
+    // and hang in shallow scallops. Share materials across all eight panels.
+    let columns = 10
+    let stride = columns + 1
+    var points = [SCNVector3]()
+    var normals = [SCNVector3]()
+    var faces = [[Int32]](repeating: [], count: 3)
+    for panel in 0..<8 {
+      for row in 0...14 {
+        for col in 0...columns {
+          let u = Double(col) / Double(columns)
+          let x = (Double(panel) + u - 4) * 0.221
+          let fold = sin(.pi * u)
+          let sag = 0.022 * (1 - x * x)
+          let y: Double, z: Double, pitch: Double, tilt: Double
+          if row <= 8 {
+            let v = Double(row) / 8
+            // Canvas is taut at each end and fuller between the seams.
+            let depth = 0.047 - 0.016 * fold
+            y = 2.017 - (0.193 + sag) * v - depth * sin(.pi * v)
+            z = 1.435 + 0.621 * v
+            pitch = atan((0.193 + sag + .pi * depth * cos(.pi * v)) / 0.621)
+            tilt = -0.225 * sin(.pi * v) * cos(.pi * u)
+          } else {
+            pitch = min(.pi / 2, Double(row - 8) * .pi / 8)
+            let drop = max(0, Double(row - 12))
+            let hem = 0.072 + 0.062 * sqrt(max(0, 1 - pow(2 * u - 1, 2)))
+            y = 1.824 - sag - 0.036 * (1 - cos(pitch))
+              - (drop > 0 ? hem - (2 - drop) * 0.012 : 0)
+            z = 2.056 + 0.036 * sin(pitch) + drop * 0.007 * fold
+            tilt = -drop * 0.1 * cos(.pi * u)
+          }
+          let scale = 1 / sqrt(1 + tilt * tilt)
+          normals.append(SCNVector3(tilt * scale, cos(pitch) * scale, sin(pitch) * scale))
+          points.append(SCNVector3(x, y, z))
+          if col > 0 && row > 0 {
+            let a = Int32(points.count - stride - 2)
+            let b = a + Int32(stride)
+            faces[row == 14 ? 2 : panel % 2] += [a, b, a + 1, a + 1, b, b + 1]
+          }
+        }
       }
     }
-    shelf.addChildNode(canvas)
+    let cloth = SCNGeometry(
+      sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals)],
+      elements: faces.map { SCNGeometryElement(indices: $0, primitiveType: .triangles) })
+    cloth.materials = [("F3D5A3", "A07954"), ("B65C35", "833E20"), ("E8AC68", "955A30")].map {
+      let m = SCNMaterial()
+      m.diffuse.contents = color($0.0)
+      m.emission.contents = color($0.1)
+      m.isDoubleSided = true
+      m.lightingModel = .lambert
+      return m
+    }
+    let canvas = shelf.add(0.59, 0, 0)
+    canvas.addChildNode(Node(geometry: cloth))
+    for side in [-1.0, 1.0] {
+      canvas.box(side * 0.76, 1.667, 1.863, 0.034, 0.034, 0.498, "563724").eulerAngles.x = -0.47
+      canvas.ball(side * 0.895, 1.782, 2.048, 0.044, 0.044, 0.044, "C28343")
+    }
   }
+
   private func flowerPot() {
     let pot = shelf.add(1.535, 0, 1.479)
     pot.add(0, 0.143, 0, SCNCone(topRadius: 0.197, bottomRadius: 0.128, height: 0.296), "B45E3B")

@@ -294,6 +294,15 @@ final class Landscape {
       lamp.light?.attenuationEndDistance = 3.35
       lamps.append(lamp.light!)
       home.frontage(w, w == 3.1)
+      // The low windows shine between plants even when the centre ray of
+      // the mirror camera falls on a rock. Anchor rough glints to the panes.
+      if x > -6 && z > -4 {
+        let key = w == 3.1 ? "shop" : "cottage"
+        for (side, offset) in [("Door", -0.55), ("Window", 0.62)] {
+          let pane = home.convertPosition(SCNVector3(offset, 1.09, 1.04), to: root)
+          water.setValue(NSValue(scnVector3: pane), forKey: key + side)
+        }
+      }
       if x < -6 {
         home.millGable()
         millHome = home
@@ -332,8 +341,8 @@ final class Landscape {
     fishingPier()
     spillway()
     root.box(-2.85, 0.75, -1.13, 0.08, 1.6, 0.08, "694331")
-    lantern(-2.85, 1.32, -1.05)
-    lantern(3.06, 0.65, 0.54)
+    lantern(-2.85, 1.32, -1.05, reflectionKey: "pathLamp")
+    lantern(3.06, 0.65, 0.54, reflectionKey: "bridgeLamp")
     installWheel()
     root.addChildNode(wheat.node)
 
@@ -347,6 +356,7 @@ final class Landscape {
     }
     foliage(&line, plantingSeed: plantingSeed)
     nearBough()
+    foregroundBranches.addChildNode(pondEdge(&line))
     let shore = line.mesh()
     root.addChildNode(Node(geometry: shore))
     water.setValue(line.contactMap(), forKey: "bankShade")

@@ -17,6 +17,12 @@ extension Landscape {
       float blade;
       float3 impact;
       float rainfall;
+      float3 shopDoor;
+      float3 shopWindow;
+      float3 cottageDoor;
+      float3 cottageWindow;
+      float3 pathLamp;
+      float3 bridgeLamp;
       #pragma body
       float3 w = (scn_frame.inverseViewTransform * float4(_surface.position,1.0)).xyz;
       float x=w.x, z=w.z, t=phase;
@@ -32,7 +38,7 @@ extension Landscape {
       float choppy=sin(7*x+3*z+t)*sin(27*z-1.7*t)+0.41*sin(91*z+4*x+t)*capillary;
       float roughness=0.72+0.16*drift+0.39*rainfall;
       float slope=roughness*(0.52*swell+0.41*ripple+0.21*choppy);
-      float2 d=float2(0.0016*choppy+0.0013*ripple,0.031*slope+0.003*choppy);
+      float2 d=float2(0.0011*choppy+0.001*ripple,0.020*slope+0.002*choppy);
       constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
       float2 millDelta=w.xz-impact.xz;
       float millRadius=length(millDelta);
@@ -67,7 +73,12 @@ extension Landscape {
       mirror+=pool.sample(linearSampler,axis-sheen).rgb*0.28;
       mirror+=pool.sample(linearSampler,axis+sheen).rgb*0.28;
       float nearWater=smoothstep(3.1,9.5,z);
-      float3 col=mix(float3(0.001,0.014,0.027),float3(0.002,0.039,0.071),nearWater);
+      float3 col=mix(float3(0.001,0.014,0.027),float3(0.001,0.028,0.055),nearWater);
+      // The offscreen mirror clears to black beyond the treeline. Reflect
+      // open sky there, with a softer horizon in the lee of the banks.
+      float openSky=1.0-smoothstep(0.003,0.042,dot(mirror,float3(0.2,0.7,0.1)));
+      float skyLight=0.5+0.18*drift+0.16*swell+0.08*ripple;
+      col+=float3(0.008,0.031,0.068)*openSky*skyLight;
       col*=1.0+0.05*ripple+sun*0.97;
       float warm=smoothstep(0.06,0.56,mirror.r-mirror.b);
       float falloff=1.0-0.87*nearWater;
@@ -80,8 +91,26 @@ extension Landscape {
         float amber=smoothstep(0.18,0.62,light.r-light.b);
         glow+=light*amber*(1.0-2.2*abs(stretch));
       }
-      col+=glow*float3(0.42,0.34,0.15)*falloff*(0.90+0.34*swell);
+      col+=glow*float3(0.29,0.22,0.085)*falloff*(0.90+0.34*swell);
       col+=float3(0.009,0.026,0.043)*smoothstep(0.48,1.32,slope+0.33*choppy);
+      // Small wave faces spread the low panes over a fan of angles.
+      // Trace their half vectors in world space so a pan cannot drag the light.
+      float3 viewRay=normalize(scn_frame.inverseViewTransform[3].xyz-w);
+      float3 panes[6]={shopDoor,shopWindow,cottageDoor,cottageWindow,pathLamp,bridgeLamp};
+      float energy[6]={0.77,0.84,0.31,0.7,0.58,0.43};
+      float glint=0.0;
+      float2 bearing=normalize(viewRay.xz+float2(0.0,0.0001));
+      for(int j=0;j<6;j++) {
+        float3 toLamp=panes[j]-w;
+        float3 halfRay=viewRay+normalize(toLamp);
+        float across=dot(halfRay.xz,float2(bearing.y,-bearing.x))-0.011*ripple-0.017*choppy;
+        float along=dot(halfRay.xz,bearing)+0.039*slope;
+        float width=j==1 ? 0.066 : 0.032;
+        float2 tilt=float2(across/width,along/0.075);
+        glint+=energy[j]*exp2(-dot(tilt,tilt))*smoothstep(0.0,1.6,-toLamp.z);
+      }
+      float facet=0.46+0.49*swell+0.33*ripple+0.17*choppy;
+      col+=float3(1.0,0.414,0.072)*glint*(0.18+max(0.0,facet))*(1.0-0.89*sun)*(1.0-smoothstep(3.7,7.48,z));
       if(millRadius < 1.65) {
         float2 nozzle=float2(dot(millDelta,float2(\(cos(Mill.yaw)),\(-sin(Mill.yaw)))),dot(millDelta,float2(\(sin(Mill.yaw)),\(cos(Mill.yaw)))));
         float dist=length(nozzle*float2(1.5,0.81));
@@ -114,7 +143,8 @@ extension Landscape {
     water.setValue(reflection.texture, forKey: "pool")
     self.water = water
   }
-  func lantern(_ x: Double, _ y: Double, _ z: Double) {
+  func lantern(_ x: Double, _ y: Double, _ z: Double, reflectionKey: String) {
+    water.setValue(NSValue(scnVector3: SCNVector3(x, y, z)), forKey: reflectionKey)
     root.haze(x, y, z + 0.14, 1.6, "FF9538", 0.36)
     root.box(x, y, z, 0.16, 0.28, 0.16, "FFD487")
     for h in [-0.16, 0.16] { root.box(x, y + h, z, 0.22, 0.06, 0.22, "452F24") }

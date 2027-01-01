@@ -9,3 +9,11 @@ Curate modular meshes, Blender/Python variations, rigged character animation, se
 Let villagers propose LLM design briefs tied to taste, skills and craft traditions. Validate them through an architectural grammar. Each visible component costs materials and follows real deliveries, framing, roofing, decoration and later alteration. A building's story must refer to actual events.
 
 The goal is to look up one night and discover an unexpected boathouse, then trace the friends, materials and gifts that made it possible.
+
+## Comparing the pond
+
+Run `swift run Terrarium --preview --fishing --waiting --wide` for the pier at dusk. Compare `.build/pond.png` to the concept above before making another capture. Look for a clear float against the pond, separate warm reflections from the path lamp, bakery and cottage, and cool gaps of water between them. The wheel spray should stay bright against the dark bank.
+
+Repeat with `--preview --voyage --wide` to check the same shoreline after the camera moves east. Both oars need room to read against open water. Use `--preview --navigate` to check the bakery up close and verify pan, zoom and reset. The curved canvas should cast a continuous shadow over the shelves.
+
+The water combines a reflected camera image with scattered light from the front panes and lanterns. When moving a source, keep the glint tied to its position in the scene. Keep the foreground planting clear of the five living lily beds.
