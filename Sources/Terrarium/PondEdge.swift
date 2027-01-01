@@ -38,6 +38,41 @@ extension Landscape {
         sprays[2 + j % 2].blade(x, 0.02, z, 2.4 * Double(j), h, h * (0.083 + rand() * 0.061), true)
       }
     }
+    // The little cove beside the jetty breaks up the straight cut between
+    // the foreground and the wheel. Leave a strip of water by the last pile.
+    for (x, z, r) in [
+      (-6.52, 5.05, 0.64), (-6.12, 5.52, 0.59), (-5.69, 6.10, 0.58),
+      (-5.26, 6.51, 0.42), (-4.93, 6.99, 0.53), (-4.39, 7.19, 0.40),
+      (-3.86, 7.63, 0.48), (-3.17, 7.96, 0.47)
+    ] {
+      line.add(x, -0.035, z, r, moss: true, random: rand)
+      for j in 0..<7 {
+        let a = Double(j) * 2.4
+        line.add(x + 0.71 * r * cos(a), -0.09, z + 0.65 * r * sin(a),
+                 r * (0.29 + 0.25 * rand()), moss: true, random: rand)
+      }
+    }
+    for (x, z, h) in [
+      (-6.33, 5.27, 0.79), (-5.67, 5.76, 0.61), (-4.24, 7.29, 0.48),
+      (-3.28, 7.57, 0.46), (-2.78, 7.76, 0.57), (4.05, 8.63, 0.87)
+    ] {
+      for j in 0..<14 {
+        let a = Double(j) * 2.4 + rand() * 0.48
+        sprays[j % 2].blade(x + 0.12 * cos(a), 0.03, z + 0.12 * sin(a),
+                            a, h * (0.54 + 0.67 * rand()), 0.019 + 0.016 * rand(), false)
+      }
+    }
+    // Paired oval leaves on arching stems frame the water. These share
+    // the grasses' wind, seasonal tints and four draw calls.
+    for (x, z, h, bend) in [
+      (-6.24, 5.65, 0.83, 0.34), (-5.8, 6.41, 0.86, 0.45),
+      (-5.08, 7.55, 1.28, 0.46), (-4.53, 8.17, 1.02, 0.25),
+      (-4.13, 8.36, 0.82, -0.32), (4.14, 9.01, 0.84, -0.48),
+      (4.27, 8.73, 0.96, -0.08), (4.02, 8.94, 0.76, -0.57)
+    ] {
+      let green = z < 7 ? 0 : 2
+      sprays[green].shoot(x, z, h, bend, phase: rand() * 6.28)
+    }
     for (spray, tint) in zip(sprays, ["617433", "9E9C4C", "1C3B37", "294C43"]) {
       let geometry = spray.geometry(tint)
       leaves.append(geometry.firstMaterial!)
@@ -49,7 +84,7 @@ extension Landscape {
 
     typealias V = SIMD3<Float>
     var flowers = Array(repeating: PetalMesh(), count: 3)
-    for (x, z, height) in [(-4.68, 7.61, 0.75), (-3.66, 8.08, 0.61), (-3.26, 8.31, 0.51)] {
+    for (x, z, height) in [(-6.24, 5.32, 0.98), (-5.95, 5.77, 0.86), (-4.68, 7.61, 0.75), (-3.66, 8.08, 0.61), (-3.26, 8.31, 0.51)] {
       for j in 0..<8 {
         let base = V(Float(x + 0.24 * (rand() - 0.5)), 0, Float(z + 0.2 * (rand() - 0.5)))
         let d = V(Float(0.21 * sin(Double(j) * 2.4)), Float(height * (0.61 + 0.43 * rand())), 0)
@@ -105,6 +140,57 @@ private struct EdgeLeaves {
         if row > 0 && i > -1 {
           let k = Int32(vertices.count - 1)
           indices += [k - 4, k - 3, k - 1, k - 3, k, k - 1]
+        }
+      }
+    }
+  }
+
+  mutating func shoot(_ x: Double, _ z: Double, _ height: Double, _ bend: Double, phase: Double) {
+    typealias V = SIMD3<Float>
+    let base = V(Float(x), 0, Float(z))
+    let scale = Float(height)
+    func stem(_ t: Float) -> V {
+      let dx = Float(bend) * t * t + 0.042 * sin(5 * t)
+      return base + V(dx, scale * t, 0.12 * t * sin(Float(phase) + 3 * t))
+    }
+    for i in 0...12 {
+      let t = Float(i) / 12
+      for side: Float in [-1, 1] {
+        let p = stem(t) + V(side * (0.018 - 0.011 * t), 0, 0)
+        vertices.append(SCNVector3(p))
+        normals.append(SCNVector3(0, 0, 1))
+        uv.append(CGPoint(x: CGFloat(side), y: CGFloat(t)))
+      }
+      if i > 0 {
+        let k = Int32(vertices.count - 1)
+        indices += [k - 3, k - 2, k, k - 3, k, k - 1]
+      }
+    }
+    for i in 0...9 {
+      let t = 0.25 + Float(i) / 12
+      let a = Float(phase) + Float(i) * 2.4
+      let size = (0.31 + 0.054 * sin(a * 4)) * scale * (1.23 - 0.52 * t)
+      let tangent = simd_normalize(V(cos(a), 0.32 + 0.46 * t, sin(a)))
+      let axis = simd_normalize(simd_cross(V(0, 0.8, 1), tangent))
+      let face = simd_cross(tangent, axis)
+      let joint = stem(t)
+      for row in 0...8 {
+        let u = Float(row) / 8
+        let oval = sqrt(max(0, 4 * u * (1 - u)))
+        let width = size * 0.30 * oval * (0.78 + 0.38 * u)
+        let mid = joint + size * (tangent * u + face * (0.32 * u * (1 - u)))
+        for j in -1...1 {
+          let v = Float(j)
+          let p = mid + axis * (width * v) - face * (abs(v) * width * 0.34)
+          let n = simd_normalize(face + axis * (0.42 * v) + tangent * (0.64 * u - 0.32))
+          vertices.append(SCNVector3(p))
+          normals.append(SCNVector3(n))
+          // Use the attachment height for wind so a leaf stays on its stem.
+          uv.append(CGPoint(x: CGFloat(v), y: CGFloat(t)))
+          if row > 0 && j > -1 {
+            let k = Int32(vertices.count - 1)
+            indices += [k - 4, k - 3, k - 1, k - 3, k, k - 1]
+          }
         }
       }
     }

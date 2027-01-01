@@ -871,7 +871,8 @@ final class App: NSObject, NSApplicationDelegate {
       if fishing {
         let recognition = CommandLine.arguments.contains("--returning")
         let wide = CommandLine.arguments.contains("--wide")
-        let target = CommandLine.arguments.contains("--waiting") ? 0.38 : 0.826
+        let rising = CommandLine.arguments.contains("--rise")
+        let target = rising ? 0.60 : CommandLine.arguments.contains("--waiting") ? 0.38 : 0.826
         var found = false
         for _ in 0..<180000 {
           world.tick(0.1)
@@ -1402,6 +1403,10 @@ final class App: NSObject, NSApplicationDelegate {
           togglePanel()
         }
         if fishing {
+          if CommandLine.arguments.contains("--rise") {
+            precondition(land.rigs.contains { !$0.rod.isHidden && $0.tackle.rise.w > 0.9 })
+            print("Trout surfacing before the bite")
+          }
           for prop in ["Pier lantern", "Fishing creel"] {
             let fixture = land.root.childNode(withName: prop, recursively: true)!
             let point = view.projectPoint(fixture.worldPosition)

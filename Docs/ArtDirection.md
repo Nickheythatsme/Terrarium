@@ -14,6 +14,8 @@ The goal is to look up one night and discover an unexpected boathouse, then trac
 
 Run `swift run Terrarium --preview --fishing --waiting --wide` for the pier at dusk. Compare `.build/pond.png` to the concept above before making another capture. Look for a clear float against the pond, separate warm reflections from the path lamp, bakery and cottage, and cool gaps of water between them. The wheel spray should stay bright against the dark bank.
 
+Use `--preview --fishing --rise` for a close view of the pier. Check that the trout breaks the water beside the cork, its wake bends the reflected light, and the lantern casts a warm pool across the oak planks.
+
 Repeat with `--preview --voyage --wide` to check the same shoreline after the camera moves east. Both oars need room to read against open water. Use `--preview --navigate` to check the bakery up close and verify pan, zoom and reset. The curved canvas should cast a continuous shadow over the shelves.
 
 The water combines a reflected camera image with scattered light from the front panes and lanterns. When moving a source, keep the glint tied to its position in the scene. Keep the foreground planting clear of the five living lily beds.

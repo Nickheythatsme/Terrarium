@@ -95,7 +95,7 @@ Click the pier or press P for the fishing book. Six individually marked trout gr
 
 When the boathouse sponsor remembers a trout, a carving of that fish goes above the slip with the shutters. Press L once construction starts to watch the landing. Click the carving for its story and press Esc for the pond.
 
-Try `swift run Terrarium --preview --fishing`, adding `--waiting`, `--wide` or `--returning` to see different moments. Run `swift run Terrarium --preview --voyage --lintel` to inspect a boathouse that the village chose independently.
+Try `swift run Terrarium --preview --fishing`, adding `--waiting`, `--rise`, `--wide` or `--returning` to see different moments. With `--rise`, look beside the float for the trout’s dorsal fin and the wake it leaves before the bite. The angler glances toward it. An empty cast only sends out waves from the float. Run `swift run Terrarium --preview --voyage --lintel` to inspect a boathouse that the village chose independently.
 
 The pond view starts close to the fishing pier. As the village begins the boathouse, the camera eases east over 48 seconds of village time to include the landing and the outward stroke of the oars. Pause freezes that movement. Reopening a village with a boathouse project starts at the wider view. Follow and detail views keep their own framing.
 

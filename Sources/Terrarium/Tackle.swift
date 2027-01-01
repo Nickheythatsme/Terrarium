@@ -6,7 +6,9 @@ final class Tackle {
   typealias V = SIMD3<Float>
   let root: Node
   private let cork = Node(), fish = Node(), tail = Node(), reel = Node()
-  private var cane = [Node](), line = [Node](), ripples = [Node]()
+  private var cane = [Node](), line = [Node]()
+  private(set) var disturbance = SCNVector4Zero
+  private(set) var rise = SCNVector4Zero
   private let leader = Node(geometry: SCNCylinder(radius: 0.0028, height: 1))
   private var markings: Int?
   private let up = V(0, 1, 0)
@@ -19,21 +21,6 @@ final class Tackle {
     cork.ball(0, 0, 0, 0.043, 0.064, 0.043, "F2DEAD")
     cork.ball(0, 0.031, 0, 0.044, 0.046, 0.044, "F05128")
     cork.box(0, 0.084, 0, 0.014, 0.064, 0.014, "FEBC52")
-    for _ in 0..<3 {
-      let ring = root.add(0, 0, 0, SCNTorus(ringRadius: 1, pipeRadius: 0.016), "90B8C6")
-      ring.castsShadow = false
-      ring.categoryBitMask = 2
-      ring.geometry?.firstMaterial?.shaderModifiers = [
-        .geometry: """
-        #pragma body
-        float3 p=_geometry.position.xyz;
-        _geometry.position.xz*=1.0+0.014*sin(9.0*p.x-4.3*p.z)+0.008*cos(14.0*p.z);
-        """
-      ]
-      ring.geometry?.firstMaterial?.emission.contents = color("648F99")
-      ring.geometry?.firstMaterial?.writesToDepthBuffer = false
-      ripples.append(ring)
-    }
     for i in 0..<12 {
       let radius = 0.022 - 0.00128 * Double(i)
       let segment = SCNCone(topRadius: radius - 0.00128, bottomRadius: radius, height: 1)
@@ -121,18 +108,15 @@ final class Tackle {
       previous = point
     }
     let splash = phase > 0.84 && trout != nil
-    for (i, ring) in ripples.enumerated() {
-      let elapsed = (phase - (splash ? 0.914 : 0.15)) * (p.cast?.duration ?? 1)
-      let offset = elapsed - Double(i) * 0.49
-      let age = offset.truncatingRemainder(dividingBy: 2.45)
-      ring.isHidden = offset < 0 || age > 2.4 || (lift > 0.1 && !splash) || phase > 0.968
-      let radius = 0.089 + max(0, age) * 0.265
-      ring.position = SCNVector3(0.059, Double(water) + 0.005, splash ? 1.34 : 2.06)
-      ring.scale = SCNVector3(radius, 0.48, radius)
-      ring.opacity = Ground.fade(age / 0.21) * max(0, 1 - age / 2.5) * (splash ? 0.79 : 0.39)
-    }
-    fish.isHidden = trout == nil || phase < 0.68 || phase > 0.957
-    leader.isHidden = fish.isHidden || phase > 0.85
+    // Send the contact point to the water surface. Keep the wave train
+    // centred on the landing point as the float rocks and the line rises.
+    let elapsed = (phase - (splash ? 0.914 : 0.15)) * (p.cast?.duration ?? 1)
+    let active = elapsed >= 0 && (lift <= 0.1 || splash) && phase <= 0.968
+    let origin = root.convertPosition(SCNVector3(0.059, Double(water), splash ? 1.64 : 2.06), to: nil)
+    disturbance = SCNVector4(origin.x, origin.z, elapsed, active ? (splash ? 1.0 : 0.52) : 0)
+    rise = SCNVector4Zero
+    fish.isHidden = trout == nil || phase < 0.51 || phase > 0.957
+    leader.isHidden = fish.isHidden || phase < 0.68 || phase > 0.85
     guard let trout, !fish.isHidden else { return }
     if markings != trout.pattern { dress(trout.pattern) }
     fish.simdScale = V(repeating: Float(trout.length(at: t) / 30))
@@ -141,6 +125,30 @@ final class Tackle {
     fish.simdPosition.z += 0.34 * release
     fish.eulerAngles.x = Double(-1.2 + 2.1 * release) + 0.22 * sin(t * 18)
     fish.eulerAngles.y = 0.53 + 0.36 * sin(t * 13)
+    // The trout reserved by this cast rises in a shallow arc before the
+    // strike. Its back just breaks the surface, then it dives under the cork.
+    if phase < 0.68 {
+      let stroke = step(0.51, 0.665)
+      let side: Float = trout.pattern % 2 == 0 ? 1 : -1
+      let curve = Float(0.29) * side * sin(.pi * stroke)
+      let depth = (0.19 - 0.193 * step(0.53, 0.593) + 0.24 * step(0.62, 0.665))
+      let swim = V(curve, water - depth, 2.06 + 0.84 * (1 - stroke))
+      let turn = step(0.65, 0.68)
+      fish.simdPosition = simd_mix(swim, fish.simdPosition, V(repeating: turn))
+      let yaw = atan2(0.29 * Float.pi * side * cos(.pi * stroke), -0.84)
+      let heading = yaw < 0 ? yaw + 2 * Float.pi : yaw
+      let pitch = -0.21 * step(0.52, 0.59) + 0.94 * step(0.60, 0.65)
+      fish.eulerAngles.x = Double(pitch * (1 - turn)) + fish.eulerAngles.x * Double(turn)
+      fish.eulerAngles.y = Double(heading * (1 - turn)) + fish.eulerAngles.y * Double(turn)
+      let interest = step(0.56, 0.605) * (1 - step(0.625, 0.665))
+      actor.head.eulerAngles.y += Double(interest * side * 0.15)
+      let position = fish.worldPosition
+      if preview && (0.60...0.616).contains(phase) {
+        precondition(abs(position.y + 0.23) < 0.012 && !p.cast!.credited)
+      }
+      rise = SCNVector4(position.x, position.z, Double(heading),
+        Double(step(0.54, 0.59) * (1 - step(0.625, 0.68))))
+    }
     if !leader.isHidden {
       span(leader, bob - up * 0.05, fish.simdConvertPosition(V(0, 0, 0.122), to: root))
     }

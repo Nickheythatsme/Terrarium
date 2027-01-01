@@ -147,6 +147,7 @@ final class Landscape {
   var actors = [Node]()
   var rigs = [Villager]()
   var paving = SCNMaterial()
+  var pierDeck = SCNMaterial()
   var navigation = PondNavigation() { didSet { reflection.nextTime = -1 } }
   private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
   private var atWorkshop = false
@@ -209,7 +210,7 @@ final class Landscape {
 
     camera.camera?.wantsHDR = true
     camera.camera?.wantsExposureAdaptation = false
-    camera.camera?.bloomIntensity = 1.05
+    camera.camera?.bloomIntensity = 0.87
     camera.camera?.bloomThreshold = 0.61
     camera.camera?.bloomBlurRadius = 14
     camera.camera?.screenSpaceAmbientOcclusionIntensity = 1.26
@@ -377,14 +378,14 @@ final class Landscape {
   private var landingFrame = 0.0
   private func framePond() {
     let u = landingFrame
-    let origin = SCNVector3(-0.12 + 3.72 * u, 4.43 + 0.14 * u, 14.85 + 1.06 * u)
-    let aim = SCNVector3(-0.4 + 1.06 * u, 0.58, 0)
+    let origin = SCNVector3(0.84 + 2.76 * u, 4.24 + 0.33 * u, 14.58 + 1.33 * u)
+    let aim = SCNVector3(-0.27 + 0.93 * u, 0.4 + 0.18 * u, 0)
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
     reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
-    camera.camera?.fieldOfView = 39.6 + 2.5 * u
-    reflection.eye.camera?.fieldOfView = 39.6 + 2.5 * u
+    camera.camera?.fieldOfView = 41.2 + 0.9 * u
+    reflection.eye.camera?.fieldOfView = 41.2 + 0.9 * u
   }
 
   func draw(_ world: World) {
@@ -402,7 +403,7 @@ final class Landscape {
     skyLight.intensity = 475 + daylight * 155
     skyLight.color = NSColor(
       srgbRed: 0.58 + daylight * 0.18, green: 0.74 + daylight * 0.12, blue: 1, alpha: 1)
-    sunLight.intensity = 810 + daylight * 510
+    sunLight.intensity = 720 + daylight * 600
     sunLight.color = NSColor(
       srgbRed: 0.78 + daylight * 0.22, green: 0.79 + daylight * 0.04, blue: 0.95 - daylight * 0.27,
       alpha: 1)
@@ -574,6 +575,11 @@ final class Landscape {
         let key = "resident" + String(i)
         earth.geometry?.firstMaterial?.setValue(feet, forKey: key)
         paving.setValue(feet, forKey: key)
+        pierDeck.setValue(feet, forKey: key)
+        let wave = rigs[i].rod.isHidden ? SCNVector4Zero : rigs[i].tackle.disturbance
+        let rise = rigs[i].rod.isHidden ? SCNVector4Zero : rigs[i].tackle.rise
+        water.setValue(NSValue(scnVector4: rise), forKey: "troutRise" + String(i))
+        water.setValue(NSValue(scnVector4: wave), forKey: "castWave" + String(i))
       }
     }
     if let raising, let worker = world.people.firstIndex(where: { $0.name == raising.work.worker })

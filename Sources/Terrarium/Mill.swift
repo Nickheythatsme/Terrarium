@@ -97,37 +97,71 @@ extension Landscape {
         lean: 0.042 * sin(k * 1.37), offset: z)
       for side in [-1.0, 1] {
         let pos = SIMD3<Float>(Float(x + side * 0.55), Float(y + 0.071), Float(z + 0.019 * sin(k)))
-        nails.ellipsoid(pos, [0.017, 0.006, 0.017], flat)
+        nails.ellipsoid(pos, [0.019, 0.008, 0.018], flat)
       }
     }
     let deck = boards.geometry()
-    deck.firstMaterial?.shaderModifiers = [
+    // The walk and its shadows share one surface. The end-facing board
+    // carries the same grain around its bevel and down its exposed lip.
+    pierDeck = deck.firstMaterial!
+    pierDeck.shaderModifiers = [
       .surface: """
+      #pragma arguments
+      float3 resident0;
+      float3 resident1;
+      float3 resident2;
+      float3 resident3;
+      float3 resident4;
       #pragma body
       float3 plank=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz;
-      float board=24.0+(plank.z-3.76)/(plank.z<3.76 ? 0.16 : 0.24);
+      float pitch=plank.z<3.76 ? 0.16 : 0.24;
+      float board=19.0+(plank.z-3.76)/pitch;
       float row=floor(board);
+      float along=plank.x+4.0-0.032*sin(row*1.81);
+      float across=(fract(board)-0.5)*pitch;
+      float height=plank.y-0.06-0.006*sin(row*2.84);
+      float2 burl=float2((along-0.49*sin(row*2.3))*0.43,across-0.061*cos(row*1.3));
+      float knot=exp(-390.0*dot(burl,burl))*smoothstep(0.025,0.062,height);
       float warp=sin(5.1*plank.x+row*17.62)+0.31*sin(plank.x*13.3+row);
-      float grain=sin(plank.z*173.0+plank.y*146.0+2.1*warp);
-      float wear=0.5+0.5*cos(plank.x*6.8+row*6.11+warp);
-      float seam=abs(fract(board)-0.5);
-      float edge=1.0-0.52*smoothstep(0.35,0.48,seam);
+      float fibre=across*139.0+height*121.0+2.2*warp+47.0*burl.y*knot+row;
+      float grain=sin(fibre+0.93*sin(0.57*fibre+warp))+0.52*sin(2.13*fibre+warp);
+      float patina=0.5+0.5*cos(along*6.8+row*6.11+warp);
+      float crack=1.0-smoothstep(0.001,0.005,abs(across-0.038*sin(row*5.1)-0.004*warp));
+      crack*=smoothstep(0.43,0.71,abs(along));
+      float2 stud=float2(abs(along)-0.55,across-0.019*sin(row));
+      float rust=exp(-640.0*dot(stud,stud))*smoothstep(0.034,0.06,height);
+      float edge=1.0-0.45*smoothstep(0.36,0.50,abs(fract(board)-0.5))
+        *smoothstep(0.052,0.070,height);
+      float tone=(0.86+0.115*grain+0.21*patina-0.40*knot-0.32*crack)*edge;
       float2 lampOffset=plank.xz-float2(-4.627,5.00);
-      float pool=exp(-2.7*dot(lampOffset,lampOffset))*smoothstep(0.013,0.116,plank.y);
-      float foot=smoothstep(0.10,0.246,length(lampOffset));
-      float creel=smoothstep(0.116,0.237,length(plank.xz-float2(-4.12,5.16)));
-      float tone=(0.86+0.135*grain+0.21*wear)*edge*(0.43+0.57*min(foot,creel));
+      float2 basket=plank.xz-float2(-4.12,5.16);
+      float contact=0.36+0.64*min(smoothstep(0.12,0.248,length(lampOffset)),
+        smoothstep(0.116,0.237,length(basket)));
       float2 pileDist=float2(abs(plank.x+4.0)-0.692,plank.z-5.59);
-      tone*=0.48+0.52*smoothstep(0.12,0.245,length(pileDist));
-      _surface.diffuse.rgb*=tone;
-      _surface.emission.rgb=_surface.diffuse.rgb*0.069+tone*pool*float3(0.49,0.157,0.033);
+      contact*=0.43+0.57*smoothstep(0.12,0.264,length(pileDist));
+      contact*=0.48+0.52*smoothstep(0.095,0.196,length(plank.xz-float2(-4.51,4.14)));
+      float3 residents[5]={resident0,resident1,resident2,resident3,resident4};
+      for(int i=0;i<5;i++){
+        float3 delta=(plank-residents[i])*float3(2.8,4.0,3.92);
+        contact*=1.0-0.79*exp(-1.92*dot(delta,delta));
+      }
+      float crossLight=basket.y-0.31*basket.x;
+      float shade=exp(-20.0*crossLight*crossLight)
+        *smoothstep(-0.06,0.14,basket.x)*(1.0-smoothstep(0.21,0.76,basket.x));
+      float pool=exp(-2.25*dot(lampOffset,lampOffset))*smoothstep(0.013,0.116,plank.y);
+      tone*=contact*(1.0-0.33*shade);
+      _surface.diffuse.rgb*=tone*(1.0-rust*float3(0.30,0.55,0.64));
+      _surface.emission.rgb=_surface.diffuse.rgb*0.067
+        +tone*pool*(1.0-0.88*shade)*float3(0.70,0.269,0.054);
       """
     ]
     let deckNode = Node(geometry: deck)
     deckNode.eulerAngles.y = -.pi / 2
     pier.addChildNode(deckNode)
     let iron = SCNMaterial()
-    iron.diffuse.contents = color("543929")
+    iron.diffuse.contents = color("402F29")
+    iron.specular.contents = color("957463")
+    iron.shininess = 0.31
     pier.addChildNode(nails.node(iron))
 
     func binding(_ radius: Double, _ cord: Double) -> SCNTorus {
@@ -175,7 +209,20 @@ extension Landscape {
     }
     pier.addChildNode(piles.node())
     let edge = pier.add(-4.627, 0.125, 5.00)
-    edge.add(0, 0.124, 0, SCNCylinder(radius: 0.158, height: 0.248), "5A3625")
+    let stand = edge.add(0, 0.124, 0, SCNCylinder(radius: 0.158, height: 0.248), "80482D")
+    stand.geometry?.firstMaterial?.shaderModifiers = [
+      .surface: """
+      #pragma body
+      float2 uv=_surface.diffuseTexcoord;
+      float fibre=sin(uv.x*175.93+0.84*sin(uv.y*5.0+uv.x*17.0));
+      float stave=0.78+0.18*fibre+0.13*cos(uv.x*37.699);
+      _surface.diffuse.rgb*=stave;
+      _surface.emission.rgb=stave*float3(0.10,0.033,0.007);
+      """
+    ]
+    for h in [0.039, 0.206] {
+      wharf.add(-4.627, 0.125+h, 5.00, binding(0.158, 0.011), "503A2E")
+    }
     edge.add(0, 0.254, 0, SCNCylinder(radius: 0.189, height: 0.032), "A06D3E")
     // Brass cap, bail and thin corner straps around the lantern glass.
     let lamp = pier.add(-4.627, 0.546, 5.00)
@@ -192,7 +239,7 @@ extension Landscape {
     cap.radialSegmentCount = 8
     lamp.add(0, 0.188, 0, cap, "473635")
     lamp.add(0, 0.269, 0, binding(0.055, 0.009), "D69C5A").eulerAngles.x = .pi / 2
-    pier.haze(-4.627, 0.546, 5.14, 1.53, "FF9639", 0.49)
+    pier.haze(-4.627, 0.546, 5.14, 1.16, "FF9639", 0.36)
     let light = SCNLight()
     light.type = .omni
     light.color = color("FFAD52")

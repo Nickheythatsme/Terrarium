@@ -109,8 +109,11 @@ struct SoundTracker {
           play(.cast, p.position, 0.34)
         }
         if crossed(cast.started + 0.156 * cast.duration) { play(.splash, water(2.06), 0.23) }
+        if !fast && cast.fish != nil && crossed(cast.started + 0.59 * cast.duration) {
+          play(.splash, water(2.4), 0.097)
+        }
         if cast.credited && crossed(cast.started + 0.914 * cast.duration) {
-          play(.splash, water(1.34), 0.54)
+          play(.splash, water(1.64), 0.54)
         }
       }
 

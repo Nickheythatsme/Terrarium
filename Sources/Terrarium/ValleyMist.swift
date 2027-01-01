@@ -14,8 +14,10 @@ final class ValleyMist {
     // Translucent layers share a single draw, in back-to-front order.
     for (x, y, z, width, height) in [
       (4.3, 4.4, -14.6, 23.0, 3.45),
+      (0.0, 3.1, -12.9, 29.0, 4.28),
       (6.1, 3.6, -11.8, 18.3, 3.9),
       (6.5, 2.52, -9.15, 12.8, 3.7),
+      (-4.6, 2.91, -8.7, 14.5, 3.95),
       (5.7, 1.97, -7.6, 7.6, 2.69),
       (5.3, 1.36, -5.28, 4.7, 1.81),
       (5.15, 0.81, -3.95, 3.7, 1.24)
@@ -52,7 +54,7 @@ final class ValleyMist {
       float veil=(1.0-smoothstep(0.03,1.0,abs(y)))*(1.0-smoothstep(0.18,1.0,abs(uv.x)));
       float depth=smoothstep(3.7,11.2,-p.z);
       float alpha=density*veil*(0.8+0.15*curl)*(0.29+0.71*depth);
-      float3 air=mix(float3(0.079,0.242,0.46),float3(0.37,0.52,0.61),daylight);
+      float3 air=mix(float3(0.041,0.165,0.325),float3(0.37,0.52,0.61),daylight);
       _output.color=float4(air*alpha,alpha);
       """
     ]
@@ -68,7 +70,7 @@ final class ValleyMist {
   func update(_ t: Double, daylight: Double, weather: Weather) {
     let dusk = 1 - daylight
     let moisture = weather.drizzle * 0.19 + weather.snowfall * 0.08
-    let weight = 0.08 + 0.20 * dusk + moisture + 0.025 * sin(t * 0.032)
+    let weight = 0.08 + 0.32 * dusk + moisture + 0.025 * sin(t * 0.032)
     material.setValue(Float(0.046 * t + 0.24 * sin(t * 0.063)), forKey: "drift")
     material.setValue(Float(weight), forKey: "density")
     material.setValue(Float(daylight), forKey: "daylight")

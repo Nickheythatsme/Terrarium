@@ -23,6 +23,16 @@ extension Landscape {
       float3 cottageWindow;
       float3 pathLamp;
       float3 bridgeLamp;
+      float4 troutRise0;
+      float4 troutRise1;
+      float4 troutRise2;
+      float4 troutRise3;
+      float4 troutRise4;
+      float4 castWave0;
+      float4 castWave1;
+      float4 castWave2;
+      float4 castWave3;
+      float4 castWave4;
       #pragma body
       float3 w = (scn_frame.inverseViewTransform * float4(_surface.position,1.0)).xyz;
       float x=w.x, z=w.z, t=phase;
@@ -32,13 +42,18 @@ extension Landscape {
       // near the eye and filter the small capillary waves at a distance.
       float drift=sin(1.43*x+1.1*z+0.28*t)+0.47*cos(2.83*x-0.91*z-0.31*t);
       float capillary=1.0-smoothstep(0.020,0.071,fwidth(z));
-      float swell=sin(24.0*z+1.6*drift+1.43*t);
+      // Wind comes off the wooded bank in uneven patches. Short cross
+      // waves break the long crests up into little moving strokes.
+      float gust=0.52*cos(4.6*x-1.61*z+0.39*t)+0.48*sin(6.17*x+2.55*z-0.47*t);
+      float swell=sin(23.0*z+1.45*drift+1.28*t+0.94*gust);
+      float crossWave=sin(49.8*z+7.2*x-2.1*t+2.0*gust+drift)
+          *cos(5.8*x+1.21*z+0.43*t);
       float ripple=sin(39.0*z+1.6*t+1.4*sin(3.8*x+z+0.5*t)+drift)
-                   +0.46*sin(63*z+3*x-1.71*t);
+                   +0.46*sin(63*z+3*x-1.71*t+gust)+0.39*crossWave;
       float choppy=sin(7*x+3*z+t)*sin(27*z-1.7*t)+0.41*sin(91*z+4*x+t)*capillary;
       float roughness=0.72+0.16*drift+0.39*rainfall;
-      float slope=roughness*(0.52*swell+0.41*ripple+0.21*choppy);
-      float2 d=float2(0.0011*choppy+0.001*ripple,0.020*slope+0.002*choppy);
+      float slope=roughness*(0.43*swell+0.39*ripple+0.26*choppy+0.34*crossWave);
+      float2 d=float2(0.0024*choppy+0.0016*ripple,0.028*slope+0.003*choppy);
       constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
       float2 millDelta=w.xz-impact.xz;
       float millRadius=length(millDelta);
@@ -46,6 +61,41 @@ extension Landscape {
       float surge=sin(radial*29.0-t*5.7+0.3*ripple);
       float localWave=surge*(1.0-smoothstep(0.24,1.62,millRadius));
       d+=millDelta*localWave*0.029;
+      // Each cork sends out a group of crests. The leading and trailing
+      // facets bend the reflected image in opposite directions.
+      float4 casts[5]={castWave0,castWave1,castWave2,castWave3,castWave4};
+      float4 rises[5]={troutRise0,troutRise1,troutRise2,troutRise3,troutRise4};
+      float crestLight=0.0;
+      float pixelWidth=clamp(fwidth(z),0.003,0.045);
+      for(int i=0;i<5;i++) {
+        float4 fish=rises[i];
+        if(fish.w>0.0){
+          float2 rel=w.xz-fish.xy;
+          float2 nose=float2(sin(fish.z),cos(fish.z));
+          float aft=-dot(rel,nose);
+          float lateral=dot(rel,float2(nose.y,-nose.x));
+          float edge=abs(lateral)-0.047-0.41*aft+0.011*choppy;
+          float wake=fish.w*smoothstep(-0.105,0.015,aft)*(1.0-smoothstep(0.02,0.43,aft));
+          float lip=wake*(1.0-smoothstep(0.0,0.025+pixelWidth,abs(edge)));
+          crestLight+=lip*(0.76+0.23*ripple);
+          d+=0.021*lip*float2(sign(lateral)*0.2,1.0);
+        }
+        float4 eventWave=casts[i];
+        float2 delta=w.xz-eventWave.xy;
+        float rr=dot(delta,delta);
+        if(eventWave.w<=0.0 || rr>0.72) continue;
+        float r=sqrt(rr)+0.006*ripple+0.004*gust;
+        for(int j=0;j<3;j++) {
+          float since=eventWave.z-float(j)*0.49;
+          if(since<0.0) continue;
+          float age=fmod(since,2.45);
+          float band=(r-0.069-0.276*age)/(0.013+0.55*pixelWidth);
+          float amplitude=eventWave.w*smoothstep(0.0,0.19,age)*(1.0-smoothstep(0.55,2.4,age));
+          float pulse=amplitude*exp2(-band*band);
+          d+=delta*(pulse*band*0.027/max(0.09,r));
+          crestLight+=pulse*(0.83+0.27*choppy+0.23*swell);
+        }
+      }
       // Stagger impacts in world space so they stay put when the camera follows a resident.
       float rainLight=0.0;
       if(rainfall>0.002) {
@@ -73,16 +123,16 @@ extension Landscape {
       mirror+=pool.sample(linearSampler,axis-sheen).rgb*0.28;
       mirror+=pool.sample(linearSampler,axis+sheen).rgb*0.28;
       float nearWater=smoothstep(3.1,9.5,z);
-      float3 col=mix(float3(0.001,0.014,0.027),float3(0.001,0.028,0.055),nearWater);
+      float3 col=mix(float3(0.001,0.014,0.027),float3(0.001,0.021,0.032),nearWater);
       // The offscreen mirror clears to black beyond the treeline. Reflect
       // open sky there, with a softer horizon in the lee of the banks.
       float openSky=1.0-smoothstep(0.003,0.042,dot(mirror,float3(0.2,0.7,0.1)));
-      float skyLight=0.5+0.18*drift+0.16*swell+0.08*ripple;
-      col+=float3(0.008,0.031,0.068)*openSky*skyLight;
-      col*=1.0+0.05*ripple+sun*0.97;
+      float skyLight=0.47+0.14*drift+0.085*swell+0.065*ripple+0.093*crossWave;
+      col+=float3(0.014,0.041,0.084)*openSky*skyLight;
+      col*=1.0+0.028*ripple+sun*0.97;
       float warm=smoothstep(0.06,0.56,mirror.r-mirror.b);
-      float falloff=1.0-0.87*nearWater;
-      col+=mirror*mix(0.31,1.08,warm)*mix(float3(0.48,0.77,0.97),float3(1.0,0.92,0.63),warm)*falloff;
+      float falloff=1.0-0.71*nearWater;
+      col+=mirror*mix(0.39,0.91,warm)*mix(float3(0.48,0.77,0.97),float3(1.0,0.92,0.63),warm)*falloff;
       float3 glow=float3(0.0);
       for(int k=0;k<6;k++) {
         float stretch=(float(k)-1.8)*0.036+0.054*slope+0.012*choppy;
@@ -91,7 +141,7 @@ extension Landscape {
         float amber=smoothstep(0.18,0.62,light.r-light.b);
         glow+=light*amber*(1.0-2.2*abs(stretch));
       }
-      col+=glow*float3(0.29,0.22,0.085)*falloff*(0.90+0.34*swell);
+      col+=glow*float3(0.18,0.114,0.044)*falloff*(0.78+0.41*swell+0.26*crossWave);
       col+=float3(0.009,0.026,0.043)*smoothstep(0.48,1.32,slope+0.33*choppy);
       // Small wave faces spread the low panes over a fan of angles.
       // Trace their half vectors in world space so a pan cannot drag the light.
@@ -105,12 +155,27 @@ extension Landscape {
         float3 halfRay=viewRay+normalize(toLamp);
         float across=dot(halfRay.xz,float2(bearing.y,-bearing.x))-0.011*ripple-0.017*choppy;
         float along=dot(halfRay.xz,bearing)+0.039*slope;
-        float width=j==1 ? 0.066 : 0.032;
+        float width=j==1 ? 0.039 : 0.022;
         float2 tilt=float2(across/width,along/0.075);
         glint+=energy[j]*exp2(-dot(tilt,tilt))*smoothstep(0.0,1.6,-toLamp.z);
       }
-      float facet=0.46+0.49*swell+0.33*ripple+0.17*choppy;
-      col+=float3(1.0,0.414,0.072)*glint*(0.18+max(0.0,facet))*(1.0-0.89*sun)*(1.0-smoothstep(3.7,7.48,z));
+      float facet=0.31+0.47*swell+0.37*ripple+0.19*choppy+0.28*crossWave;
+      col+=float3(0.89,0.328,0.064)*glint*(0.083+max(0.0,facet))*(1.0-0.89*sun)*(1.0-smoothstep(3.7,7.48,z));
+      // A shallow standing wave hugs each end pile. Reflections of the
+      // low brass lamp break on these ripples below the end of the dock.
+      if(abs(x+4.0)<1.68 && z>4.72 && z<7.62) {
+        float2 post=float2(abs(x+4.0)-0.692,z-5.59);
+        float radius=length(post)+0.014*choppy;
+        float crest=sin(47.0*radius+1.3*swell-2.42*t);
+        float rim=smoothstep(0.58,1.0,crest)*(1.0-smoothstep(0.135,0.62,radius));
+        col+=rim*float3(0.021,0.046,0.053)*(1.0+0.37*gust);
+        float3 halfLamp=viewRay+normalize(float3(-4.627,0.546,5.00)-w);
+        float2 lean=float2(dot(halfLamp.xz,float2(bearing.y,-bearing.x))+0.029*ripple,
+                           dot(halfLamp.xz,bearing)+0.068*slope);
+        float sparkle=exp2(-dot(lean*float2(17.0,8.0),lean*float2(17.0,8.0)));
+        col+=sparkle*float3(1.0,0.39,0.076)*(0.15+max(0.0,facet))*(1.0-0.85*sun)
+             *smoothstep(5.5,5.96,z)*(1.0-smoothstep(7.0,7.62,z));
+      }
       if(millRadius < 1.65) {
         float2 nozzle=float2(dot(millDelta,float2(\(cos(Mill.yaw)),\(-sin(Mill.yaw)))),dot(millDelta,float2(\(sin(Mill.yaw)),\(cos(Mill.yaw)))));
         float dist=length(nozzle*float2(1.5,0.81));
@@ -131,6 +196,7 @@ extension Landscape {
         float drops=(1.0-smoothstep(0.01,0.052,abs(ring-0.72*phaseRing+0.017*ripple)))*(1.0-phaseRing);
         col+=strength*(0.82+0.16*choppy)*(0.36*wake+0.69*drops)*float3(0.38,0.57,0.60);
       }
+      col+=float3(0.111,0.226,0.287)*crestLight;
       float2 bankUV=(w.xz+float2(12,4))/float2(24,16);
       float contact=bankShade.sample(linearSampler,bankUV).r;
       col*=1.0-0.62*contact;
