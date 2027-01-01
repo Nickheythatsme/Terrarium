@@ -74,6 +74,11 @@ final class Landscape {
     let scene=SCNScene()
     var root:Node {scene.rootNode}
     let camera=Node()
+    var skyLight:SCNLight!
+    var sunLight:SCNLight!
+    var lamps=[SCNLight]()
+    var smoke=[Node]()
+    var glints=[Node]()
     var actors=[Node]()
     var sites=[Node]()
     var stages=[Int]()
@@ -97,6 +102,7 @@ final class Landscape {
         sun.light?.intensity=1050;sun.light?.castsShadow=true;sun.light?.orthographicScale=17
         sun.light?.shadowMapSize=CGSize(width:2048,height:2048);sun.light?.shadowRadius=4
         sun.light?.shadowColor=NSColor.black.withAlphaComponent(0.55)
+        skyLight=sky.light;sunLight=sun.light
         root.box(0,-0.52,-10,45,1,22,"829652")
         root.box(0,-0.58,14,90,0.7,27,"38717B")
         root.box(0,-0.01,0,18,0.04,0.85,"BC9865")
@@ -118,6 +124,34 @@ final class Landscape {
         }
         for (x,z,w,c) in [(-6.2,-2.0,3.6,"4F6173"),(-2.0,-2.6,3.1,"A55037"),(2.5,-2.4,2.7,"647847"),(5.6,-3.9,2.5,"84463C"),(-4.2,-5.8,3.0,"596572")] {
             let home=root.add(x,0,z);home.eulerAngles.y=rand()*0.38-0.19;home.house(w,c)
+            let lamp=home.add(0.55,1,1.55)
+            lamp.light=SCNLight(); lamp.light?.type = .omni
+            lamp.light?.color=color("FF9A42");lamp.light?.attenuationStartDistance=0.4
+            lamp.light?.attenuationEndDistance=3
+            lamps.append(lamp.light!)
+            for _ in 0..<7 {
+                let cloud=home.ball(-w*0.29,3,-0.3,0.1,0.1,0.1,"B1BDCB")
+                cloud.castsShadow=false
+                smoke.append(cloud)
+            }
+            for _ in 0..<14 {
+                home.ball(rand()*w-w/2,0.03,1.35+rand()*0.46,0.12,rand()*0.25,0.1,"68783A")
+            }
+            if w>3 && w<3.5 {
+                for j in 0..<9 {
+                    let stripe=home.box(Double(j-4)*0.33,1.6,1.35,0.33,0.08,0.9,j%2==0 ? "B34528":"FFE5AA")
+                    stripe.eulerAngles.x=0.3
+                }
+            } else if w<3 {
+                let dormer=home.add(0.42,2.1,0.78)
+                dormer.box(0,0,0,0.65,0.65,0.62,"EDBC80")
+                dormer.box(0,0,0.32,0.4,0.41,0.04,"FFD487")
+                for a in [-1.0,1] { dormer.box(0.22*a,0.36,0,0.56,0.1,0.85,c).eulerAngles.z = -a*0.58 }
+            }
+            for _ in 0..<10 {
+                let shine=root.box(x+rand()*1.3,-0.21,rand()*6+1.8,0.18+rand()*0.38,0.014,0.031,"FFD487")
+                glints.append(shine)
+            }
         }
         wheel.position=SCNVector3(-6.3,1.13,1.2);root.addChildNode(wheel)
         for z in [-0.3,0.3] {
@@ -139,10 +173,32 @@ final class Landscape {
             let move=SCNAction.moveBy(x:0.6,y:0,z:0.13,duration:2+rand()*3)
             ripple.runAction(.repeatForever(.sequence([move,move.reversed()])))
         }
-        for x in [-10.0,10] {root.ball(x,-0.6,7,4.2,1,4,"557139")}
+        for x in [-10.0,10] {
+            root.ball(x,-0.6,9,4.2,1,4,"557139")
+            for _ in 0..<60 {
+                let a=x+rand()*6-3,b=rand()*3+6
+                root.ball(a,0.05,b,0.26,rand()*0.8,0.29,rand()<0.5 ? "335633":"456745")
+                if rand()<0.24 {root.ball(a,0.55,b,0.09,0.09,0.09,"E5B58A")}
+            }
+        }
     }
     func draw(_ world:World) {
-        wheel.eulerAngles.z=world.time*0.17
+        let t=world.time
+        let daylight=max(0,min(1,0.36-0.65*sin(t*Double.pi/600)))
+        skyLight.intensity=190+daylight*330
+        skyLight.color=NSColor(srgbRed:0.44+daylight*0.32,green:0.65+daylight*0.21,blue:1,alpha:1)
+        sunLight.intensity=100+daylight*1050
+        sunLight.color=NSColor(srgbRed:0.54+daylight*0.46,green:0.65+daylight*0.18,blue:0.95-daylight*0.27,alpha:1)
+        for l in lamps {l.intensity=30+450*(1-daylight)}
+        for (i,n) in smoke.enumerated() {
+            let f=(t/6+Double(i)/7).truncatingRemainder(dividingBy:1)
+            n.position.y=3+f*2
+            n.position.x = -0.87+f*f*0.9+sin(f*6+t)*0.1
+            n.opacity=0.21*(1-f)
+            n.scale=SCNVector3(0.1+f*0.3,0.2+f*0.3,0.16)
+        }
+        for (i,n) in glints.enumerated() {n.opacity=(1-daylight)*(0.16+0.13*sin(t*2+Double(i)))}
+        wheel.eulerAngles.z=t*0.17
         for (i,p) in world.people.enumerated() {
             if actors.count<=i {
                 let n=root.add(0,0,0)

@@ -65,7 +65,7 @@ public struct World: Codable {
         let preferred = gift == "apple seeds" ? "Orchard Cottage" : "Reed Boathouse"
         let title = [proposal,preferred].compactMap{$0}.first(where:available.contains) ?? available[0]
         let index = Self.titles.firstIndex(of:title)!
-        let site = [Point(7,1),Point(-9,-4),Point(9,-5),Point(1,-6)][index]
+        let site = [Point(7,0.62),Point(-9,-2.6),Point(9,-2.7),Point(0,-5.2)][index]
         let reason = ["Kit wants a dry place to mend the nets.","Elowen wants a home beside the fruit trees.","Alden needs room for an apprentice.","Rose dreams of hosting long summer suppers."][index]
         let color = gift == "blue pigment" ? "386B89" : ["924733","586575","636545"][Int(random()*3)]
         projects.append(Project(name:title,reason:reason+(gift.map{" The village set aside your "+$0+" for this project."} ?? ""),roof:color,site:site,width:2.3+random()*0.8))
@@ -79,11 +79,17 @@ public struct World: Codable {
         for i in people.indices {
             var p=people[i]
             defer { people[i]=p }
-            let d=p.position.distance(p.destination)
+            var target=p.destination
+            // Reach the towpath before changing lanes, including on the pier.
+            if abs(p.position.x-target.x)>0.001 {
+                if abs(p.position.z)>0.001 { target=Point(p.position.x,0) }
+                else { target.z=0 }
+            }
+            let d=p.position.distance(target)
             if d>0.001 {
                 let step=min(1,dt*(p.carrying ? 0.64 : 0.92)/d)
-                p.position.x += (p.destination.x-p.position.x)*step
-                p.position.z += (p.destination.z-p.position.z)*step
+                p.position.x += (target.x-p.position.x)*step
+                p.position.z += (target.z-p.position.z)*step
                 continue
             }
             p.wait -= dt
@@ -92,7 +98,7 @@ public struct World: Codable {
             if j>=0 && projects[j].completed == nil {
                 if p.activity=="collecting timber" {
                     p.carrying=true; p.activity="hauling timber"
-                    p.destination=Point(projects[j].site.x,projects[j].site.z+1.15)
+                    p.destination=Point(projects[j].site.x,projects[j].site.z > 0 ? 0 : projects[j].site.z+1.15)
                     p.wait=2; continue
                 }
                 if p.carrying {

@@ -1,0 +1,2 @@
+# Terrarium
+Keep iterating toward the living Millpond village. Visual fidelity to Docs/Millpond.png is a continuing acceptance criterion alongside autonomous life. Read Docs/ArtDirection.md. Preserve a playable native Mac build and test the simulation independently with swift run VillageTests. Capture real in-engine dusk frames frequently using swift run Terrarium --preview. Compare them to the reference, identify the largest gaps and work on those. Build one beautiful corner early. Keep simulation logic independent of rendering and retain save compatibility.
