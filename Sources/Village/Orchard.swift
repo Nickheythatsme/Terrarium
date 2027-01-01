@@ -349,7 +349,8 @@ extension World {
       go("watering the orchard", tree.place, 10)
       return true
     }
-    if let plan = p.plan, bakery?.menu.contains(where: { $0.request == plan }) != true,
+    if let plan = p.plan, plan != millWork(for: p)?.rawValue,
+      bakery?.menu.contains(where: { $0.request == plan }) != true,
       !dailyLife().contains(plan), plan != "making a keepsake",
       plan != "rowing", plan != companionAction(p), plan != acceptanceAction(p),
       !rooms.contains(plan),

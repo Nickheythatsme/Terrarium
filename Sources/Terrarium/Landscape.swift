@@ -129,6 +129,8 @@ final class Landscape {
   let wheel = Node()
   let bankFlowers = Node()
   let bakeShop = BakeShop()
+  let wheat = Wheat()
+  weak var millHome: Node?
   var seed: UInt64 = 718
   func rand() -> Double {
     seed = seed &* 6_364_136_223_846_793_005 &+ 1
@@ -211,7 +213,10 @@ final class Landscape {
       lamp.light?.attenuationEndDistance = 3.35
       lamps.append(lamp.light!)
       home.frontage(w, w == 3.1)
-      if x < -6 { home.millGable() }
+      if x < -6 {
+        home.millGable()
+        millHome = home
+      }
       if w != 3.1 { home.climber(-w * 0.5 + 0.025, 1.18, height: 1.85) }
       let vent = home.add(-w * 0.29, 3.47, -0.3)
       for _ in 0..<14 {
@@ -251,6 +256,7 @@ final class Landscape {
     lantern(-2.85, 1.32, -1.05)
     lantern(3.06, 0.65, 0.54)
     installWheel()
+    root.addChildNode(wheat.node)
 
     for _ in 0..<110 {
       let x = rand() * 21 - 10.5
@@ -282,6 +288,7 @@ final class Landscape {
     let t = world.time
     apiary.update(world)
     bakeShop.update(world)
+    wheat.update(world)
     harvest.update(world)
     workshop.update(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }
@@ -319,7 +326,7 @@ final class Landscape {
     bankFlowers.scale.y = max(growth, 0.01)
     water.setValue(Float(t), forKey: "phase")
     water.setValue(Float(daylight), forKey: "sun")
-    wheel.eulerAngles.z = -t * 0.17
+    wheel.eulerAngles.z = -t * GrainMill.angularSpeed
     stream?.setValue(Float(t), forKey: "flow")
     spill?.setValue(Float(t), forKey: "clockTime")
     animatePond(t, world.season == .winter ? 1 : daylight)

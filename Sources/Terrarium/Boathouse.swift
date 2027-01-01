@@ -4,6 +4,8 @@ import Village
 extension Node {
   func cargo(_ kind: String) {
     switch kind {
+    case "sheaf": add(0, 0, 0).sheaf()
+    case "flour": flourSack()
     case "honey": honeyJar()
     case "seeds":
       box(0, 0, 0, 0.185, 0.188, 0.104, "ECD39A")

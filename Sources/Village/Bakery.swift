@@ -17,11 +17,13 @@ public struct Loaf: Codable, Equatable {
   public let day: Int?
   public let starter: Parcel?
   public let forFriend: String?
+  public var flour: FlourLot?
   public var label: String {
     guard let baker, let day else { return kind.rawValue + " from the opening stock" }
     var story = "Day \(day) · \(baker) baked " + kind.portion
     if let forFriend { story += " with " + forFriend + " in mind" }
     if let starter { story += " using your " + starter.label }
+    if let flour { story += ". " + flour.story.dropLast() }
     return story
   }
 }
@@ -97,6 +99,9 @@ extension World {
     shop.shelves[index] = nil
     let maker = loaf.baker.map { " from " + $0 } ?? ""
     let story = "Day \(day) · \(p.name) chose " + loaf.kind.portion + maker + "."
+    if mill?.firstSharedStarter == nil, loaf.starter != nil, loaf.flour?.sower != nil {
+      mill?.firstSharedStarter = loaf.label + ".\n" + story
+    }
     shop.note(story)
     if let baker = loaf.baker, baker != p.name {
       p.remember("Had " + baker + "’s " + loaf.kind.rawValue + " for lunch.")
@@ -134,8 +139,14 @@ extension World {
         recipe = shop.menu[shop.baked % shop.menu.count]
       }
       let starter = recipe == .sour ? shop.starters[shop.sourdoughs % shop.starters.count] : nil
+      guard mill?.stores.isEmpty == false else { break }
       let loaf = Loaf(
-        kind: recipe, baker: p.name, day: day, starter: starter, forFriend: friend?.name)
+        kind: recipe, baker: p.name, day: day, starter: starter, forFriend: friend?.name,
+        flour: mill!.takePortion())
+      if loaf.flour != nil && mill?.firstLoaf == nil {
+        mill?.firstLoaf = loaf
+        log(loaf.label)
+      }
       shop.shelves[slot] = loaf
       shop.baked += 1
       if starter != nil {

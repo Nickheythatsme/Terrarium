@@ -217,6 +217,18 @@ final class Villager {
     // Keep the same position on the return trip as the activity changes.
     let apron = Ground.fade((a.x + 2.5) / 0.4) * Ground.fade((0.72 - a.x) / 0.44)
     if a.z < 0 { lane += apron * min(-a.z, 1.0) * Ground.fade((a.z + 1.8) / 0.78) * 0.925 }
+    // Keep the same passing side through an overtake, even as x ordering reverses.
+    // Fade back to the route centre at doorways and narrow the gap on the bridge.
+    if abs(a.z) < 0.48 {
+      var shift = 0.0
+      for (j, peer) in world.people.enumerated() where j != index {
+        let other = peer.position
+        let close = Ground.fade((1.24 - abs(other.x - a.x)) / 0.74)
+        shift += (index < j ? -1 : 1) * close * Ground.fade(1 - abs(other.z) / 0.48)
+      }
+      let narrow = Ground.fade((Bridge.reach + 0.55 - abs(a.x - Bridge.centre)) / 0.55)
+      lane += min(1, max(-1, shift)) * (0.28 - 0.075 * narrow) * Ground.fade(1 - abs(a.z) / 0.48)
+    }
     let crossing = abs(a.x - Bridge.centre) < Bridge.reach && abs(a.z) < 0.5
     let rise =
       crossing
@@ -231,7 +243,8 @@ final class Villager {
     let tending =
       !walking
       && [
-        "sowing wildflowers", "collecting honey", "picking apples", "planting a tree",
+        "sowing wheat", "cutting wheat", "sowing wildflowers", "collecting honey", "picking apples",
+        "planting a tree",
         "watering the orchard", "grafting a tree", "gardening",
       ].contains(p.activity)
     let eating = !walking && ["lunch", "eating pie", "sharing supper"].contains(p.activity)

@@ -116,7 +116,10 @@ extension World {
   func dailyLife() -> [String] { ["resting", "lunch", "visiting a friend"] }
   public func options(for person: Person) -> [String] {
     var result = options + ["resting", "lunch"]
-    if let bakery, bakery.count < Bakehouse.capacity { result += bakery.menu.map(\.request) }
+    if let task = millWork(for: person) { result.append(task.rawValue) }
+    if let bakery, mill?.stores.isEmpty == false, bakery.count < Bakehouse.capacity {
+      result += bakery.menu.map(\.request)
+    }
     if person.closeFriend != nil { result.append("visiting a friend") }
     if canSow && person.job == "gardening" { result.append("sowing wildflowers") }
     if canRow(person) {

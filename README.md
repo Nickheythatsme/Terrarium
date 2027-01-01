@@ -76,3 +76,11 @@ Press R to give the bakery a jar of sourdough starter. A culture lasts across se
 Run `swift run Terrarium --preview --bakery` to send a starter through the keyboard handler and watch the simulation advance to the first sourdough. The preview checks each rendered loaf against the ledger and clicks the bakery window. Add `--seconds 203` to see the earlier dusk view.
 
 Use `swift run Terrarium --preview --bakery --seconds 5010` to check the window click while the harvest lanterns hang in front of the shop.
+
+### From wheat to bread
+
+Press M or click the wheel, mill or wheat beside the bridge to open the mill book. The first crop is already growing and the bakery begins with flour for 32 loaves. Residents sow later crops in spring if reserves warrant it. In autumn they cut ripe wheat in dry weather, one section at a time, and take a sheaf to the mill. One full turn of the wheel mills each sheaf. A sack supplies 14 loaves once it reaches the shop. If the bakery runs out, the shelves stay empty until the next delivery.
+
+With a sourdough starter, the mill book can keep a record of the first lunch made with both the gift and wheat sown by a resident. The record includes the grower, harvester, flour carrier, baker and diner. The separate apple pie gatherings still use orchard baskets.
+
+Run `swift run Terrarium --preview --mill` for the sheaf crossing the bridge, or `swift run Terrarium --preview --flour --worker` to follow the return delivery. The previews wait for real work in the disposable simulation.

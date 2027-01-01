@@ -29,10 +29,12 @@ final class App: NSObject, NSApplicationDelegate {
   var panel: NSTextView?
   var scroll: NSScrollView?
   var selectedHive = false
+  var selectedMill = false
   var selectedBakery = false
   var selectedSite: Int?
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
+    selectedMill = false
     selectedBakery = false
     selectedHive = false
     selectedSite = nil
@@ -44,6 +46,10 @@ final class App: NSObject, NSApplicationDelegate {
       while let current = node {
         if current.parent === land.workshop.node {
           selectedPerson = world.people.firstIndex { $0.name == current.name }
+          break
+        }
+        if current === land.wheel || current === land.wheat.node || current === land.millHome {
+          selectedMill = true
           break
         }
         if current === land.bakeShop.home {
@@ -68,9 +74,15 @@ final class App: NSObject, NSApplicationDelegate {
         }
         node = current.parent
       }
-      if selectedBakery || selectedHive || selectedSite != nil || selectedPerson != nil { break }
+      if selectedMill || selectedBakery || selectedHive || selectedSite != nil
+        || selectedPerson != nil
+      {
+        break
+      }
     }
-    if selectedBakery || selectedHive || selectedSite != nil || selectedPerson != nil {
+    if selectedMill || selectedBakery || selectedHive || selectedSite != nil
+      || selectedPerson != nil
+    {
       if panel == nil { togglePanel() }
       scroll?.frame.origin.x = point.x < view.bounds.midX ? max(12, view.bounds.width - 376) : 18
       scroll?.autoresizingMask = point.x < view.bounds.midX ? [.height, .minXMargin] : [.height]
@@ -85,6 +97,7 @@ final class App: NSObject, NSApplicationDelegate {
     if panel != nil {
       scroll?.removeFromSuperview()
       scroll = nil
+      selectedMill = false
       selectedBakery = false
       selectedHive = false
       selectedSite = nil
@@ -120,9 +133,15 @@ final class App: NSObject, NSApplicationDelegate {
   }
   func updatePanel() {
     guard let panel else { return }
+    if selectedMill, let mill = world.mill {
+      let text = "MILLPOND    /    The watermill\n\n" + mill.history + "\n\nI  Close"
+      if panel.string != text { panel.string = text }
+      return
+    }
     if selectedBakery, let shop = world.bakery {
       let text =
-        "MILLPOND    /    The bakery\n\n" + shop.ledger
+        "MILLPOND    /    The bakery\n\n"
+        + "Flour for \(world.mill?.flour ?? 0) loaves · M  Mill book\n\n" + shop.ledger
         + "\n\nR  Send sourdough starter    I  Close"
       if panel.string != text { panel.string = text }
       return
@@ -179,7 +198,7 @@ final class App: NSObject, NSApplicationDelegate {
     let stock = world.waitingParcels.isEmpty ? [] : ["In store · " + world.inventory]
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
+      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
     let info =
       ([summary, detail] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -193,6 +212,7 @@ final class App: NSObject, NSApplicationDelegate {
         exit(1)
       }
     }
+    if world.mill == nil { world.mill = GrainMill(year: world.year) }
     if world.bakery == nil { world.bakery = Bakehouse() }
     view.scene = land.scene
     view.pointOfView = land.camera
@@ -209,7 +229,17 @@ final class App: NSObject, NSApplicationDelegate {
       case "a": world.give("apple seeds")
       case "i": togglePanel()
       case "w": world.give("wildflower seeds")
+      case "m":
+        selectedMill = true
+        selectedBakery = false
+        selectedHive = false
+        selectedPerson = nil
+        selectedSite = nil
+        if panel == nil { togglePanel() }
+        updatePanel()
+        panel?.scrollToBeginningOfDocument(nil)
       case "r":
+        selectedMill = false
         world.give("sourdough starter")
         selectedHive = false
         selectedSite = nil
@@ -219,6 +249,7 @@ final class App: NSObject, NSApplicationDelegate {
         updatePanel()
         panel?.scrollToBeginningOfDocument(nil)
       case "h":
+        selectedMill = false
         selectedBakery = false
         selectedHive = true
         selectedSite = nil
@@ -227,6 +258,7 @@ final class App: NSObject, NSApplicationDelegate {
         updatePanel()
         panel?.scrollToBeginningOfDocument(nil)
       case "c":
+        selectedMill = false
         selectedBakery = false
         selectedHive = false
         if let last = land.following {
@@ -238,12 +270,14 @@ final class App: NSObject, NSApplicationDelegate {
         selectedSite = nil
         updatePanel()
       case "\u{1b}":
+        selectedMill = false
         selectedBakery = false
         selectedHive = false
         land.following = nil
         selectedPerson = nil
         updatePanel()
       case "1", "2", "3", "4":
+        selectedMill = false
         selectedBakery = false
         selectedHive = false
         if let number = Int(key), world.projects.count >= number {
@@ -254,6 +288,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
       case "s": world.suggest()
       case "o":
+        selectedMill = false
         selectedBakery = false
         selectedHive = false
         selectedPerson = nil
@@ -294,6 +329,8 @@ final class App: NSObject, NSApplicationDelegate {
         world.proposal = "Reed Boathouse"
         world.give("blue pigment")
       }
+      let delivering = CommandLine.arguments.contains("--flour")
+      let harvestWheat = delivering || CommandLine.arguments.contains("--mill")
       let starter = CommandLine.arguments.contains("--bakery")
       if starter {
         view.key?("r")
@@ -308,6 +345,24 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       for _ in 0..<ticks { world.tick(0.1) }
+      if harvestWheat {
+        if !CommandLine.arguments.contains("--seconds") {
+          for _ in 0..<38000 {
+            world.tick(0.1)
+            if world.mill?.task == (delivering ? .deliver : .haul),
+              let carrier = world.people.first(where: { $0.name == world.mill?.worker }),
+              abs(carrier.position.x - (delivering ? -3.5 : 4.6)) < 0.05
+            {
+              break
+            }
+          }
+          precondition(world.mill?.task == (delivering ? .deliver : .haul))
+        }
+        if CommandLine.arguments.contains("--worker") {
+          land.following = world.people.firstIndex { $0.name == world.mill?.worker }
+        }
+        print("Mill frame", world.time, world.mill!.history)
+      }
       if starter && !CommandLine.arguments.contains("--seconds") {
         for _ in 0..<60000 {
           if world.bakery?.firstSourdough != nil { break }
@@ -371,6 +426,15 @@ final class App: NSObject, NSApplicationDelegate {
       }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      if harvestWheat, let mill = world.mill, let cargo = mill.cargo,
+        let actor = world.people.firstIndex(where: { $0.name == mill.worker })
+      {
+        let carried = land.rigs[actor].load
+        precondition(
+          carried.name == cargo && !carried.isHidden
+            && carried.boundingSphere.radius > (cargo == "sheaf" ? 0.29 : 0.15))
+        print("Carrying", cargo, carried.boundingSphere.radius)
+      }
       if CommandLine.arguments.contains("--rooms") {
         for (i, site) in world.projects.enumerated() {
           guard let job = site.addition else { continue }
@@ -428,6 +492,13 @@ final class App: NSObject, NSApplicationDelegate {
         let data = NSBitmapImageRep(data: view.snapshot().tiffRepresentation!)!.representation(
           using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
+        if harvestWheat && land.following == nil {
+          let spot = view.projectPoint(land.wheel.worldPosition)
+          inspect(NSPoint(x: spot.x, y: spot.y))
+          precondition(selectedMill && panel?.string.contains(world.mill!.status) == true)
+          print("Picked wheel")
+          togglePanel()
+        }
         if starter, let shop = world.bakery, land.following == nil {
           land.bakeShop.checkDisplay(shop)
           let spot = view.projectPoint(

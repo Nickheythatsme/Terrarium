@@ -69,6 +69,7 @@ public struct Project: Codable {
   }
 }
 public struct World: Codable {
+  public var mill: GrainMill? = GrainMill()
   public var bakery: Bakehouse? = Bakehouse()
   public var petition: Petition?
   public var nextAddition: Double?
@@ -184,8 +185,10 @@ public struct World: Codable {
   // Fixed time steps keep travel and construction independent of the frame rate.
   public mutating func tick(_ dt: Double) {
     if bakery == nil { bakery = Bakehouse() }
+    if mill == nil { mill = GrainMill(year: year) }
     let previousSecond = Int(time)
     time += dt
+    if mill?.hopper?.received != nil { mill?.grind(at: time) }
     if Int(time) != previousSecond {
       cycleGarden()
       if meadow == nil { meadow = Meadow() }
@@ -218,7 +221,15 @@ public struct World: Codable {
             p.life!.intention = p.activity.capitalized
           }
         }
-        if p.destination != people[i].destination { p.prepareRoute() }
+        if p.destination != people[i].destination {
+          if mill?.worker == p.name && (mill?.section ?? 0) > 0
+            && (mill?.task == .cut || mill?.task == .sow)
+          {
+            p.route = []
+          } else {
+            p.prepareRoute()
+          }
+        }
         people[i] = p
       }
       if sail(&p) { continue }
@@ -228,6 +239,10 @@ public struct World: Codable {
       p.wait -= dt
       if p.wait > 0 { continue }
       if sail(&p) { continue }
+      if mill?.worker == p.name {
+        advanceMillWork(&p)
+        continue
+      }
       if p.additionTask != nil {
         advanceAddition(&p)
         continue
@@ -248,6 +263,7 @@ public struct World: Codable {
       finishVisit(&p)
       if p.slot == nil && !p.carrying && tendMeadow(&p) { continue }
       if p.slot == nil && !p.carrying && gardenTask(&p) { continue }
+      if p.slot == nil && !p.carrying && beginMillWork(&p) { continue }
       if p.slot == nil && !p.carrying && personalChoice(&p) { continue }
       if p.slot == nil && !p.carrying && (helpBuild(&p) || visitRoom(&p)) { continue }
       if let plan = p.plan, rooms.contains(plan) { p.plan = nil }

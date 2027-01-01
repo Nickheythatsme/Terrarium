@@ -17,9 +17,9 @@ for seed in 1...12 {
   town.give("apple seeds")
   var delivered = 0
   for tick in 0..<36000 {
-    let before = town.people.map(\.carrying)
+    let before = town.people.map { $0.carrying && $0.slot != nil }
     town.tick(0.1)
-    let after = town.people.map(\.carrying)
+    let after = town.people.map { $0.carrying && $0.slot != nil }
     delivered += zip(before, after).filter { $0 && !$1 }.count
     for p in town.people where p.position.z > 1.1 {
       if p.activity == "rowing" {
@@ -533,3 +533,84 @@ func testBakehouse() throws {
     shop.firstShare!)
 }
 try testBakehouse()
+
+func testMill() throws {
+  var town = World(seed: 403)
+  town.give("sourdough starter")
+  var checkpoints = Set<String>()
+  var tasted: Loaf?
+  var first: Loaf?
+  var carried = 0
+  var millingStart: Double?
+  var previousTask: MillTask?
+  var years = Set<Int>()
+  for _ in 0..<144000 {
+    let old = town.mill!
+    town.tick(0.2)
+    let current = town.mill!
+    precondition(current.flour + current.used == GrainMill.opening + current.delivered)
+    precondition(current.used == town.bakery!.baked)
+    if let t = current.task {
+      let worker = town.people.first { $0.name == current.worker }!
+      precondition(worker.activity == t.rawValue)
+      if let cargo = t.cargo {
+        precondition(worker.carrying && worker.load == cargo && worker.slot == nil)
+      }
+      if t == .haul { precondition(current.hopper?.received == nil) }
+      if t == .cut || t == .sow {
+        let row = current.row!
+        precondition(worker.destination == GrainMill.stop(row, current.section))
+        if t == .cut {
+          for part in 0..<4 { precondition(current.cut(row, part) == (part < current.section)) }
+        }
+      }
+      if t == .deliver { precondition(current.delivered == old.delivered) }
+    }
+    if let start = current.hopper?.received { millingStart = start }
+    if old.hopper != nil && current.hopper == nil {
+      precondition((town.time - millingStart!) * GrainMill.angularSpeed >= 2 * Double.pi)
+      precondition(current.sacks.last?.received == millingStart)
+    }
+    if current.delivered != old.delivered {
+      let lot = current.recent.last!
+      precondition(
+        previousTask == .deliver && old.worker == lot.courier && lot.delivered == town.day)
+      precondition(lot.year == 0 || lot.sower != nil)
+      precondition(town.people.first { $0.name == lot.courier }!.position == World.places["baking"])
+      precondition(current.delivered - old.delivered == lot.portions)
+      years.insert(lot.year)
+      carried += 1
+    }
+    previousTask = current.task
+    let mark = current.task?.rawValue ?? (current.hopper?.received != nil ? "grinding" : nil)
+    if let mark, checkpoints.insert(mark).inserted {
+      town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+      precondition(
+        town.mill!.worker == current.worker && town.mill!.hopper == current.hopper
+          && town.mill!.sacks == current.sacks)
+    }
+    if let loaf = current.firstLoaf {
+      if first == nil { first = loaf }
+      precondition(first == loaf)
+    }
+    if tasted == nil,
+      let loaf = town.people.compactMap(\.lunchLoaf).first(where: {
+        $0.flour?.sower != nil && $0.starter != nil
+      })
+    {
+      tasted = try JSONDecoder().decode(Loaf.self, from: JSONEncoder().encode(loaf))
+      precondition(tasted == loaf && loaf.label.contains(loaf.flour!.story.dropLast()))
+    }
+  }
+  print("Mill", years.sorted(), carried, "sacks", town.mill!.flour, "left", tasted?.label ?? "none")
+  precondition(checkpoints.count == 6 && years.count >= 5 && first != nil && tasted != nil)
+  let resume = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+  precondition(resume.mill!.history.contains(tasted!.label))
+  var empty = World(seed: 14)
+  empty.mill!.stores = []
+  empty.bakery!.shelves[0] = nil
+  empty.people[0].activity = "baking"
+  empty.tick(0.1)
+  precondition(empty.bakery!.baked == 0 && empty.bakery!.count == 11)
+}
+try testMill()
