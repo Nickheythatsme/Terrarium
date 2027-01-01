@@ -107,7 +107,8 @@ final class App: NSObject, NSApplicationDelegate {
       let p = world.people[index]
       let friends = p.friends.keys.sorted().map { "\($0) · \(p.friends[$0]!) conversations" }
       let description =
-        ([p.name, p.job.capitalized + "  /  loves " + p.love, "Now " + p.activity] + friends
+        ([p.name, p.job.capitalized + "  /  loves " + p.love, p.taste, "Now " + p.activity]
+        + friends
         + Array(p.memories.suffix(5)) + ["I  Close"]).joined(separator: "\n\n")
       if panel.string != description { panel.string = description }
       return
@@ -151,6 +152,7 @@ final class App: NSObject, NSApplicationDelegate {
           updatePanel()
         }
       case "s":
+        world.proposedDesign = nil
         world.proposal = "Orchard Cottage"
         world.log("You suggested an orchard cottage.")
       case "q": NSApp.terminate(nil)
@@ -232,12 +234,30 @@ final class App: NSObject, NSApplicationDelegate {
 }
 if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
   Task {
-    let w = World(seed: 12)
+    var w = World(seed: 12)
     do {
       for p in [nil, w.people.first] {
         guard let result = try await deliberate(w, person: p) else { exit(2) }
         print(result)
+        if p == nil {
+          w.proposal = result.action
+          w.proposedDesign = result.design
+        } else {
+          w.people[0].plan = result.action
+          w.tick(0.05)
+          precondition(w.people[0].activity == result.action)
+        }
       }
+      for _ in 0..<6000 { w.tick(0.1) }
+      guard let site = w.projects.first, let design = site.design, site.completed != nil else {
+        exit(3)
+      }
+      let scene = Landscape()
+      scene.draw(w)
+      precondition(
+        scene.sites[0].childNode(withName: design.eaves.rawValue, recursively: false) != nil)
+      precondition(site.roof == design.tint)
+      print("Verified scene graph for", site.name, design.eaves.rawValue, site.width)
       exit(0)
     } catch {
       print(error)

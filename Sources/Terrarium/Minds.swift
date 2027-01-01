@@ -5,7 +5,7 @@ import Village
 struct Choice {
   let resident: String?
   let action: String
-  let explanation: String
+  let design: Design?
 }
 @available(macOS 26.0, *)
 func deliberate(_ village: World, person: Person?) async throws -> Choice? {
@@ -22,7 +22,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   } else {
     context = """
       You are a village council deciding what to build next. Consider the villagers' tastes and friendships.
-      \(village.people.map{"\($0.name): \($0.job), likes \($0.love), friends \($0.friends)"}.joined(separator:"\n"))
+      \(village.people.map{"\($0.name): \($0.job), likes \($0.love), prefers \($0.taste), friends \($0.friends)"}.joined(separator:"\n"))
       Here is what residents actually did. Prefer meeting a demonstrated need.
       \(village.available.map { $0+" — "+village.evidence($0) }.joined(separator:"\n"))
       Gift available: \(village.gift ?? "none"). Suggestion: \(village.proposal ?? "none").
@@ -31,19 +31,31 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   let request = """
     \(context)
     Village events: \(village.journal.suffix(5)).
-    Choose exactly one of these options: \(choices.joined(separator:", ")).
-    Reply on one line in the format: exact option | one short sentence in first person explaining the choice.
+    \(person==nil ? "Choose a project and a design that suits its users." : "Choose your next activity.")
     """
-  let session = LanguageModelSession()
-  let output = try await session.respond(to: request).content
-  let parts = output.components(separatedBy: "|").map {
-    $0.trimmingCharacters(in: .whitespacesAndNewlines)
+  func field(_ name: String, _ options: [String]) -> DynamicGenerationSchema.Property {
+    .init(name: name, schema: .init(name: name.capitalized, anyOf: options))
   }
-  guard parts.count == 2,
-    let action = choices.first(where: { $0.lowercased() == parts[0].lowercased() }),
-    !parts[1].isEmpty
-  else { return nil }
-  return Choice(resident: person?.name, action: action, explanation: String(parts[1].prefix(180)))
+  var fields = [field("action", choices)]
+  if person == nil {
+    fields.append(field("trim", ["carved", "flowering", "lanterns"]))
+    fields.append(field("roof", ["slate", "moss", "clay"]))
+    fields.append(field("footprint", ["compact", "generous"]))
+  }
+  let schema = try GenerationSchema(
+    root: .init(name: "Decision", properties: fields), dependencies: [])
+  let output = try await LanguageModelSession().respond(to: request, schema: schema).content
+  let action = try output.value(String.self, forProperty: "action")
+  guard choices.contains(action) else { return nil }
+  var design: Design?
+  if person == nil {
+    design = Design(
+      tokens: try ["trim", "roof", "footprint"].map {
+        try output.value(String.self, forProperty: $0)
+      })
+    guard design != nil else { return nil }
+  }
+  return Choice(resident: person?.name, action: action, design: design)
 }
 extension App {
   func consider() {
@@ -73,6 +85,7 @@ extension App {
           snapshot.proposal == world.proposal, world.projects.count == snapshot.projects.count
         {
           world.proposal = choice.action
+          world.proposedDesign = choice.design
         } else {
           return
         }

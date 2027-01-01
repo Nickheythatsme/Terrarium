@@ -41,6 +41,7 @@ public struct Project: Codable {
     default: return "sharing supper"
     }
   }
+  public var design: Design?
   public var deliveries: [Delivery]?
   public var width: Double
   public var story: String {
@@ -61,6 +62,7 @@ public struct World: Codable {
   public var day: Int { 1 + Int(time / 1200) }
   public var journal = [String]()
   public var gift: String?
+  public var proposedDesign: Design?
   public var proposal: String?
   public var nextCouncil = 45.0
   public var seed: UInt64
@@ -130,16 +132,25 @@ public struct World: Codable {
         "The workshop will give woodworkers space for lantern frames.",
         "The lodge will give neighbours a place to share supper.",
       ][index]
-    let color =
-      gift == "blue pigment" ? "386B89" : ["924733", "586575", "636545"][Int(random() * 3)]
+    let owner = supporters(title).first
+    let defaults: [Design] = [
+      Design(eaves: owner?.name == "Kit" ? .lanterns : .carved, roof: .slate, span: .compact),
+      Design(eaves: .flowering, roof: .moss, span: .compact),
+      Design(eaves: .carved, roof: .clay, span: .generous),
+      Design(eaves: .lanterns, roof: .clay, span: .generous),
+    ]
+    let design = (proposal == title ? proposedDesign : nil) ?? defaults[index]
+    let color = gift == "blue pigment" ? "386B89" : design.tint
+    let width = (design.span == .generous ? 2.76 : 2.3) + random() * 0.34
     projects.append(
       Project(
         name: title,
         reason: reason
           + (gift.map { " The village set aside your " + $0 + " for this project." } ?? ""),
-        roof: color, site: site, width: 2.3 + random() * 0.8))
+        roof: color, site: site, design: design, width: width))
     log("Work begins on " + title + ". " + reason)
     gift = nil
+    proposedDesign = nil
     proposal = nil
   }
   // Fixed time steps keep travel and construction independent of the frame rate.

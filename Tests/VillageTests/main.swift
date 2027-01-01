@@ -61,3 +61,21 @@ for site in w.projects {
   precondition(
     loads.allSatisfy { site.supplies[$0.slot] == $0.material && site.history.contains($0.worker) })
 }
+
+precondition(Design(tokens: ["carved", "plastic", "compact"]) == nil)
+precondition(Design(tokens: ["carved", "clay"]) == nil)
+for trim in ["carved", "flowering", "lanterns"] {
+  for roof in ["clay", "slate", "moss"] {
+    for span in ["compact", "generous"] {
+      let design = Design(tokens: [trim, roof, span])!
+      var world = World(seed: 61)
+      world.proposedDesign = design
+      world.proposal = "Lantern Workshop"
+      for _ in 0..<460 { world.tick(0.1) }
+      let building = world.projects[0]
+      precondition(building.roof == design.tint && building.design == design)
+      precondition((building.width > 2.7) == (span == "generous"))
+    }
+  }
+}
+print("All 18 design combinations and invalid input checks passed")

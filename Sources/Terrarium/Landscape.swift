@@ -337,6 +337,7 @@ final class Landscape {
           sites[i].add(-0.7, 0.25 + Double(k) * 0.2, 0.65).cargo(d.material)
         }
         let site = sites[i]
+        site.personalize(b)
         if detail >= 1 { site.box(-1.03, 1.32, 1.06, 0.15, 0.24, 0.16, "FFD487") }
         if detail >= 2 {
           for j in 0..<17 {

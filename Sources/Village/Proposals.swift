@@ -38,6 +38,12 @@ extension Project {
   }
   public var history: String {
     var lines = [name, work, reason]
+    if let design {
+      let finish = roof == "386B89" ? "blue pigment" : design.roof.rawValue
+      lines.append(
+        "Village design · " + design.span.rawValue + " footprint, " + finish + " roof, "
+          + design.eaves.rawValue + " trim")
+    }
     let loads = deliveries ?? []
     if !loads.isEmpty {
       let grouped = Dictionary(grouping: loads, by: { $0.worker })
@@ -120,5 +126,45 @@ extension World {
       if let slot = person.slot { taken.insert(slot) }
     }
     return (project.pieces..<project.supplies.count).first { !taken.contains($0) }
+  }
+}
+
+public struct Design: Codable, Equatable {
+  public enum Eaves: String, Codable { case carved, flowering, lanterns }
+  public enum Roof: String, Codable { case slate, moss, clay }
+  public enum Span: String, Codable { case compact, generous }
+  public let eaves: Eaves
+  public let roof: Roof
+  public let span: Span
+  public init(eaves: Eaves, roof: Roof, span: Span) {
+    self.eaves = eaves
+    self.roof = roof
+    self.span = span
+  }
+  public init?(tokens: [String]) {
+    let clean = tokens.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+    guard clean.count == 3, let e = Eaves(rawValue: clean[0]), let r = Roof(rawValue: clean[1]),
+      let s = Span(rawValue: clean[2])
+    else { return nil }
+    self.init(eaves: e, roof: r, span: s)
+  }
+  public var tint: String {
+    switch roof {
+    case .slate: return "586575"
+    case .moss: return "636545"
+    case .clay: return "924733"
+    }
+  }
+}
+
+extension Person {
+  public var taste: String {
+    switch name {
+    case "Kit": return "weathered slate and lights that guide a boat home"
+    case "Alden": return "close rooms, intricate hand-carved timber and slate"
+    case "Elowen": return "low green rooftops and trailing flowers"
+    case "Bram": return "wide gathering places, clay tiles and warm lanterns"
+    default: return "a spacious garden, warm colours and climbing vines"
+    }
   }
 }
