@@ -123,11 +123,11 @@ extension Node {
         side.eulerAngles.z = -sign * slope
         side.eulerAngles.y = 0
         let courses = side.add(0, 0, 0)
-        courses.eulerAngles.y = -sign * Double.pi / 2
+        courses.eulerAngles.y = sign * Double.pi / 2
         let length = hypot(half, 0.9) + 0.47
         courses.scale.z = length / 1.72
         courses.box(0, 0, 0, 2.6, 0.12, 1.72, project.roof)
-        courses.tiles(width: 2.6, tint: project.roof)
+        courses.tiles(width: 2.6, tint: project.roof, style: project.design?.roof)
       }
       if stage >= 13 {
         for k in 0..<4 {
@@ -160,6 +160,7 @@ extension Node {
         box(0, y, z + 0.06, 2 * radius, 0.04, 0.04, oak)
       }
     }
+    if stage >= 12 { ridge(2.68, 2.83, project.roof, alongZ: true) }
     if stage >= 15 {
       for i in 0...3 {
         add(

@@ -100,3 +100,7 @@ Use `swift run Terrarium --preview --chat` and `swift run Terrarium --preview --
 A passenger who remembers a shared voyage can stitch a pennant at the green, take the folded cloth over the bridge and rig it at the boathouse. Each passenger gets one place on the line. The field matches their coat and the border matches the rower's. A forked tail marks the lily beds and a point marks the mill pool. Click a pennant to read about the trip, the invitation and any saved pigment on the hull. These stories survive after the voyage falls out of the recent log.
 
 Run `swift run Terrarium --preview --pennants` for a seeded village given blue pigment and no building suggestion. Add `--stitching`, `--worker` or `--raising` to see the three stages. Use `--collection` to wait for three passengers' pennants, with `--wide` for the view from across the pond.
+
+### Roof construction
+
+Run `swift run Terrarium --preview --roofing` to inspect the orchard cottage as actual deliveries arrive. The check waits for both slopes before expecting the ridge and dormer, then verifies the sash appears only after glazing. Clay, slate and moss roofs use different tile spacing. Each slope is one mesh with overlapping courses, cut verge tiles and individual weathering. Frost gathers over the exposed surfaces.

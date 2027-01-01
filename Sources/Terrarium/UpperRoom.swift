@@ -62,11 +62,11 @@ extension Node {
       slates.eulerAngles.y = sign * Double.pi / 2
       slates.scale.z = length / 1.72
       slates.box(0, 0, 0, 1.434, 0.078, 1.73, dark)
-      slates.tiles(width: 1.436, tint: job.design.tint)
+      slates.tiles(width: 1.436, tint: job.design.tint, style: job.design.roof)
       rake.box(0, 0, 0.695, length + 0.035, 0.119, 0.09, oak)
       rake.box(0, 0.027, 0.743, length, 0.033, 0.016, pine)
     }
-    roof.box(0, 1.73, -0.021, 0.141, 0.12, 1.51, job.design.tint)
+    roof.ridge(1.54, 1.676, job.design.tint, alongZ: true)
     for i in -5...5 {
       let h = 0.51 - abs(Double(i)) * 0.089
       roof.box(

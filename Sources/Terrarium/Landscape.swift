@@ -48,7 +48,7 @@ extension Node {
     n.scale = SCNVector3(w, h, d)
     return n
   }
-  func house(_ w: Double, _ roof: String, _ step: Int = 16) {
+  func house(_ w: Double, _ roof: String, _ step: Int = 16, style: Design.Roof? = nil) {
     let wood = "644034"
     if step == 0 {
       for a in [-1.0, 1] { box(a * w / 2, 0.2, 0.9, 0.06, 0.4, 0.06, wood) }
@@ -72,11 +72,18 @@ extension Node {
       }
       if step >= (a < 0 ? 10 : 11) {
         let side = add(0, 2.23, a * 0.56)
-        side.eulerAngles.x = a * 0.78
-        side.box(0, 0, 0, w + 0.56, 0.13, 1.72, roof)
-        side.tiles(width: w + 0.61, tint: roof)
+        side.eulerAngles.x = 0.78
+        if a < 0 { side.eulerAngles.y = .pi }
+        if preview {
+          let foot = side.convertPosition(SCNVector3(0, 0, 0.86), to: self)
+          let top = side.convertPosition(SCNVector3(0, 0, -0.86), to: self)
+          precondition(foot.y < top.y && foot.z * a > 1.0 && abs(top.z) < 0.07)
+        }
+        side.box(0, 0, 0, w + 0.56, 0.13, 1.72, "513A30")
+        side.tiles(width: w + 0.61, tint: roof, style: style)
       }
     }
+    if step >= 11 { ridge(w + 0.64, 2.894, roof) }
     if step >= 12 { chimney(-w * 0.29) }
     if step >= 13 {
       box(-0.55, 0.8, 0.93, 0.62, 1.25, 0.1, "425953")
@@ -220,7 +227,8 @@ final class Landscape {
         millHome = home
       }
       if w != 3.1 { home.climber(-w * 0.5 + 0.025, 1.18, height: 1.85) }
-      let vent = home.add(-w * 0.29, 3.47, -0.3)
+      let stack = home.childNode(withName: "Chimney", recursively: false)!
+      let vent = stack.add(0, 1.193, 0)
       for _ in 0..<14 {
         let cloud = vent.haze(0, 0, 0, 1, "CCDAEB", 0.16)
         cloud.castsShadow = false
@@ -235,18 +243,7 @@ final class Landscape {
         home.addChildNode(bakeShop.shelf)
         bakeShop.home = home
       } else if w < 3 {
-        let dormer = home.add(0.42, 2.1, 0.78)
-        dormer.box(0, 0, 0, 0.65, 0.65, 0.62, "EDBC80")
-        dormer.box(0, 0, 0.32, 0.51, 0.52, 0.06, "754632")
-        for x in [-0.108, 0.108] {
-          for y in [-0.105, 0.105] {
-            dormer.box(x, y, 0.362, 0.176, 0.18, 0.03, "FFD487")
-          }
-        }
-        dormer.box(0, -0.25, 0.38, 0.59, 0.054, 0.14, "915536")
-        for a in [-1.0, 1] {
-          dormer.box(0.22 * a, 0.36, 0, 0.56, 0.1, 0.85, c).eulerAngles.z = -a * 0.58
-        }
+        home.dormer(c, at: 0.42, glazed: true)
       }
     }
     root.addChildNode(bankFlowers)
@@ -311,8 +308,10 @@ final class Landscape {
       let stack = Double(i / 14)
       let f = (t / 6 + Double(i % 14) / 14 + stack * 0.13).truncatingRemainder(dividingBy: 1)
       n.position.y = 1.85 * f
-      n.position.x = f * f * 0.76 + sin(f * 9 + t * 0.56 + stack) * 0.14 * sqrt(f)
-      n.opacity = (0.104 + 0.019 * sin(f * 7 + t)) * (1 - f)
+      let drift = 0.59 + 0.38 * sin(t * 0.061)
+      n.position.x = f * f * drift + sin(f * 12 - t * 1.17 + stack) * 0.17 * sqrt(f)
+      n.position.z = 0.13 * f * cos(f * 11 - t * 1.27 + stack)
+      n.opacity = (0.138 + 0.037 * sin(f * 14 - t * 1.9)) * (1 - f)
       n.scale = SCNVector3(0.26 + f * 0.83, 0.49 + f * 0.78, 1)
     }
     if let pose = world.boatPose {
@@ -363,7 +362,10 @@ final class Landscape {
           sites[i].boatHouse(b)
           sites[i].landingLine(b, raising: rigger?.pennantWork?.cloth)
         } else {
-          sites[i].house(b.width, b.roof, b.pieces)
+          sites[i].house(b.width, b.roof, b.pieces, style: b.design?.roof)
+          if b.name == "Orchard Cottage" && b.pieces >= 11 {
+            sites[i].dormer(b.roof, at: b.width * 0.076, glazed: b.pieces >= 14, round: true)
+          }
           if b.pieces >= 14 { sites[i].frontage(b.width, false) }
           if b.pieces > 0 { sites[i].box(0, -0.42, 0, b.width, 0.89, 2, "817571") }
           if b.pieces >= 12 && (b.name == "Honeysuckle Lodge" || b.name == "Lantern Workshop") {

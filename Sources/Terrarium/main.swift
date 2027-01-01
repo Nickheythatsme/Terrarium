@@ -345,6 +345,32 @@ final class App: NSObject, NSApplicationDelegate {
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(view)
     if preview {
+      if CommandLine.arguments.contains("--roofing") {
+        // Check real in-order and out-of-order arrivals against the geometry.
+        world.give("apple seeds")
+        var checks = Set<Int>()
+        for _ in 0..<20000 {
+          world.tick(0.1)
+          guard let project = world.projects.first, project.name == "Orchard Cottage" else {
+            continue
+          }
+          let stage = project.pieces
+          guard stage >= 8, checks.insert(stage).inserted else { continue }
+          land.draw(world)
+          let cottage = land.sites[0]
+          let nook = cottage.childNode(withName: "Dormer", recursively: false)
+          precondition((nook != nil) == (stage >= 11))
+          precondition(
+            (cottage.childNode(withName: "Ridge", recursively: false) != nil) == (stage >= 11))
+          precondition(
+            (nook?.childNode(withName: "Glazing", recursively: false) != nil) == (stage >= 14))
+          if stage >= 14 { break }
+        }
+        precondition(
+          checks.contains(where: { $0 < 11 }) && checks.contains(where: { $0 >= 11 && $0 < 14 })
+            && checks.contains(where: { $0 >= 14 }))
+        print("Roof stages", checks.sorted())
+      }
       let bees =
         CommandLine.arguments.contains("--honey") && !CommandLine.arguments.contains("--voyage")
         && !CommandLine.arguments.contains("--landing")

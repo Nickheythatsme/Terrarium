@@ -3,21 +3,34 @@ import SceneKit
 extension Node {
   func chimney(_ offset: Double) {
     let stack = add(offset, 2.49, -0.30)
+    stack.name = "Chimney"
+    stack.scale.y = 1.01 + 0.12 * sin(18 * offset)
     stack.box(0, 0.298, 0, 0.382, 1.06, 0.395, "746356")
     let brick = ["A78972", "B79275", "B59280", "988574", "CEAA8C"]
     for row in 0..<7 {
-      let count = row % 2 + 1
+      let count = row == 5 ? 1 : 2
       let y = Double(row) * 0.159 - 0.147
       for i in 0..<count {
-        let size = 0.431 / Double(count)
+        let split = row % 2 == 0 ? 0.61 : 0.39
+        let size = 0.444 * (count == 1 ? 1 : (i == 0 ? split : 1 - split))
         let block = stack.box(
-          (Double(i) + 0.5) * size - 0.216, y, 0, size - 0.008, 0.154, 0.44,
+          (i == 0 ? -1.0 : 1.0) * (0.222 - size / 2), y, 0, size - 0.004, 0.157, 0.44,
           brick[(row * 7 + i) % 5])
+        let m = block.geometry?.firstMaterial
+        m?.limewash()
+        m?.emission.contents = color(brick[(row * 7 + i) % 5]).blended(
+          withFraction: 0.55, of: .black)
         block.eulerAngles.y = 0.04 * sin(Double(row) * 2.7)
       }
     }
-    stack.box(0, 0.956, 0, 0.534, 0.118, 0.54, "BBA28F")
-    stack.box(0, 1.024, 0, 0.352, 0.036, 0.366, "433C35")
+    let coping = stack.box(0, 0.956, 0, 0.534, 0.134, 0.54, "BBA28F")
+    coping.geometry?.firstMaterial?.limewash()
+    coping.geometry?.firstMaterial?.emission.contents = color("634A39")
+    let pot = stack.add(
+      0, 1.10, 0, SCNCone(topRadius: 0.082, bottomRadius: 0.111, height: 0.188), "AE5539")
+    pot.geometry?.firstMaterial?.emission.contents = color("512D1D")
+    stack.add(0, 1.181, 0, SCNTorus(ringRadius: 0.092, pipeRadius: 0.024), "C78356")
+    stack.add(0, 1.195, 0, SCNCylinder(radius: 0.075, height: 0.008), "382923")
   }
 
   func climber(_ x: Double, _ z: Double, height: Double) {
@@ -81,12 +94,13 @@ extension Node {
       let plane = wing.add(side * 0.445, 2.533, 0.01)
       plane.eulerAngles.z = -side * 0.70
       let layer = plane.add(0, 0, 0)
-      layer.eulerAngles.y = -side * Double.pi / 2
+      layer.eulerAngles.y = side * Double.pi / 2
       layer.scale.z = 0.739
       layer.box(0, 0, 0, 2.27, 0.135, 1.73, "46586B")
       layer.tiles(width: 2.29, tint: "516D86")
       plane.box(0, 0, 1.173, 1.31, 0.132, 0.083, dark)
     }
+    wing.ridge(2.38, 2.94, "516D86", alongZ: true)
     wing.box(0, 1.712, 0.934, 0.642, 0.724, 0.096, "503223")
     for x in [-0.126, 0.126] {
       for y in [1.576, 1.855] { wing.box(x, y, 0.996, 0.216, 0.245, 0.047, "FFD487") }

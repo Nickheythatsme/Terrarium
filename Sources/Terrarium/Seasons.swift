@@ -110,17 +110,17 @@ final class Seasons {
       surface?.setValue(Float(sky.russet), forKey: "russet")
       for mat in tagged {
         guard let key = mat.name else { continue }
-        let leaf = key.hasPrefix("canopy")
-        var original = color(String(key.suffix(6)))
-        if !leaf, key.count == 14, let variant = key.dropFirst(7).first?.wholeNumberValue {
-          original = original.blended(withFraction: 0.024 * Double(variant), of: .white) ?? original
+        if key.hasPrefix("shingle") {
+          mat.setValue(Float(sky.frost), forKey: "roofFrost")
+          continue
         }
+        let original = color(String(key.suffix(6)))
         let autumn = key.last?.isNumber == true ? "C2732A" : "984D29"
         let warm =
-          original.blended(withFraction: leaf ? sky.russet * 0.78 : 0, of: color(autumn))
+          original.blended(withFraction: sky.russet * 0.78, of: color(autumn))
           ?? original
         mat.diffuse.contents = warm.blended(
-          withFraction: sky.frost * (leaf ? 0.64 : 0.86), of: color("DBE9F3"))
+          withFraction: sky.frost * 0.64, of: color("DBE9F3"))
       }
     }
     scene.fogStartDistance = 22.5 - 6.5 * sky.drizzle - 4 * sky.snowfall

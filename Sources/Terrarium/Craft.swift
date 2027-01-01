@@ -1,44 +1,18 @@
 import SceneKit
 
 extension Node {
-  func tiles(width: Double, tint: String) {
-    let slate = Node()
-    let count = Int(width / 0.329)
-    let size = width / Double(count)
-    let shades = [tint, tint, tint, tint, tint].enumerated().map { index, hex in
-      let material = SCNMaterial()
-      material.name = "shingle" + String(index) + hex
-      material.diffuse.contents = color(hex).blended(
-        withFraction: Double(index) * 0.027, of: .white)
-      material.lightingModel = .lambert
-      material.grain()
-      material.emission.contents = color(hex).blended(
-        withFraction: 0.77 - Double(index) * 0.031, of: .black)
-      return material
-    }
-    for row in 0..<6 {
-      for col in 0..<count {
-        let i = (row * 19 + col * 7 + row * col * 3) % 5
-        let x = (Double(col) + (row % 2 == 0 ? 0.5 : 0.12)) * size - width / 2
-        let tile = slate.box(
-          x, 0.115 + Double(i) * 0.005, Double(row) * 0.28 - 0.68 + Double(i) * 0.011, size - 0.012,
-          0.071, 0.365, tint)
-        tile.eulerAngles.x = 0.15
-        tile.eulerAngles.y = 0.012 * Double(i - 2)
-        tile.eulerAngles.z = 0.018 * Double((row + col) % 4 - 2)
-        tile.geometry?.firstMaterial = shades[i]
-      }
-    }
-    addChildNode(slate.flattenedClone())
-  }
-
   func bakery() {
     let gable = add(0.49, 2.327, 0.765)
-    gable.box(0, 0, 0, 1.68, 0.875, 1.12, "E4C496")
-    for i in -9...9 {
-      let height = 0.69 - 0.074 * abs(Double(i))
-      gable.box(Double(i) * 0.089, 0.437 + height / 2, 0, 0.09, height, 1.115, "E4C496")
+    let outline = NSBezierPath()
+    outline.move(to: NSPoint(x: -0.838, y: -0.437))
+    for (x, y) in [(0.838, -0.437), (0.838, 0.463), (0.0, 1.14), (-0.838, 0.463)] {
+      outline.line(to: NSPoint(x: x, y: y))
     }
+    outline.close()
+    let plaster = SCNShape(path: outline, extrusionDepth: 1.118)
+    plaster.chamferRadius = 0.014
+    gable.add(0, 0, 0, plaster, "D6AE7D").geometry?.firstMaterial?.limewash()
+    gable.box(0, 0.804, 0.568, 0.081, 0.563, 0.075, "72442B")
     for sign in [-1.0, 1] {
       let rake = gable.add(0.5 * sign, 0.78, 0.035)
       rake.eulerAngles.z = -sign * 0.68
@@ -50,19 +24,20 @@ extension Node {
       rake.box(0, 0, 0.784, 1.34, 0.146, 0.118, "773F27")
       rake.box(0, 0.047, 0.847, 1.37, 0.027, 0.023, "C4844B")
       gable.box(sign * 0.752, 0.038, 0.582, 0.121, 0.977, 0.083, "664032")
-      gable.box(sign * 0.531, 0.515, 0.592, 0.084, 0.574, 0.075, "794632").eulerAngles.z =
+      gable.box(sign * 0.531, 0.507, 0.592, 0.084, 0.673, 0.075, "794632").eulerAngles.z =
         sign * 0.89
+      for (x, y) in [(0.744, 0.336), (0.307, 0.68)] {
+        gable.ball(sign * x, y, 0.636, 0.021, 0.021, 0.011, "CC9563")
+      }
     }
     gable.box(0, -0.366, 0.61, 1.818, 0.117, 0.12, "663622")
-    gable.box(0, 1.313, 0, 0.146, 0.116, 1.716, "A95935")
+    gable.ridge(1.765, 1.196, "A95935", alongZ: true)
     for wood in gable.childNodes {
       if let m = wood.geometry?.firstMaterial, let paint = m.diffuse.contents as? NSColor {
         m.emission.contents = paint.blended(withFraction: 0.58, of: .black)
       }
     }
-    for part in gable.childNodes.prefix(20) {
-      part.geometry?.firstMaterial?.limewash()
-    }
+
     let sash = gable.add(0, 0.115, 0.63)
     for i in -7...7 {
       let x = Double(i) * 0.038
@@ -201,10 +176,8 @@ extension Node {
     let width = wide ? 1.61 : 1.04
     let gable = add(0.12, 2.29, 0.66)
     gable.box(0, 0, 0, width, 0.9, 0.92, "DEB884")
+    gable.canopy(roof, run: width * 0.5, rise: 0.51, eave: 0.355, depth: 1.31)
     for side in [-1.0, 1] {
-      let pitch = atan(0.51 / (width * 0.5))
-      gable.box(side * width * 0.25, 0.61, 0, hypot(width * 0.5, 0.51) + 0.28, 0.14, 1.31, roof)
-        .eulerAngles.z = -side * pitch
       gable.box(side * width * 0.46, 0, 0.47, 0.083, 0.9, 0.089, "5B3A2F")
     }
     for k in 0...6 {
