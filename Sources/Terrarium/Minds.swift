@@ -211,6 +211,7 @@ extension App {
           world.chooseOccasion(choice.action)
         } else if world.available.contains(choice.action),
           snapshot.waitingParcels == world.waitingParcels,
+          snapshot.pendingNet == world.pendingNet,
           snapshot.proposal == world.proposal, world.projects.count == snapshot.projects.count
         {
           world.proposal = choice.action

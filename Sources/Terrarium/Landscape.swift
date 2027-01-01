@@ -186,6 +186,7 @@ final class Landscape {
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
+      netView = false
       rooftop = false
       doorstep = false
       if viewMode != .building { pinnedBuild = nil }
@@ -203,6 +204,12 @@ final class Landscape {
     set { viewMode = newValue ? .building : .pond }
   }
   private var detailView: ViewMode?
+  var netView = false {
+    didSet {
+      navigation.reset()
+      trackedBuild = nil
+    }
+  }
   var rooftop = false {
     didSet {
       navigation.reset()
@@ -604,6 +611,7 @@ final class Landscape {
           stacked.name = "Waiting for stage " + String(d.slot + 1)
           stacked.eulerAngles.y = 1.51
           stacked.cargo(d.material, pane: b.loftGlass)
+          if d.slot == 14, let pact = b.netPact { stacked.netBundle(pact) }
         }
         if i == world.projects.count - 1 {
           raising = b.installation.map { Raising(site, b, $0) }
@@ -817,6 +825,10 @@ final class Landscape {
       let other = talk.first == angler.name ? talk.second : talk.first
       return world.people.contains { $0.name == other && $0.cast != nil }
     } ?? false
+    let atPierEnd = fishingPair && world.people.filter {
+      $0.position.z > 4.6 && world.conversation(with: $0)?.net != nil
+    }.count == 2
+    if atPierEnd { desired = SCNVector3(-4.0, 0.14, 4.85) }
     let roofing = following.map { i in
       guard let site = world.projects.last, let job = site.installation else { return false }
       return job.worker == world.people[i].name && site.supplies[job.slot] == "shingles"
@@ -945,7 +957,19 @@ final class Landscape {
         let level = sites[index].position.y
         let x = site.site.x
         let z = site.site.z
-        if rooftop && site.hearth != nil {
+        if netView && site.netPact != nil {
+          let building = sites[index]
+          let x = -site.width / 2
+          let aim = building.convertPosition(SCNVector3(x - 0.18, 1.02, 0.17), to: nil)
+          let eye = building.convertPosition(SCNVector3(x - 2.57, 1.47, 1.52), to: nil)
+          let up = SCNVector3(0, 1, 0), front = SCNVector3(0, 0, -1)
+          camera.position = eye
+          camera.look(at: aim, up: up, localFront: front)
+          reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+          reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z), up: up, localFront: front)
+          camera.camera?.fieldOfView = 32
+          reflection.eye.camera?.fieldOfView = 32
+        } else if rooftop && site.hearth != nil {
           let building = sites[index]
           let centre = -site.width * 0.29
           let aim = building.convertPosition(SCNVector3(centre, 3.43, -0.30), to: nil)
@@ -1093,12 +1117,13 @@ final class Landscape {
       let hillside = watchBuild && trackedBuild == "Orchard Cottage"
       camera.camera?.zNear = hillside ? 8.4 : viewMode == .brook ? 4.07 : 1
     }
-    if rooftop { camera.camera?.zNear = 0.5 }
+    if rooftop || netView { camera.camera?.zNear = 0.5 }
     if doorstep, let i = buildingIndex(in: world), !world.projects[i].isBoathouse {
       camera.camera?.zNear = sites[i].scale.z * (world.projects[i].name == "Honeysuckle Lodge" ? 4.155 : 3.85)
     }
     if crafting || watching || roofing || fishingPair {
-      let eye = fishingPair ? SCNVector3(target.x + 2.06, target.y + 1.43, target.z + 2.61)
+      let eye = atPierEnd ? SCNVector3(target.x + 0.24, target.y + 1.23, target.z + 3.14)
+        : fishingPair ? SCNVector3(target.x + 2.06, target.y + 1.43, target.z + 2.61)
         : roofing ? SCNVector3(target.x - 1.71, target.y + 1.31, target.z + 2.64)
         : watching ? SCNVector3(5.20, 1.51, -1.86)
         : SCNVector3(target.x - 2.83, target.y + 1.55, target.z + 2.69)
@@ -1131,7 +1156,7 @@ final class Landscape {
         case .nest: distance = 2.7
         case .mill: distance = 6.4
         case .skiff, .mallards: distance = 3
-        default: distance = rooftop ? 3.33 : doorstep ? (trackedBuild == "Reed Boathouse" ? (framedLift ? 4.9 : 2.6) : 4.7) : 10
+        default: distance = netView ? 2.78 : rooftop ? 3.33 : doorstep ? (trackedBuild == "Reed Boathouse" ? (framedLift ? 4.9 : 2.6) : 4.7) : 10
         }
       }
       let height = 2 * halfHeight * distance

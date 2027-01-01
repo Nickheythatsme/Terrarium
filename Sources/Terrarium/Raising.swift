@@ -197,6 +197,12 @@ final class Raising {
         node.position.y = 0.69 + (goal.y - 0.69) * lift
         node.position.z = goal.z + 0.47 * (1 - seat)
         node.eulerAngles.x = -0.14 * (1 - lift)
+      } else if landing && node.name == "Drying net" {
+        let tension = ease(0.14, 0.73)
+        node.isHidden = p < 0.14
+        node.position.y = goal.y - (1 - tension) * 0.36
+        node.position.x = goal.x - (1 - tension) * 0.22
+        node.eulerAngles.x = (1 - tension) * 0.27
       } else if landing && stage == 16 {
         node.position.y = goal.y + 0.32 * (1 - f)
         node.position.z = goal.z - 0.57 * (1 - f)

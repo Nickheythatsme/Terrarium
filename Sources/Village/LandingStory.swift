@@ -15,6 +15,17 @@ extension World {
       chapters.append(LandingChapter(day: day, title: title, text: text))
     }
 
+    if let pact = site.netPact {
+      add(pact.day, "Two voices at the pier", pact.exchange)
+      if let plan = site.commission, pact.displaced != nil || !pact.deferred.isEmpty {
+        add(plan.day, "The vote", pact.vote.trimmingCharacters(in: .whitespacesAndNewlines))
+      }
+      if site.pieces >= 15, let rope = site.deliveries?.first(where: { $0.slot == 14 }),
+        let time = rope.installedAt, let maker = rope.installedBy {
+        add(1 + Int(time / 1200), "Under the west eaves",
+          pact.installation(rope.worker, maker))
+      }
+    }
     if let plan = site.commission {
       let saved = plan.savedPaint
       if let gift = saved ?? plan.parcel, gift.item == "blue pigment" {

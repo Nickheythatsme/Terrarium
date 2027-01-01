@@ -155,6 +155,39 @@ func landingPrint(_ site: Project) -> NSImage {
       }
       shine(191, 69, straw)
     }
+    if stage >= 15, let pact = site.netPact {
+      // Leave the skiff and the two lit windows clear. The line hangs
+      // between the near corner of the slip and a peg above the water.
+      pen(oak, 2.4, (132, 37), (133, 66))
+      pen(straw, 0.8, (131, 38), (132, 61))
+      pen(straw, 1.1, (130, 38), (134, 38))
+      func knot(_ col: Int, _ row: Int) -> XY {
+        let u = CGFloat(col) / 8
+        let v = CGFloat(row) / 4
+        let bow = sin(.pi * u)
+        return (132 + 33*u + v*(1-3*u), 40 - 3*u + 15*v + (5+v)*bow)
+      }
+      for row in 0..<4 {
+        for col in stride(from: row % 2, through: 8, by: 2) {
+          let start = knot(col, row)
+          if col > 0 { pen(blue, 0.75, start, knot(col-1, row+1)) }
+          if col < 8 { pen(straw, 0.75, start, knot(col+1, row+1)) }
+        }
+      }
+      for (col, tint) in [(2, pact.firstColour), (6, pact.secondColour)] {
+        let top = knot(col, 0), foot = knot(col, 2)
+        let left = knot(col-1, 1), right = knot(col+1, 1)
+        pen(color(tint), 0, top, right, foot, left)
+        pen(straw, 0.65, left, foot, right)
+      }
+      for col in stride(from: 0, to: 8, by: 2) {
+        pen(oak, 1.4, knot(col, 0), knot(col+2, 0))
+        pen(blue, 0.75, knot(col, 4), knot(col+2, 4))
+        let (x, y) = knot(col+1, 0)
+        dot(oak, x, y, 1.85)
+        dot(straw, x-0.4, y-0.55, 1.02)
+      }
+    }
     if stage >= 16 {
       pen(paper, 0, (53, 63), (67, 76), (111, 78), (128, 65), (94, 67))
       pen(strake, 0, (54, 63), (76, 67), (110, 67), (128, 64), (118, 73), (73, 73), (61, 71))

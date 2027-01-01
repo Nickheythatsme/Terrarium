@@ -223,6 +223,7 @@ extension Node {
       }
     }
     if includes(15) {
+      dryingNet(project)
       for i in 0...3 {
         add(
           -half * 0.82, 0.23 + Double(i) * 0.04, 3.8, SCNTorus(ringRadius: 0.14, pipeRadius: 0.03),

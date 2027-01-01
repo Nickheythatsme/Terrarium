@@ -19,6 +19,7 @@ public struct Conversation: Codable, Equatable {
   public internal(set) var hull: HullMemory?
   public internal(set) var swallow: SwallowSighting?
   public internal(set) var plate: SupperPlate?
+  public internal(set) var net: NetPact?
   public internal(set) var roseSite: String?
   public let preferences: [BreadMemory]
   public static let duration = 4.0
@@ -76,7 +77,7 @@ extension World {
       people[j].life?.conversation = chat
       return
     }
-    if let chat = brookTalk(a, b) {
+    if let chat = netTalk(a, b) ?? brookTalk(a, b) {
       people[i].life?.conversation = chat
       people[j].life?.conversation = chat
       return
@@ -169,6 +170,14 @@ extension World {
     for i in people.indices {
       guard let chat = people[i].life?.conversation, time >= chat.started + Conversation.duration
       else { continue }
+      if let pact = chat.net {
+        people[i].life?.conversation = nil
+        if let j = people.indices.first(where: { $0 != i && people[$0].life?.conversation == chat }) {
+          people[j].life?.conversation = nil
+          pledgeNet(pact, i, j)
+        }
+        continue
+      }
       if chat.roseSite != nil {
         people[i].life?.conversation = nil
         if let j = people.indices.first(where: { $0 != i && people[$0].life?.conversation == chat }) {

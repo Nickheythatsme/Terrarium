@@ -78,9 +78,28 @@ final class Tackle {
     let water = Float(-0.23 - actor.root.position.y)
     actor.body.eulerAngles.x = Double(0.13 + bite * 0.14 - lift * 0.21 - backswing * 0.12)
     actor.head.eulerAngles.x = Double(0.13 + lift * 0.16)
+    // Look across the end of the pier without swinging the cane through
+    // the other angler. Solve both hands on the grips while keeping the float in place.
+    var lower: Float = 0
+    var gripYaw = 0.0
+    root.eulerAngles.y = 0
+    if let chat = world.conversation(with: p), chat.net != nil, p.position.z > 4.6,
+      let neighbour = world.people.first(where: {
+        $0.name == (p.name == chat.first ? chat.second : chat.first) && $0.position.z > 4.6
+      }) {
+      let attention = Ground.fade((t - chat.started) / 0.38)
+        * Ground.fade((chat.started + Conversation.duration - t) / 0.52)
+      let rightSeat = neighbour.position.x < p.position.x
+      let swivel = rightSeat ? -0.87 * attention : 0
+      actor.root.eulerAngles.y += swivel
+      root.eulerAngles.y = -swivel
+      gripYaw = swivel * 0.85
+      if !rightSeat { lower = 0.51 * Float(attention) }
+      actor.body.eulerAngles.y = (rightSeat ? -0.89 : 0.23) * attention
+    }
     actor.head.eulerAngles.y *= 0.25
-    let tilt = 0.61 + 1.03 * backswing + 0.69 * lift - 0.23 * bite + 0.02 * Float(sin(t * 2))
-    let handle = V(0.059, 0.405 + lift * 0.07, 0.147)
+    let tilt = 0.61 - lower + 1.03 * backswing + 0.69 * lift - 0.23 * bite + 0.02 * Float(sin(t * 2))
+    let handle = simd_quatf(angle: Float(gripYaw), axis: up).act(V(0.059, 0.405 + lift * 0.07, 0.147))
     var tip = handle
     for i in cane.indices {
       let u = Float(i) / Float(cane.count)

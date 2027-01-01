@@ -175,11 +175,12 @@ final class App: NSObject, NSApplicationDelegate {
   var selectedPennant: String?
   var selectedBench = false
   var selectedMeal: Gathering?
+  var selectedNet = false
   var selectedHearth = false
   var selectedGlass = false
   var selectedSkiff = false
   var selectedSite: Int? {
-    didSet { selectedHearth = false; selectedMeal = nil; selectedGlass = false; selectedPennant = nil; selectedBench = false; selectedSkiff = false }
+    didSet { selectedNet = false; selectedHearth = false; selectedMeal = nil; selectedGlass = false; selectedPennant = nil; selectedBench = false; selectedSkiff = false }
   }
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
@@ -229,6 +230,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
         if current === land.apiary.node {
           selectedHive = true
+          break
+        }
+        if current.name == "Drying net", let index = world.projects.firstIndex(where: { $0.netPact != nil }) {
+          selectedSite = index
+          selectedNet = true
           break
         }
         if current.name == "Chimney", let site = current.parent,
@@ -388,6 +394,10 @@ final class App: NSObject, NSApplicationDelegate {
     }
     if let index = selectedSite {
       let site = world.projects[index]
+      if selectedNet, let story = site.netStory {
+        panel.displayRecord("REED BOATHOUSE\nThe drying net\n\n" + story + "\n\n9  West wall    T  Landing book    I  Close")
+        return
+      }
       if selectedHearth, let hearth = site.hearth, let story = site.hearthStory {
         let heat = hearth.heat(at: world.time)
         let state = heat <= 0 ? "Cold hearth" : heat > 0.45 ? "Fire burning" : "Low fire"
@@ -462,7 +472,7 @@ final class App: NSObject, NSApplicationDelegate {
         .sorted { $0.day < $1.day }.map(\.story)
       let garden = site.name == "Orchard Cottage" ? (world.orchard?.history ?? "") : ""
       let description =
-        "MILLPOND    /    Building history" + String(repeating: "\n", count: 2) + (site.isBoathouse ? "T  Read the boathouse story\n\n" : "") + site.history
+        "MILLPOND    /    Building history" + String(repeating: "\n", count: 2) + (site.isBoathouse ? "T  Read the boathouse story\n" + (site.netPact != nil ? "9  Drying net\n" : "") + "\n" : "") + site.history
         + (projects.isEmpty ? "" : "\n\n" + projects.joined(separator: "\n"))
         + (garden.isEmpty ? "" : "\n\nHARVEST BOOK\n\n" + garden)
         + "\n\nI  Close"
@@ -573,7 +583,7 @@ final class App: NSObject, NSApplicationDelegate {
       guard let self else { return }
       if key == "z" || key == "Z" { toggleCinema(); return }
       if ["0", "t", "T", "k", "K", "i", "p", "m", "h", "c", "u", "y", "n", "g", "j",
-          "d", "e", "x", "l", "\u{1b}", "1", "2", "3", "4", "5", "6", "7", "8", "o"].contains(key) {
+          "d", "e", "x", "l", "\u{1b}", "1", "2", "3", "4", "5", "6", "7", "8", "9", "o"].contains(key) {
         takeControl()
       }
       let before = world.parcelNumber
@@ -658,6 +668,15 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "9":
+        if land.netView {
+          land.netView = false
+        } else if let i = world.projects.firstIndex(where: { $0.netPact != nil && $0.pieces >= 14 }) {
+          land.following = nil
+          land.watchBuild = true
+          land.pinnedBuild = i
+          land.netView = true
+        }
       case "8":
         if land.rooftop {
           land.rooftop = false
@@ -754,6 +773,7 @@ final class App: NSObject, NSApplicationDelegate {
           if land.watchBuild {
             land.pinnedBuild = selectedSite
             if world.projects[number - 1].isBoathouse { land.rooftop = false }
+            else { land.netView = false }
           }
           if panel == nil { togglePanel() }
           updatePanel()
@@ -1584,6 +1604,8 @@ final class App: NSObject, NSApplicationDelegate {
       if linenCard || CommandLine.arguments.contains("--linen") { previewLinen() }
       let hearthCard = CommandLine.arguments.contains("--hearth-card")
       if hearthCard || CommandLine.arguments.contains("--hearth") { previewHearth() }
+      let netCard = CommandLine.arguments.contains("--net-card")
+      if netCard || CommandLine.arguments.contains("--net-pact") { previewNet() }
       let lintel = CommandLine.arguments.contains("--lintel")
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
@@ -1944,10 +1966,11 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(selectedLoaf?.slot == slot && panel?.string.contains(selectedLoaf!.bread.label) == true)
           print("Traced loaf", selectedLoaf!.bread.label)
         }
+        if netCard { inspectNet() }
         if hearthCard { inspectHearth() }
         if glassCard { inspectLoft() }
         if linenCard { inspectLinen() }
-        let overlay: NSView? = (showSkiff || traceLoaf || glassCard || linenCard || hearthCard) ? scroll : (subtitle.isHidden ? nil : subtitle)
+        let overlay: NSView? = (showSkiff || traceLoaf || glassCard || linenCard || hearthCard || netCard) ? scroll : (subtitle.isHidden ? nil : subtitle)
         if let book = reading ? (chronicle as NSView?) : overlay {
           book.layoutSubtreeIfNeeded()
           let rep = book.bitmapImageRepForCachingDisplay(in: book.bounds)!
@@ -2086,7 +2109,7 @@ final class App: NSObject, NSApplicationDelegate {
             precondition(land.viewMode == .pond)
           }
         }
-        if !timed, CommandLine.arguments.contains("--chat") || CommandLine.arguments.contains("--swallow-talk"),
+        if !timed, CommandLine.arguments.contains("--chat") || CommandLine.arguments.contains("--swallow-talk") || CommandLine.arguments.contains("--request"),
           let i = land.following, let talk = world.conversation(with: world.people[i]) {
           land.checkExchange(talk, world: world, in: view)
         }

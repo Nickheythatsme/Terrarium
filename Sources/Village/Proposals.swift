@@ -44,6 +44,7 @@ extension Project {
   }
   public var history: String {
     var lines = [name, work, reason]
+    if let netStory { lines.append(netStory) }
     if let rose { lines.append(rose.story) }
     if let hearthStory { lines.append(hearthStory) }
     if let installation {
@@ -237,6 +238,7 @@ extension World {
         break
       }
     }
+    if title == "Reed Boathouse", let pact = pendingNet, includeEncounter { result += " " + pact.story }
     if includeEncounter, title == "Reed Boathouse", let sponsor = group.first,
       let sign = fishery?.inspiration(for: sponsor.name)
     {

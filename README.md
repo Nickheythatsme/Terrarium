@@ -291,3 +291,11 @@ Look for the speaker to lower a hammer and gesture with the other hand. Villager
 A lantern can prompt a visit even after the glass has been put away for spring. The recipient has to notice it first. If the maker has time, the recipient can seek them out or wait until they happen to meet. Their reply reflects what inspired the pattern. Both remember the completed exchange and K opens the chronicle with their exact words. Walking past a lantern alone adds no shared time.
 
 Run `swift run Terrarium --preview --thanks` to find a thank-you in a simulated village. Add `--reply` for the maker’s answer. The same pair of commands with `--chat` in place of `--thanks` checks an earlier conversation about bread in the mill yard.
+
+### A request from the pier
+
+Two fishing friends can ask for a place to dry their nets after meeting a trout. Follow them with C to hear the exchange. The second voice matters. Only after the reply does the request reach the council. Blue pigment left from a roof can help their case. Other needs can still come first.
+
+Once the boathouse reaches its rope delivery, press **9** for the west eaves. Look for a patch in each fisher’s coat colour. Click a cork for the history, or press T for the whole landing book. Esc returns to the pond.
+
+Run `swift run Terrarium --preview --net-pact --seed 12` for the finished net. Add `--request`, `--request --reply`, `--carrier` or `--rig-net` for earlier stages. Use `--net-card --seed 12` to test picking a cork. Try `--net-pact --story --seed 13` for a village that built the lodge first. These previews give pigment and let the local simulation choose what to build.

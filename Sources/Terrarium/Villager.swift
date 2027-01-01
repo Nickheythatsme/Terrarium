@@ -377,7 +377,8 @@ final class Villager {
       p.activity == "bringing honey" ? "honey" : p.activity == "sowing wildflowers" ? "seeds" : nil
     let cargo = p.kindling != nil && p.basket == nil ? "apple wood" : p.cutting != nil && p.carrying ? "hazel" : p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
     let pane = cargo == "glass" && p.slot == 13 ? world.projects.last?.loftGlass : nil
-    let cargoKey = pane?.pattern.rawValue ?? (cargo == "apples" ? "apples-\(p.appleBatch?.count ?? 6)" : cargo)
+    let pact = p.slot == 14 ? world.projects.last?.netPact : nil
+    let cargoKey = pact.map { "net-" + $0.firstColour } ?? pane?.pattern.rawValue ?? (cargo == "apples" ? "apples-\(p.appleBatch?.count ?? 6)" : cargo)
     let label = cargo == "rose cutting" ? "rose cutting" + (p.roseWork?.rose.ribbon ?? "") : cargoKey
     if p.lampWork == nil, let material = cargo, load.name != label {
       load.childNodes.forEach { $0.removeFromParentNode() }
@@ -399,6 +400,7 @@ final class Villager {
         load.appleWood()
       } else {
         load.cargo(material, pane: pane)
+        if let pact { load.netBundle(pact) }
       }
       load.name = label
     }

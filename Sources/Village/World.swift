@@ -47,6 +47,7 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var netPact: NetPact?
   public var loftGlass: LoftGlass?
   public var mallards: MallardEncounter?
   public var rose: HouseRose?
@@ -122,6 +123,7 @@ public struct World: Codable {
   public var gift: String?
   public var proposedDesign: Design?
   public var proposal: String?
+  public var pendingNet: NetPact?
   public var nextCouncil = 45.0
   // Keep the original planting layout independent of the advancing decision RNG.
   // Villages saved before this field retain their original fixed planting seed.
@@ -176,10 +178,11 @@ public struct World: Codable {
   }
   mutating func council() {
     guard projects.last?.completed != nil || projects.isEmpty, !available.isEmpty else { return }
+    let ordinary = available.max { priority($0) < priority($1) }
     let preferred =
       available.contains("Orchard Cottage")
         && waitingParcels.contains(where: { $0.item == "apple seeds" })
-      ? "Orchard Cottage" : available.max { priority($0) < priority($1) }
+      ? "Orchard Cottage" : available.max { priorityWithPledges($0) < priorityWithPledges($1) }
     let title =
       [proposal, preferred].compactMap { $0 }.first(where: available.contains) ?? available[0]
     let index = Self.titles.firstIndex(of: title)!
@@ -200,13 +203,29 @@ public struct World: Codable {
       Design(eaves: owner.name == "Rose" ? .flowering : .lanterns, roof: .clay, span: .generous),
     ]
     let design = (proposal == title ? proposedDesign : nil) ?? defaults[index]
+    var pact: NetPact?
+    if title == "Reed Boathouse" {
+      pact = pendingNet
+      if proposal == nil, ordinary != title {
+        pact?.displaced = ordinary
+        if pact?.paint != nil {
+          let withoutPaint = available.max {
+            priorityWithPledges($0, countPaint: false) < priorityWithPledges($1, countPaint: false)
+          }
+          pact?.paintDecisive = withoutPaint != title
+        }
+      }
+      pendingNet = nil
+    } else {
+      pendingNet?.deferred.append(title)
+    }
     let record = commission(title, owner: owner)
     let color = record.parcel?.item == "blue pigment" ? "386B89" : design.tint
     let width = (design.span == .generous ? 2.76 : 2.3) + random() * 0.34
     let front = index == 0 ? nil : FrontPlan(owner: owner, record: record, design: design, people: people)
     projects.append(
       Project(
-        name: title,
+        netPact: pact, name: title,
         reason: reason,
         roof: color, site: site, commission: record,
         flowerRope: title == "Reed Boathouse" && design.eaves == .flowering ? true : nil,
