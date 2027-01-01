@@ -106,7 +106,7 @@ extension Landscape {
         leaf.geometry?.firstMaterial = shades[i % 4]
       }
       if rand() < 0.4 {
-        let flower = meadow.ball(x, 0.25, z, 0.046, 0.068, 0.044, "EFEAD0")
+        let flower = bankFlowers.ball(x, 0.25, z, 0.046, 0.068, 0.044, "EFEAD0")
         flower.geometry?.firstMaterial = shades[rand() < 0.5 ? 4 : 5]
       }
     }

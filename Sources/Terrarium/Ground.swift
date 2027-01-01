@@ -157,6 +157,29 @@ extension Landscape {
         "908679")
       p.geometry?.firstMaterial = palette[Int(rand() * 5)]
     }
+    // Outcrops rise above the pebble line. Leave a cove below the wheel
+    // and breaks in the sill where the millstream and piers enter the pond.
+    let layoutSeed = seed
+    defer { seed = layoutSeed }
+    for (x, z, size) in [
+      (-8.25, 1.76, 0.78), (-7.98, 2.17, 0.52), (-7.74, 2.42, 0.44), (-7.72, 2.81, 0.53),
+      (-7.08, 3.13, 0.37), (-7.1, 3.49, 0.49), (-6.67, 3.72, 0.31),
+      (-5.06, 1.27, 0.42), (-2.75, 1.38, 0.56), (-2.15, 1.54, 0.32),
+      (-1.04, 1.15, 0.43), (0.41, 1.4, 0.32), (1.37, 1.13, 0.38), (2.21, 1.48, 0.65),
+      (2.78, 1.49, 0.42), (3.34, 1.29, 0.31), (6.36, 1.31, 0.35), (6.79, 1.28, 0.54),
+      (-5.75, 7.99, 0.67), (-5.08, 8.36, 0.59), (-4.38, 8.49, 0.4), (-3.82, 8.94, 0.38),
+      (5.35, 8.14, 0.47), (4.83, 8.51, 0.6), (4.17, 8.95, 0.57),
+    ] {
+      let y = -0.205 + size * 0.17
+      stone(x, y, z, size, moss: true)
+      for _ in 0..<5 {
+        let angle = rand() * Double.pi * 2
+        let r = size * (rand() * 0.54 + 0.72)
+        stone(
+          x + r * cos(angle), -0.245, z + 0.72 * r * sin(angle), size * (0.18 + rand() * 0.27),
+          moss: rand() < 0.24)
+      }
+    }
     root.addChildNode(bank.flattenedClone())
   }
 }

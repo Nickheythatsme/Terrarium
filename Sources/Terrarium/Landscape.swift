@@ -111,7 +111,7 @@ final class Landscape {
   var sunLight: SCNLight!
   var lamps = [SCNLight]()
   var leaves = [SCNMaterial]()
-  var waves = [Node](), spray = [Node](), fireflies = [Node]()
+  var spray = [Node](), fireflies = [Node]()
   var smoke = [Node]()
   var water: SCNMaterial!
   let reflection = Reflection()
@@ -127,6 +127,7 @@ final class Landscape {
   var stream: SCNMaterial?
   var spill: SCNMaterial?
   let wheel = Node()
+  let bankFlowers = Node()
   var seed: UInt64 = 718
   func rand() -> Double {
     seed = seed &* 6_364_136_223_846_793_005 &+ 1
@@ -250,6 +251,7 @@ final class Landscape {
         }
       }
     }
+    root.addChildNode(bankFlowers)
     plantBank()
 
     fishingPier()
@@ -257,27 +259,7 @@ final class Landscape {
     root.box(-2.85, 0.75, -1.13, 0.08, 1.6, 0.08, "694331")
     lantern(-2.85, 1.32, -1.05)
     lantern(3.06, 0.65, 0.54)
-    let axle = root.add(-6.3, 1.13, 1.2)
-    axle.eulerAngles.y = -0.48
-    wheel.position = SCNVector3Zero
-    axle.addChildNode(wheel)
-    for z in [0.40, 0.49] {
-      wheel.add(0, 0, z, SCNCylinder(radius: z < 0.45 ? 0.24 : 0.14, height: 0.12), "966541")
-        .eulerAngles.x = Double.pi / 2
-    }
-    for z in [-0.3, 0.3] {
-      wheel.add(0, 0, z, SCNTorus(ringRadius: 1.19, pipeRadius: 0.075), "643B27").eulerAngles.x =
-        Double.pi / 2
-    }
-    for i in 0..<16 {
-      let arm = wheel.add(0, 0, 0)
-      arm.eulerAngles.z = Double(i) * Double.pi / 8
-      arm.box(0, 1.2, 0, 0.28, 0.14, 0.78, "9E6846")
-      arm.box(0, 1.15, 0.341, 0.45, 0.13, 0.085, "805031")
-      arm.ball(0, 1.16, 0.4, 0.035, 0.035, 0.034, "D6B086")
-      if i % 2 == 0 { arm.box(0, 0.6, 0.28, 0.14, 1.2, 0.14, "976746") }
-    }
-    root.box(-6.3, 1.13, 0, 0.29, 0.29, 3.4, "644535")
+    installWheel()
 
     for _ in 0..<110 {
       let x = rand() * 21 - 10.5
@@ -337,6 +319,12 @@ final class Landscape {
     } else {
       water.setValue(Float(0), forKey: "strength")
     }
+    let weather = world.weather
+    water.setValue(Float(weather.drizzle), forKey: "rainfall")
+    let seasonTime = t.truncatingRemainder(dividingBy: 4800)
+    let growth = Ground.fade((seasonTime + 48) / 110) * (1 - Ground.fade((seasonTime - 2190) / 635))
+    bankFlowers.isHidden = growth < 0.04
+    bankFlowers.scale.y = max(growth, 0.01)
     water.setValue(Float(t), forKey: "phase")
     water.setValue(Float(daylight), forKey: "sun")
     wheel.eulerAngles.z = -t * 0.17

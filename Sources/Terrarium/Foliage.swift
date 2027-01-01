@@ -84,7 +84,7 @@ extension Landscape {
         root.ball(x, y - 0.24, z, 0.4, 0.34, 0.4, "374B37")
         tuft(x, y, z, rand() * 0.22 + 0.16, rand() < 0.5)
         if rand() < 0.13 {
-          root.ball(x, y + 0.21, z, 0.07, 0.067, 0.07, "F5DDB7")
+          bankFlowers.ball(x, y + 0.21, z, 0.07, 0.067, 0.07, "F5DDB7")
         }
       }
     }
@@ -95,7 +95,7 @@ extension Landscape {
       tuft(x, Ground.height(x, z) + 0.09, z, rand() * 0.22 + 0.14, true)
       if rand() < 0.28 {
         for i in 0..<6 {
-          root.ball(
+          bankFlowers.ball(
             x + 0.052 * sin(Double(i) * 1.9), 0.15 + Double(i) * 0.06, z, 0.043, 0.065, 0.04,
             "BA9FCE")
         }
@@ -228,6 +228,63 @@ extension Landscape {
         }
       }
     }
+    // Flower heads are pooled by colour. Vary their lean and the
+    // spacing of the whorls along each spike.
+    let savedSeed = seed
+    let flowers = Node()
+    let hues = ["FFEDC8", "EAAC45", "AA83BE", "B29BD9", "9377B3", "6B8845"].map { tint in
+      let mat = SCNMaterial()
+      mat.diffuse.contents = color(tint)
+      mat.emission.contents = color(tint).blended(withFraction: 0.72, of: .black)
+      mat.lightingModel = .lambert
+      return mat
+    }
+    func petal(_ x: Double, _ y: Double, _ z: Double, _ w: Double, _ h: Double, _ c: Int) {
+      let part = flowers.ball(x, y, z, w, h, w, "FFFFFF")
+      part.geometry?.firstMaterial = hues[c]
+    }
+    for (x, y, z, spikes) in [
+      (-7.31, 0.05, 2.97, false), (-6.89, 0.02, 3.61, false), (-5.01, 0.04, 1.1, true),
+      (-2.65, 0.13, 1.15, false), (-1.86, 0.02, 1.46, true), (-0.77, 0.027, 1.22, false),
+      (1.03, 0.025, 1.14, false), (2.54, 0.154, 1.27, false), (3.11, 0.016, 1.33, true),
+      (6.24, 0.047, 1.16, true), (6.89, 0.065, 1.47, true),
+      (-5.12, 0.18, 8.38, false), (-4.41, 0.04, 8.66, false), (-3.96, 0.02, 8.97, true),
+      (4.78, 0.15, 8.55, false), (4.13, 0.096, 8.94, false),
+    ] {
+      for _ in 0..<8 {
+        tuft(
+          x + rand() * 0.39 - 0.19, y - 0.039, z + rand() * 0.29 - 0.09, 0.24 + rand() * 0.21, true)
+      }
+      for _ in 0..<(spikes ? 5 : 10) {
+        let a = rand() * 6.28
+        let dx = cos(a) * rand() * 0.28
+        let dz = sin(a) * rand() * 0.19
+        let h = (0.19 + rand() * 0.23) * (spikes ? 1.42 : 1)
+        let stem = flowers.ball(
+          x + dx * 0.72, y + h * 0.46, z + dz, 0.008, h * 0.59, 0.008, "639044")
+        stem.eulerAngles.z = -atan(dx * 0.56 / h)
+        stem.geometry?.firstMaterial = hues[5]
+        if spikes {
+          for j in 0..<11 {
+            let f = Double(j) / 10
+            let r = 0.034 - 0.017 * f
+            petal(
+              x + dx * (0.78 + f * 0.22) + r * cos(Double(j) * 2.4), y + h * (0.62 + 0.42 * f),
+              z + dz + r * sin(Double(j) * 2.4), r, r * 1.45, 2 + j % 3)
+          }
+        } else {
+          for j in 0..<5 {
+            let angle = a + Double(j) * 1.257
+            petal(
+              x + dx + 0.033 * cos(angle), y + h + 0.025 * sin(angle), z + dz + 0.019 * sin(angle),
+              0.022, 0.021, 0)
+          }
+          petal(x + dx, y + h + 0.006, z + dz + 0.014, 0.022, 0.02, 1)
+        }
+      }
+    }
+    bankFlowers.addChildNode(flowers.flattenedClone())
+    seed = savedSeed
     root.addChildNode(grove.flattenedClone())
     for (i, batch) in batches.enumerated() where !batch.positions.isEmpty {
       let node = Node(geometry: batch.mesh(tones[i]))

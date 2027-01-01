@@ -14,6 +14,8 @@ extension Landscape {
       float3 boat;
       float strength;
       float blade;
+      float3 impact;
+      float rainfall;
       #pragma body
       float3 w = (scn_frame.inverseViewTransform * float4(_surface.position,1.0)).xyz;
       float x=w.x, z=w.z, t=phase;
@@ -21,16 +23,52 @@ extension Landscape {
       float2 uv=0.5+clip.xy/clip.w*0.5;
       float ripple=sin(21*z+1.6*t+1.5*sin(7*x+z+0.5*t)+sin(4*x+t)+sin(3*z))+0.54*sin(43*z+4*x-t)+0.34*sin(72*z-5*x+2*t);
       float choppy=sin(13*x+3*z+t)*sin(26*z-1.7*t)+0.4*sin(83*z+5*x+t);
-      float2 d=float2(0.004*choppy+0.003*ripple,0.011*ripple+0.007*choppy);
+      float2 d=float2(0.0027*choppy+0.0023*ripple,0.008*ripple+0.004*choppy);
       constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
+      float2 millDelta=w.xz-impact.xz;
+      float millRadius=length(millDelta);
+      float radial=millRadius+0.013*choppy;
+      float surge=sin(radial*29.0-t*5.7+0.3*ripple);
+      float localWave=surge*(1.0-smoothstep(0.24,1.62,millRadius));
+      d+=millDelta*localWave*0.029;
+      // Stagger impacts in world space so they stay put when the camera follows a resident.
+      float rainLight=0.0;
+      if(rainfall>0.002) {
+        for(int layer=0;layer<2;layer++) {
+          float2 tile=w.xz*(1.22+0.37*float(layer))+float(layer)*float2(43.73,22.67);
+          float2 cell=floor(tile);
+          float key=fract(sin(dot(cell,float2(47.39,9.71)))*21127.1);
+          float clock=t*(0.69+0.46*key)+key*17.0;
+          float age=fract(clock);
+          float2 jitter=fract(sin(cell.yx*9.71+cell*4.39+floor(clock))*13931.7)-0.5;
+          float2 dp=fract(tile)-0.5-0.51*jitter;
+          float r=length(dp);
+          float band=r-0.217*sqrt(age);
+          float edge=1.0-smoothstep(0.003,0.016+0.008*float(layer),abs(band));
+          float ring=smoothstep(0.21,0.63,key)*edge*(1.0-age)*smoothstep(0.0,0.04,age)*rainfall;
+          rainLight+=ring;
+          d+=dp*ring*0.084;
+        }
+      }
       float3 mirror=pool.sample(linearSampler,uv+d).rgb;
       float3 col=float3(0.003,0.026,0.046)*(1.0+0.21*ripple+sun*1.8);
       float warm=smoothstep(0.07,0.39,mirror.r-mirror.b);
-      float3 gleam=pool.sample(linearSampler,uv+d*1.4+float2(0,0.07*choppy)).rgb;
+      float3 gleam=pool.sample(linearSampler,uv+d*1.4+float2(0,0.108*choppy)).rgb;
       float lamp=smoothstep(0.13,0.59,gleam.r-gleam.b);
-      col+=mirror*mix(0.21,0.97,warm)*(1.0-0.87*smoothstep(4.0,10.0,z));
-      col+=gleam*lamp*0.38;
+      col+=mirror*mix(0.29,1.03,warm)*(1.0-0.87*smoothstep(4.0,10.0,z));
+      col+=gleam*lamp*0.31;
+      // Small bankside lights stretch down sloping wave faces toward the viewer.
+      float3 trail=pool.sample(linearSampler,uv+d*1.12+float2(0.0021*ripple,0.086+0.026*choppy)).rgb;
+      col+=trail*float3(0.48,0.31,0.12)*smoothstep(0.2,0.58,trail.r-trail.b)*smoothstep(0.0,1.0,0.43+0.55*ripple);
       col+=float3(0.021,0.052,0.072)*smoothstep(1.35,2.4,ripple+0.55*choppy);
+      if(millRadius < 1.65) {
+        float2 nozzle=float2(dot(millDelta,float2(\(cos(Mill.yaw)),\(-sin(Mill.yaw)))),dot(millDelta,float2(\(sin(Mill.yaw)),\(cos(Mill.yaw)))));
+        float dist=length(nozzle*float2(1.5,0.81));
+        float foamNoise=sin(69.0*x+2.4*t+choppy)*cos(87.0*z+0.9*t)+0.35*sin(154.0*z-7.8*t);
+        float foam=(1.0-smoothstep(0.12,0.61,dist+0.073*ripple+0.09*foamNoise));
+        float ring=smoothstep(0.62,0.99,localWave+0.15*foamNoise);
+        col+=float3(0.46,0.70,0.89)*(foam*(0.86+0.38*foamNoise)+0.16*ring);
+      }
       if(strength>0.01) {
         float2 fwd=float2(sin(boat.z),cos(boat.z));
         float2 offset=w.xz-boat.xy;
@@ -43,9 +81,10 @@ extension Landscape {
         float drops=(1.0-smoothstep(0.01,0.052,abs(ring-0.72*phaseRing+0.017*ripple)))*(1.0-phaseRing);
         col+=strength*(0.82+0.16*choppy)*(0.36*wake+0.69*drops)*float3(0.38,0.57,0.60);
       }
-      _output.color.rgb=col;
+      _output.color.rgb=col+rainLight*float3(0.104,0.165,0.20);
       """
     ]
+    water.setValue(NSValue(scnVector3: Mill.impact), forKey: "impact")
     water.setValue(reflection.texture, forKey: "pool")
     self.water = water
   }
@@ -69,14 +108,8 @@ extension Landscape {
 
 extension Landscape {
   func millrace() {
-    let foam = root.add(-4.97, -0.21, 1.99)
-    for i in 0..<4 {
-      let wave = foam.add(0, 0, 0, SCNTorus(ringRadius: 0.8, pipeRadius: 0.008), "D2E8ED")
-      wave.castsShadow = false
-      wave.categoryBitMask = 2
-      waves.append(wave)
-      wave.name = "wave-\(i)"
-    }
+    let foam = root.add(Mill.impact.x, -0.21, Mill.impact.z)
+    foam.eulerAngles.y = Mill.yaw
     for i in 0..<90 {
       let bead = foam.ball(0, 0, 0, 0.019, 0.03, 0.019, "C9EDD8")
       bead.categoryBitMask = 2
@@ -90,11 +123,6 @@ extension Landscape {
     }
   }
   func animatePond(_ t: Double, _ daylight: Double) {
-    for (i, n) in waves.enumerated() {
-      let f = (t * 0.44 + Double(i) / 4).truncatingRemainder(dividingBy: 1)
-      n.scale = SCNVector3(0.4 + f * 1.21, 1, 0.2 + f * 1.08)
-      n.opacity = 0.51 * (1 - f)
-    }
     for (i, n) in spray.enumerated() {
       let k = Double(i)
       let f = (t * 1.78 + k * 0.618).truncatingRemainder(dividingBy: 1)

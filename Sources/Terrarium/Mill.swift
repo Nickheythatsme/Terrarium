@@ -1,6 +1,77 @@
 import SceneKit
 
+// The mill's axle, spill, droplets and surface turbulence share one local frame.
+enum Mill {
+  static let x = -6.53, y = 1.072, z = 1.98, yaw = -0.36
+  static func toPond(_ u: Double, _ v: Double, _ w: Double) -> SCNVector3 {
+    SCNVector3(x + u * cos(yaw) + w * sin(yaw), y + v, z - u * sin(yaw) + w * cos(yaw))
+  }
+  static let impact = toPond(1.37, -1.302, 0)
+}
+
 extension Landscape {
+  func installWheel() {
+    let axle = root.add(Mill.x, Mill.y, Mill.z)
+    axle.eulerAngles.y = Mill.yaw
+    var rim = WheelMesh()
+    let oak = ["815236", "86573B", "784A32", "86543A"]
+    let iron = "443C39"
+    axle.add(0, 0, -0.97, SCNCylinder(radius: 0.147, height: 2.03), "573424").eulerAngles.x =
+      Double.pi / 2
+    let millBase = axle.add(0, -Mill.y, -2.15)
+    let masonry = Node()
+    let blocks = ["796F60", "81766A", "94826F", "7B7869"]
+    for row in 0..<8 {
+      let n = 3 + row % 2
+      let width = 1.68 / Double(n)
+      for j in 0..<n {
+        let block = masonry.box(
+          (Double(j) + 0.5) * width - 0.84, Double(row) * 0.196 - 0.21, 0, width - 0.009, 0.186,
+          1.04, blocks[(row * 3 + j) % 4])
+        block.eulerAngles.y = 0.013 * sin(Double(row + j) * 3.45)
+        block.geometry?.firstMaterial?.granite()
+      }
+    }
+    millBase.addChildNode(masonry.flattenedClone())
+    millBase.box(0, 1.29, 0, 1.8, 0.122, 1.13, "795032")
+    millBase.box(0, 1.419, 0, 1.72, 0.168, 1.045, "76503D")
+    millBase.climber(0.719, 0.547, height: 1.41)
+    // A paired cheek and triangular struts carry the axle back to the stone sill.
+    for side in [-1.0, 1] {
+      axle.box(side * 0.36, 0, -1.18, 0.158, 0.2, 1.12, "5D402C")
+      axle.box(side * 0.36, -0.325, -1.18, 0.148, 0.148, 1.06, "744933").eulerAngles.x = -0.53
+    }
+    axle.box(0, -0.19, -0.74, 1.05, 0.18, 0.22, "724A2B")
+    rim.pin(0, 0, 0.268, 0.886, "744C34")
+    rim.pin(0, 0.45, 0.21, 0.064, iron)
+    rim.pin(0, 0.51, 0.153, 0.091, "90603D")
+    rim.pin(0, 0.568, 0.079, 0.044, "433631")
+    for i in 0..<24 {
+      rim.angle = Double(i) * Double.pi / 12
+      let timber = oak[i % 4]
+      rim.board(1.199, 0, 0.081, 0.275, 0.754, timber, lean: 0.19)
+      rim.board(1.329, 0, 0.091, 0.032, 0.767, "AA7A50")
+      for s in [-1.0, 1] {
+        rim.board(1.162, s * 0.353, 0.304, 0.205, 0.094, oak[(i + 1) % 4])
+        rim.board(1.248, s * 0.395, 0.329, 0.024, 0.037, "B08056")
+        rim.board(1.069, s * 0.397, 0.282, 0.029, 0.036, "4F301E")
+        if i % 3 == 0 {
+          rim.board(0.66, s * 0.248, 0.141, 0.936, 0.123, timber)
+          rim.board(0.677, s * 0.311, 0.018, 0.763, 0.014, "A26E4C", offset: -0.042)
+          rim.board(1.152, s * 0.413, 0.094, 0.183, 0.024, iron)
+        }
+      }
+      for h in [1.118, 1.205] { rim.pin(h, 0.433, 0.021, 0.026, "B09A7B") }
+    }
+    let geometry = rim.geometry()
+    if preview {
+      precondition(geometry.elements.count == 1 && geometry.boundingSphere.radius > 1.32)
+      print("Wheel triangles", geometry.elements[0].primitiveCount)
+    }
+    wheel.geometry = geometry
+    axle.addChildNode(wheel)
+  }
+
   func fishingPier() {
     let wharf = Node()
     let woods = ["956040", "AC754A", "94674D", "B48059", "93664C"]
@@ -58,17 +129,18 @@ extension Landscape {
   /// Narrow, broken sheets peel away from the paddles. Each strip
   /// accelerates into the tailrace and gets finer towards the foam.
   func spillway() {
-    let flow = root.add(-5.33, 1.82, 1.72)
-    flow.eulerAngles.y = -0.48
+    let start = Mill.toPond(0.99, 0.724, 0)
+    let flow = root.add(start.x, start.y, start.z)
+    flow.eulerAngles.y = Mill.yaw
     var points = [SCNVector3]()
     var triangles = [Int32]()
     for i in 0..<27 {
       let k = Double(i)
       let base = Int32(points.count)
-      let width = 0.004 + 0.014 * (1 + sin(k * 5.11))
+      let width = 0.017 + 0.028 * (1 + sin(k * 5.11))
       for j in 0...20 {
         let t = Double(j) / 20
-        let x = 0.76 * t - 0.23 * t * t + 0.049 * sin(k * 5.7) + 0.036 * cos(7 * t + k * 8)
+        let x = 0.79 * t - 0.41 * t * t + 0.043 * sin(k * 5.7) + 0.024 * cos(7 * t + k * 8)
         let y = -2.035 * (0.36 * t + 0.64 * t * t) - 0.09 * sin(k * 1.9) * (1 - t)
         let z = (k - 13) * 0.024 + 0.042 * sin(k * 2.65) * t
         for sign in [-1.0, 1] {
@@ -89,8 +161,8 @@ extension Landscape {
     let mat = sheets.firstMaterial!
     mat.isDoubleSided = true
     mat.lightingModel = .constant
-    mat.blendMode = .add
-    mat.transparency = 0.65
+    mat.blendMode = .alpha
+    mat.transparency = 0.82
     mat.writesToDepthBuffer = false
     mat.shaderModifiers = [
       .fragment: """
@@ -101,8 +173,9 @@ extension Landscape {
       float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
       float f=sqrt(max(0.015,2.26-p.y));
       float bands=sin(f*26.0-clockTime*24.0+p.z*52.0)+0.48*sin(f*63.0-clockTime*54.0+p.x*28.0);
-      float wet=0.17+0.56*smoothstep(0.1,1.36,bands);
-      _output.color *= wet*smoothstep(0.0,0.38,1.84-p.y);
+      float wet=0.54+0.59*smoothstep(0.1,1.36,bands);
+      _output.color.rgb=float3(0.39,0.66,0.85)*(0.84+0.22*bands);
+      _output.color.a=wet*smoothstep(0.0,0.28,1.84-p.y)*(0.84+0.16*sin(f*9.0-clockTime*4.08));
       """
     ]
     spill = mat
