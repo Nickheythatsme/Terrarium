@@ -1,6 +1,7 @@
 import Foundation
 
 extension Person {
+  public var stepLength: Double { carrying ? 0.195 : 0.23 }
   public var nextStep: Point { route?.last ?? destination }
 
   // Store a stack so saving mid-trip preserves both the entrance and the return path.
@@ -30,6 +31,10 @@ extension Person {
     let d = position.distance(target)
     guard d > 0.001 else { return false }
     let step = min(1, dt * (carrying ? 0.64 : 0.92) / d)
+    // Keep steps in phase across a pause, route change or save. Only foot
+    // travel advances the cycle, never time spent rowing or waiting.
+    let stride = 2 * stepLength
+    gaitCycle = ((gaitCycle ?? 0) + step * d / stride).truncatingRemainder(dividingBy: 1)
     position.x += (target.x - position.x) * step
     position.z += (target.z - position.z) * step
     return true

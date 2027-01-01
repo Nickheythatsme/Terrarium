@@ -614,3 +614,33 @@ func testMill() throws {
   precondition(empty.bakery!.baked == 0 && empty.bakery!.count == 11)
 }
 try testMill()
+
+// A gait cycle is two steps, including a shorter final movement at a stop.
+var footpath = World(seed: 403)
+var loadedSteps = 0
+var freeSteps = 0
+for tick in 0..<6000 {
+  let before = footpath.people
+  footpath.tick(1.0 / 30)
+  for (old, p) in zip(before, footpath.people) {
+    let d = old.position.distance(p.position)
+    let cycle = p.gaitCycle ?? 0
+    precondition((0..<1).contains(cycle))
+    if d == 0 {
+      precondition(old.gaitCycle == p.gaitCycle)
+      continue
+    }
+    let expected = ((old.gaitCycle ?? 0) + d / (2 * p.stepLength)).truncatingRemainder(
+      dividingBy: 1)
+    let diff = abs(cycle - expected)
+    precondition(min(diff, 1 - diff) < 0.000001)
+    if p.carrying { loadedSteps += 1 } else { freeSteps += 1 }
+  }
+  if tick == 2000 {
+    let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(footpath))
+    precondition(saved.people.map(\.gaitCycle) == footpath.people.map(\.gaitCycle))
+    footpath = saved
+  }
+}
+precondition(loadedSteps > 0 && freeSteps > 0)
+print("Walking samples", freeSteps, "carrying", loadedSteps)

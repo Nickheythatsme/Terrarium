@@ -345,10 +345,33 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       for _ in 0..<ticks { world.tick(0.1) }
+      if CommandLine.arguments.contains("--beam") {
+        for _ in 0..<12000 {
+          world.tick(0.1)
+          if let index = world.people.firstIndex(where: {
+            $0.carrying && $0.load == "timber" && abs($0.position.z) < 0.001
+              && abs($0.position.x - Bridge.centre) < 0.28
+          }) {
+            land.following = index
+            print("Beam crossing", world.people[index].name, world.time)
+            break
+          }
+        }
+        precondition(land.following != nil)
+      }
       if harvestWheat {
         if !CommandLine.arguments.contains("--seconds") {
+          var verified = false
           for _ in 0..<38000 {
             world.tick(0.1)
+            if !delivering && !verified && world.mill?.task == .haul,
+              let index = world.people.firstIndex(where: { $0.name == world.mill?.worker }),
+              world.people[index].position.x > Bridge.centre,
+              abs(world.people[index].position.z) < 0.001
+            {
+              Villager.verifyCrossing(world, index)
+              verified = true
+            }
             if world.mill?.task == (delivering ? .deliver : .haul),
               let carrier = world.people.first(where: { $0.name == world.mill?.worker }),
               abs(carrier.position.x - (delivering ? -3.5 : 4.6)) < 0.05
@@ -357,6 +380,7 @@ final class App: NSObject, NSApplicationDelegate {
             }
           }
           precondition(world.mill?.task == (delivering ? .deliver : .haul))
+          precondition(delivering || verified)
         }
         if CommandLine.arguments.contains("--worker") {
           land.following = world.people.firstIndex { $0.name == world.mill?.worker }

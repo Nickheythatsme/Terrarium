@@ -84,3 +84,7 @@ Press M or click the wheel, mill or wheat beside the bridge to open the mill boo
 With a sourdough starter, the mill book can keep a record of the first lunch made with both the gift and wheat sown by a resident. The record includes the grower, harvester, flour carrier, baker and diner. The separate apple pie gatherings still use orchard baskets.
 
 Run `swift run Terrarium --preview --mill` for the sheaf crossing the bridge, or `swift run Terrarium --preview --flour --worker` to follow the return delivery. The previews wait for real work in the disposable simulation.
+
+### Following deliveries
+
+Run `swift run Terrarium --preview --beam` to see the first timber crossing after 200 seconds. The worker balances the beam on one shoulder. `--preview --mill --worker` follows the wheat carrier and checks planted ankle positions against the bridge deck across a copy of the delivery, including a mid-stride save and reload. Use `--preview --flour --worker` for the two-handed sack grip. Each resident's step phase advances with walking distance and survives a reload. Older saves begin at the start of a stride.

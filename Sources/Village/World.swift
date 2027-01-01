@@ -14,6 +14,7 @@ public struct Person: Codable {
   public var destination: Point
   public var life: Life?
   public var route: [Point]?
+  public var gaitCycle: Double?
   public var activity = "wandering"
   public var wait = 0.0
   public var carrying = false
