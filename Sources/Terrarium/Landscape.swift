@@ -106,6 +106,7 @@ final class Landscape {
   let workshop = Workshop()
   let seasons = Seasons()
   var root: Node { scene.rootNode }
+  var foregroundBranches = Node()
   let camera = Node()
   var skyLight: SCNLight!
   var sunLight: SCNLight!
@@ -263,7 +264,8 @@ final class Landscape {
       let x = rand() * 21 - 10.5
       if x > 3.3 && x < 5.9 || abs(x + 4) < 0.76 { continue }
       root.ball(
-        x, 0.06, rand() * 0.43 + 0.56, 0.07, rand() * 0.16, 0.08, rand() < 0.2 ? "F4C660" : "647D39"
+        x, 0.06, rand() * 0.43 + (abs(x - 8) < 0.69 ? 0.17 : 0.56), 0.07, rand() * 0.16, 0.08,
+        rand() < 0.2 ? "F4C660" : "647D39"
       )
     }
     foliage(&line)
@@ -348,14 +350,18 @@ final class Landscape {
         }
         stages.append(-1)
       }
+      let rigger =
+        b.isBoathouse ? world.people.first(where: { $0.pennantWork?.phase == .rigging }) : nil
+      let flags = (b.pennants?.count ?? 0) * 2 + (rigger == nil ? 0 : 1)
       let detail = b.changes?.count ?? 0
       let signature =
-        1024 * (b.addition.map { $0.loads.count + 1 } ?? 0) + b.pieces + detail + 32
+        flags * 16384 + 1024 * (b.addition.map { $0.loads.count + 1 } ?? 0) + b.pieces + detail + 32
         * (b.deliveries?.count ?? 0)
       if stages[i] != signature {
         sites[i].childNodes.forEach { $0.removeFromParentNode() }
         if b.isBoathouse {
           sites[i].boatHouse(b)
+          sites[i].landingLine(b, raising: rigger?.pennantWork?.cloth)
         } else {
           sites[i].house(b.width, b.roof, b.pieces)
           if b.pieces >= 14 { sites[i].frontage(b.width, false) }
@@ -392,6 +398,7 @@ final class Landscape {
         stages[i] = signature
       }
       if b.isBoathouse, let boat = sites[i].childNode(withName: "skiff", recursively: false) {
+        sites[i].flutter(t, hoist: 1 - (rigger?.wait ?? 0) / 6, maker: rigger?.name)
         boat.floatSkiff(world, site: b.site)
         skiff = boat
       }
@@ -422,8 +429,16 @@ final class Landscape {
           NSValue(scnVector3: actors[i].position), forKey: "resident" + String(i))
       }
     }
-    let desired = following.map { actors[$0].position } ?? SCNVector3Zero
+    var desired = following.map { actors[$0].position } ?? SCNVector3Zero
+    if let following {
+      let person = world.people[following]
+      if person.pennantWork?.phase == .rigging || person.activity == "watching the pennants" {
+        desired.y += 0.48
+        desired.x += 0.46
+      }
+    }
     if following != tracked {
+      foregroundBranches.isHidden = following != nil
       focus = desired
       tracked = following
       if following == nil {

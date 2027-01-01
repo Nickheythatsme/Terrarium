@@ -17,7 +17,7 @@ extension World {
     return people.filter { p in
       p.name != host.name && host.friends[p.name, default: 0] >= 2 && p.slot == nil && !p.carrying
         && p.basket == nil && p.packet == nil && p.honey == nil && p.life?.promise == nil
-        && p.additionTask == nil && p.upstairs == nil && p.wait < 29
+        && p.pennantWork == nil && p.additionTask == nil && p.upstairs == nil && p.wait < 29
     }.max { weight($0) < weight($1) }
   }
 

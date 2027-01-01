@@ -85,6 +85,10 @@ extension Project {
       lines.append("Skiff journeys · " + String(sailings))
       lines += (passages ?? []).reversed().map(\.story)
     }
+    if let pennants, !pennants.isEmpty {
+      lines.append("Landing pennants · from left to right")
+      lines += pennants.map(\.story)
+    }
     lines += changes ?? []
     if let visits { lines.append("\(visits) visits for " + custom) }
     return lines.joined(separator: "\n\n")

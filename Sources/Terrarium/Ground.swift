@@ -19,7 +19,10 @@ enum Ground {
     let hill = (0.36 + 0.41 * cos(0.83 * x + 2.77) + 0.11 * sin(2.3 * x + z)) * hillside
     let edge = abs(x - channel(z)) - 0.82 - 0.19 * cos(2 * z)
     let river = fade((0.29 - edge) / 0.66) * fade((z + 3.7) / 1.7)
-    let pond = fade((z - shore(x) + 0.34) / 0.55)
+    // The moored skiff extends from z=0.67 to 3.41. Keep its slip clear
+    // while retaining solid ground along the east road and under the piers.
+    let slip = fade((z - 0.74) / 0.33) * fade((0.72 - abs(x - 8)) / 0.34)
+    let pond = max(slip, fade((z - shore(x) + 0.34) / 0.55))
     let moss =
       (0.05 * sin(x * 3.2 + z) * cos(z * 4.25) + 0.048 * sin(x * 1.95 + z * 3.1))
       * fade(abs(z - lane(x)) * 1.8)
@@ -169,6 +172,9 @@ extension Landscape {
           x + r * cos(angle), -0.245, z + 0.72 * r * sin(angle), size * (0.18 + rand() * 0.27),
           moss: rand() < 0.24)
       }
+    }
+    line.rocks.removeAll { rock in
+      abs(rock.center.x - 8) < rock.radius + 0.48 && rock.center.z > 0.65
     }
     root.addChildNode(bank.flattenedClone())
   }

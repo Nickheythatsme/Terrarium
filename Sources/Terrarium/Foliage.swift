@@ -94,7 +94,7 @@ extension Landscape {
     for _ in 0..<145 {
       let x = rand() * 21 - 10.5
       if abs(x - 4.6) < 1.48 || abs(x + 6.3) < 1.27 || abs(x + 4) < 0.61 { continue }
-      let z = Ground.shore(x) - 0.4
+      let z = abs(x - 8) < 0.69 ? 0.27 : Ground.shore(x) - 0.4
       tuft(x, Ground.height(x, z) + 0.09, z, rand() * 0.22 + 0.14, true)
       if rand() < 0.28 {
         for i in 0..<6 {
@@ -105,6 +105,7 @@ extension Landscape {
       }
     }
     let grove = Node()
+    var framing = false
     let bark = SCNMaterial()
     bark.diffuse.contents = color("644538")
     bark.lightingModel = .lambert
@@ -118,7 +119,7 @@ extension Landscape {
       let n = Node(geometry: limb)
       n.simdPosition = (start + end) * 0.5
       n.simdOrientation = simd_quatf(from: P(0, 1, 0), to: simd_normalize(axis))
-      grove.addChildNode(n)
+      (framing ? foregroundBranches : grove).addChildNode(n)
     }
     // Each bough holds small fans of leaves on its outer, sunlit face.
     let cores = ["1F3E3C", "294D40", "304F45"].map { tint in
@@ -214,6 +215,7 @@ extension Landscape {
     ] {
       oak(x, z, h, w)
     }
+    framing = true
     for side in [-1.0, 1] {
       let base = P(Float(side * 8.96), -0.63, 3.72)
       let bend = base + P(Float(-side) * 0.52, 3.36, 0.16)
@@ -235,6 +237,9 @@ extension Landscape {
         }
       }
     }
+    framing = false
+    foregroundBranches = foregroundBranches.flattenedClone()
+    root.addChildNode(foregroundBranches)
     let oldSeed = seed
     for (x, z, h, w) in [
       (9.9, -11.3, 3.3, 1.12), (11.3, -11.6, 4.12, 1.48), (0.4, -12.8, 4.53, 1.41),

@@ -689,3 +689,56 @@ func testConversations() throws {
   print("Conversations", seen.sorted(), saved.bakery!.rememberedLunch!)
 }
 try testConversations()
+
+func testPennants() throws {
+  var town = World(seed: 1)
+  town.give("blue pigment")
+  var phases = Set<String>()
+  var trips = [Passage]()
+  var completed = [Pennant]()
+  for _ in 0..<180000 {
+    let trip = town.crossing
+    town.tick(0.2)
+    guard let house = town.projects.first(where: { $0.isBoathouse }) else { continue }
+    if trip?.companion != nil && trip?.launch != nil && town.crossing == nil {
+      trips.append(house.passages!.last!)
+    }
+    let workers = town.people.filter { $0.pennantWork != nil }
+    precondition(workers.count <= 1)
+    if let person = workers.first, let task = person.pennantWork {
+      precondition(task.trip.guest == person.name && trips.contains(task.trip))
+      precondition(!completed.contains(where: { $0.maker == person.name }))
+      precondition(person.carrying == (task.phase == .carrying))
+      precondition((person.load == "pennant") == person.carrying)
+      if task.phase == .rigging {
+        precondition(person.position == person.destination && task.cloth?.raised == nil)
+      }
+      if phases.insert(task.phase.rawValue).inserted {
+        town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+        let restored = town.people.first(where: { $0.name == person.name })!.pennantWork!
+        precondition(
+          restored.trip == task.trip && restored.phase == task.phase && restored.cloth == task.cloth
+        )
+      }
+    }
+    if let flags = house.pennants, flags.count > completed.count {
+      let flag = flags.last!
+      precondition(flags.dropLast().elementsEqual(completed) && flag.raised == town.day)
+      let maker = town.people.first(where: { $0.name == flag.maker })!
+      precondition(maker.activity == "watching the pennants" && maker.position.z == 1.93)
+      precondition(
+        flag.field == maker.coat
+          && flag.edging == town.people.first(where: { $0.name == flag.passage.rower })!.coat)
+      precondition(trips.contains(flag.passage) && flag.passage.guest == maker.name)
+      completed = flags
+    }
+  }
+  let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+  let house = saved.projects.first(where: { $0.isBoathouse })!
+  print("Landing pennants", phases, completed.map(\.maker))
+  precondition(phases.count == 3 && completed.count >= 2 && house.pennants == completed)
+  precondition(Set(completed.map(\.maker)).count == completed.count)
+  precondition(completed.allSatisfy { house.history.contains($0.story) })
+  precondition(!house.passages!.contains(completed[0].passage))
+}
+try testPennants()

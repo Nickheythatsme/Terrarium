@@ -7,6 +7,7 @@ final class Villager {
   let body = Node(), head = Node(), load = Node(), rod = Node(), hammer = Node(), bread = Node()
   var boots = [Node]()
   var legs = [Node](), knees = [Node](), arms = [Node](), eyes = [Node]()
+  let sewing = Node()
   let mouth = Node()
   var brows = [Node]()
   let float = Node(), ring = Node()
@@ -139,6 +140,13 @@ final class Villager {
         hat.ball(-0.118 + s * 0.045, 0.053, 0.129, 0.057, 0.032, 0.028, p.coat).eulerAngles.z =
           s * 0.58
       }
+    }
+    body.addChildNode(sewing)
+    sewing.position = SCNVector3(0, 0.16, 0.242)
+    sewing.box(0, 0, 0, 0.246, 0.031, 0.148, p.coat)
+    sewing.box(0, -0.057, 0.06, 0.24, 0.114, 0.028, p.coat)
+    for i in 0...7 {
+      sewing.box(Double(i) * 0.029 - 0.102, -0.089, 0.076, 0.015, 0.007, 0.007, "F5D995")
     }
     body.addChildNode(load)
     load.position = SCNVector3(0, 0.191, 0.283)
@@ -333,7 +341,11 @@ final class Villager {
     let seatX = a.x + 0.36 * (a.x + 0.94) * spacing
     root.position = SCNVector3(seatX, rise + (fishing ? 0.024 : 0), lane)
     var turn = walking ? atan2(b.x - a.x, b.z - a.z) : 0
-    if baking {
+    if p.pennantWork?.phase == .rigging {
+      turn = 2.9
+    } else if p.activity == "watching the pennants" {
+      turn = 2.28
+    } else if baking {
       turn = Double.pi + 0.3 * sin(phase * 0.8)
     } else if fishing {
       turn = 0.88
@@ -362,7 +374,11 @@ final class Villager {
     let cargo = p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
     if let material = cargo, load.name != material {
       load.childNodes.forEach { $0.removeFromParentNode() }
-      load.cargo(material)
+      if material == "pennant", let flag = p.pennantWork?.cloth {
+        load.foldedPennant(flag.field, flag.edging)
+      } else {
+        load.cargo(material)
+      }
       load.name = material
     }
     load.isHidden = present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil
@@ -398,6 +414,19 @@ final class Villager {
       arms[j].eulerAngles.z = 0
       if baking { arms[j].eulerAngles.x = -1.64 + 0.37 * sin(phase * 3.7 + Double(j) * 0.74) }
       if tending { arms[j].eulerAngles.x = -1.48 + (j == 0 ? 0.56 : -0.33) * sin(t * 3) }
+    }
+    sewing.isHidden = p.pennantWork?.phase != .sewing || walking
+    if p.pennantWork?.phase == .rigging {
+      head.eulerAngles.x = -0.53
+      for j in 0...1 {
+        arms[j].eulerAngles.x = -2.24 + (j == 0 ? 1.0 : -1.0) * 0.64 * sin(4 * t)
+      }
+    } else if p.activity == "watching the pennants" {
+      head.eulerAngles.x = -0.56
+    } else if p.pennantWork?.phase == .sewing && !walking {
+      head.eulerAngles.x = 0.38
+      reach(0, to: SIMD3<Float>(-0.127, 0.145, 0.237))
+      reach(1, to: SIMD3<Float>(0.079, Float(0.238 + 0.063 * sin(5 * t)), 0.25))
     }
     if walking && p.activity != "rowing" && p.activity != "riding in the skiff" {
       walk(p, turn: turn, crossing: crossing)

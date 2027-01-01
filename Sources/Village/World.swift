@@ -14,6 +14,7 @@ public struct Person: Codable {
   public var destination: Point
   public var life: Life?
   public var route: [Point]?
+  public var pennantWork: PennantWork?
   public var gaitCycle: Double?
   public var activity = "wandering"
   public var wait = 0.0
@@ -37,6 +38,7 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var pennants: [Pennant]?
   public var firstShared: Passage?
   public var addition: Addition?
   public var regulars: [String: Int]?
@@ -242,6 +244,10 @@ public struct World: Codable {
       if sail(&p) { continue }
       if mill?.worker == p.name {
         advanceMillWork(&p)
+        continue
+      }
+      if p.pennantWork != nil {
+        advancePennant(&p)
         continue
       }
       if p.additionTask != nil {

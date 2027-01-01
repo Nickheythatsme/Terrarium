@@ -94,3 +94,9 @@ Run `swift run Terrarium --preview --beam` to see the first timber crossing afte
 Click either resident during a conversation to read the current line. After a full exchange, each remembers the other's favourite bread. The inspector lists learned preferences beside friends' names. The on-device model gets these personal notes, and a baker choosing a recipe for a friend can draw on them when ingredients allow. The first time the intended friend eats such a loaf, the bakery book keeps the original words and the lunch together.
 
 Use `swift run Terrarium --preview --chat` and `swift run Terrarium --preview --chat --reply` to check both sides of a conversation in the same seeded village. The lines come from authored dialogue selected by the simulation.
+
+### Pennants at the landing
+
+A passenger who remembers a shared voyage can stitch a pennant at the green, take the folded cloth over the bridge and rig it at the boathouse. Each passenger gets one place on the line. The field matches their coat and the border matches the rower's. A forked tail marks the lily beds and a point marks the mill pool. Click a pennant to read about the trip, the invitation and any saved pigment on the hull. These stories survive after the voyage falls out of the recent log.
+
+Run `swift run Terrarium --preview --pennants` for a seeded village given blue pigment and no building suggestion. Add `--stitching`, `--worker` or `--raising` to see the three stages. Use `--collection` to wait for three passengers' pennants, with `--wide` for the view from across the pond.

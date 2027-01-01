@@ -31,7 +31,8 @@ final class App: NSObject, NSApplicationDelegate {
   var selectedHive = false
   var selectedMill = false
   var selectedBakery = false
-  var selectedSite: Int?
+  var selectedPennant: String?
+  var selectedSite: Int? { didSet { selectedPennant = nil } }
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
     selectedMill = false
@@ -62,6 +63,15 @@ final class App: NSObject, NSApplicationDelegate {
         }
         if current === land.harvest.node {
           selectedSite = world.projects.firstIndex { $0.name == "Orchard Cottage" }
+          break
+        }
+        if current.parent?.name == "Landing line", let maker = current.name,
+          let i = world.projects.firstIndex(where: {
+            $0.pennants?.contains(where: { $0.maker == maker }) == true
+          })
+        {
+          selectedSite = i
+          selectedPennant = maker
           break
         }
         if let index = land.sites.firstIndex(of: current) {
@@ -155,6 +165,21 @@ final class App: NSObject, NSApplicationDelegate {
     }
     if let index = selectedSite {
       let site = world.projects[index]
+      if let maker = selectedPennant, let flag = site.pennants?.first(where: { $0.maker == maker })
+      {
+        let shape = flag.passage.turningPoint == "the lily beds" ? "swallowtail" : "pointed"
+        let colour = site.commission?.savedPaint.map {
+          "They sailed in the skiff stained with your " + $0.label + "."
+        }
+        let words = [
+          "THE LANDING   /   " + maker + "’s pennant", flag.story,
+          "The " + shape + " cut marks the route to " + flag.passage.turningPoint
+            + ". The centre matches " + maker + "’s coat, the border " + flag.passage.rower + "’s.",
+          colour, "I  Close",
+        ].compactMap { $0 }.joined(separator: "\n\n")
+        if panel.string != words { panel.string = words }
+        return
+      }
       let projects = world.people.flatMap { $0.life?.made ?? [] }.filter { $0.place == site.name }
         .sorted { $0.day < $1.day }.map(\.story)
       let garden = site.name == "Orchard Cottage" ? (world.orchard?.history ?? "") : ""
@@ -329,7 +354,8 @@ final class App: NSObject, NSApplicationDelegate {
       }
       let companions = CommandLine.arguments.contains("--companions")
       let voyage = CommandLine.arguments.contains("--voyage") || companions
-      if voyage {
+      let pennants = CommandLine.arguments.contains("--pennants")
+      if voyage || pennants {
         world = World(seed: 1)
         world.give("blue pigment")
       }
@@ -354,6 +380,35 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       for _ in 0..<ticks { world.tick(0.1) }
+      if pennants {
+        let stitching = CommandLine.arguments.contains("--stitching")
+        let carrying = CommandLine.arguments.contains("--worker")
+        let raising = CommandLine.arguments.contains("--raising")
+        let wanted = CommandLine.arguments.contains("--collection") ? 3 : 1
+        for _ in 0..<270000 {
+          world.tick(0.1)
+          let flags = world.projects.first(where: { $0.isBoathouse })?.pennants ?? []
+          if (stitching || carrying || raising) && flags.count + 1 >= wanted {
+            if let i = world.people.firstIndex(where: { p in
+              if stitching { return p.pennantWork?.phase == .sewing && p.wait < 9 }
+              if carrying {
+                return p.pennantWork?.phase == .carrying && abs(p.position.x - Bridge.centre) < 0.04
+              }
+              return p.pennantWork?.phase == .rigging && p.wait < 3
+            }) {
+              land.following = i
+              print("Pennant", world.time, world.people[i].activity, world.people[i].name)
+              break
+            }
+          } else if flags.count >= wanted {
+            if !CommandLine.arguments.contains("--wide") {
+              land.following = world.people.firstIndex(where: { $0.name == flags.last?.maker })
+            }
+            print("Pennants", world.time, flags.map(\.story))
+            break
+          }
+        }
+      }
       if CommandLine.arguments.contains("--chat") {
         for _ in 0..<30000 {
           world.tick(0.1)
@@ -477,6 +532,31 @@ final class App: NSObject, NSApplicationDelegate {
       }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      if pennants {
+        let i = world.projects.firstIndex(where: { $0.isBoathouse })!
+        let flags = world.projects[i].pennants ?? []
+        let children =
+          land.sites[i].childNode(withName: "Landing line", recursively: false)?.childNodes
+          .compactMap(\.name) ?? []
+        var expected = flags.map(\.maker)
+        if let person = world.people.first(where: { $0.pennantWork?.phase == .rigging }) {
+          expected.append(person.name)
+        }
+        precondition(children == expected)
+        if let actor = land.following, let task = world.people[actor].pennantWork {
+          let rig = land.rigs[actor]
+          switch task.phase {
+          case .sewing: precondition(!rig.sewing.isHidden && rig.load.isHidden)
+          case .carrying:
+            precondition(
+              !rig.load.isHidden && rig.load.name == "pennant" && rig.load.childNodes.count == 5)
+          case .rigging:
+            precondition(rig.load.isHidden && children.last == world.people[actor].name)
+          }
+        } else {
+          precondition(!children.isEmpty)
+        }
+      }
       if harvestWheat, let mill = world.mill, let cargo = mill.cargo,
         let actor = world.people.firstIndex(where: { $0.name == mill.worker })
       {
@@ -573,6 +653,25 @@ final class App: NSObject, NSApplicationDelegate {
           inspect(NSPoint(x: spot.x, y: spot.y))
           precondition(selectedHive && panel?.string.contains("Bram collected honey") == true)
           print("Picked hive and verified the honey record.")
+        }
+        if pennants, !world.people.contains(where: { $0.pennantWork != nil }),
+          let site = world.projects.firstIndex(where: { $0.isBoathouse }),
+          let flags = world.projects[site].pennants
+        {
+          for flag in flags {
+            let cloth = land.sites[site].childNode(withName: "Landing line", recursively: false)!
+              .childNode(withName: flag.maker, recursively: false)!
+            let projected = view.projectPoint(
+              cloth.convertPosition(SCNVector3(0, -0.12, 0), to: nil))
+            inspect(NSPoint(x: projected.x, y: projected.y))
+            precondition(
+              selectedPennant == flag.maker && panel?.string.contains(flag.story) == true)
+            if let gift = world.projects[site].commission?.savedPaint {
+              precondition(panel?.string.contains(gift.label) == true)
+            }
+            print("Picked pennant", flag.maker)
+            togglePanel()
+          }
         }
         if boat, let site = world.projects.first, site.pieces >= 14, land.following == nil {
           let pick = view.projectPoint(SCNVector3(site.site.x, 2.14, site.site.z + 1.13))

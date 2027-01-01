@@ -129,6 +129,7 @@ extension World {
       if let action = companionAction(person) { result.append(action) }
     }
     if let action = acceptanceAction(person) { result.append(action) }
+    if pennantTrip(person) != nil { result.append(PennantWork.Phase.sewing.rawValue) }
     if canMake(person) { result.append("making a keepsake") }
     return result
   }
@@ -142,7 +143,8 @@ extension World {
     let here = people.indices.filter { i in
       let p = people[i]
       return (p.life?.settled ?? 0) >= 4 && p.position.distance(p.destination) < 0.01 && p.wait > 0
-        && p.upstairs == nil && p.additionTask == nil && p.slot == nil && p.activity != "rowing"
+        && p.pennantWork == nil && p.upstairs == nil && p.additionTask == nil && p.slot == nil
+        && p.activity != "rowing"
         && p.activity != "resting" && p.activity != "riding in the skiff"
         && p.activity != "eating pie" && p.basket == nil
     }
@@ -250,6 +252,7 @@ extension World {
       }
       return true
     }
+    if startPennant(&p) { return true }
     if canMake(p) && (p.plan == "making a keepsake" || random() < 0.28),
       let name = p.nextRecipient, let other = people.first(where: { $0.name == name })
     {
