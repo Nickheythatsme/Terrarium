@@ -11,7 +11,9 @@ enum Ground {
     return bend * (1 - edge) + edge * 0.69
   }
   static func shore(_ x: Double) -> Double { 1.28 + 0.14 * cos(x * 1.9) + 0.13 * sin(x * 3.13) }
-  static func channel(_ z: Double) -> Double { 4.6 + 0.24 * sin(z * 1.25) }
+  static func channel(_ z: Double) -> Double {
+    4.6 + 0.24 * sin(z * 1.25) + 0.61 * fade((-z - 1.2) / 2.5)
+  }
   static func height(_ x: Double, _ z: Double) -> Double {
     let hillside = fade((-z - 2.8) / 3.8)
     let hill = (0.36 + 0.41 * cos(0.83 * x + 2.77) + 0.11 * sin(2.3 * x + z)) * hillside
@@ -23,7 +25,11 @@ enum Ground {
       * fade(abs(z - lane(x)) * 1.8)
     let terrace = 0.89 * fade((3 - abs(x - 0.62)) / 1.68) * fade((-z - 3.18) / 2.2)
     let east = 0.92 * fade((x - 6.2) / 1.65) * fade((-z - 1.7) / 2.15)
-    return hill + east + terrace + moss - 0.54 * max(river, pond)
+    let land = hill + east + terrace + moss - 0.54 * max(river, pond)
+    let edgeDist = abs(x - channel(z)) - streamWidth(z)
+    let cut = fade((-z - 1.1) / 0.62) * fade((0.41 - edgeDist) / 0.65)
+    let bed = shelf(z) - 0.21 + 0.44 * fade((edgeDist + 0.21) / 0.34)
+    return land * (1 - cut) + bed * cut
   }
 
   static func surface() -> SCNGeometry {
@@ -83,7 +89,7 @@ enum Ground {
         float3 delta=(pt-residents[i])*float3(2.45,4.0,3.85);
         shade*=1.0-0.69*exp(-2.1*dot(delta,delta));
       }
-      float2 walls[5]={float2(-7.58,-1.72),float2(-0.88,-2.24),float2(2.65,-2.85),float2(5.7,-4.5),float2(-3.6,-6.28)};
+      float2 walls[5]={float2(-7.58,-1.72),float2(-0.88,-2.24),float2(2.65,-2.85),float2(3.36,-5.76),float2(-3.6,-6.28)};
       float widths[5]={1.7,1.55,1.17,1.02,1.29};
       for(int i=0;i<5;i++){
         float2 d=max(abs(uv-walls[i])-float2(widths[i],1.0),float2(0.0));
@@ -104,6 +110,13 @@ extension Landscape {
       .map { hex in
         let m = SCNMaterial()
         m.diffuse.contents = color(hex)
+        m.granite()
+        m.shaderModifiers?[.geometry] = """
+          #pragma body
+          float3 v=_geometry.position.xyz;
+          float rough=0.018*sin(v.x*17+cos(v.z*13))*sin(v.y*19+v.z*21)+0.009*cos(v.x*36+v.z*18);
+          _geometry.position.xyz+=rough*_geometry.normal;
+          """
         m.lightingModel = .lambert
         return m
       }
@@ -114,8 +127,8 @@ extension Landscape {
       if moss {
         for _ in 0...3 {
           let tuft = bank.ball(
-            x + (rand() - 0.5) * size, y + 0.48 * size, z + (rand() - 0.5) * size, 0.56 * size,
-            0.31 * size, 0.45 * size, "76914B")
+            x + (rand() - 0.5) * size, y + 0.48 * size, z + (rand() - 0.5) * size, 0.44 * size,
+            0.185 * size, 0.43 * size, "76914B")
           tuft.geometry?.firstMaterial = palette[5 + Int(rand() * 3)]
         }
       }

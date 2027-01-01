@@ -151,10 +151,10 @@ final class Villager {
     let stride = walking ? sin(phase * 9) : 0
     let falloff = a.z < 0 ? 1.0 : 1.0 / 2.38
     let lane = a.z + Ground.lane(a.x) * max(0, 1 - abs(a.z) * (a.x > 5.97 ? falloff : 1.0))
-    let crossing = abs(a.x - 4.6) < 1.5 && abs(a.z) < 0.5
+    let crossing = abs(a.x - Bridge.centre) < Bridge.reach && abs(a.z) < 0.5
     let rise =
       crossing
-      ? max(0, 1.12 * sqrt(max(0, 1 - pow((a.x - 4.6) / 1.51, 2))) - 0.06)
+      ? Bridge.deck(a.x - Bridge.centre)
       : (a.z > 0.92 ? 0.135 : Ground.height(a.x, lane))
     let fishing = !walking && p.activity == "fishing"
     let working =

@@ -3,24 +3,29 @@ import SceneKit
 extension Node {
   func tiles(width: Double, tint: String) {
     let slate = Node()
-    let count = Int(width / 0.29)
+    let count = Int(width / 0.329)
     let size = width / Double(count)
     let shades = [tint, tint, tint, tint, tint].enumerated().map { index, hex in
       let material = SCNMaterial()
-      material.name = "shingle" + hex
+      material.name = "shingle" + String(index) + hex
       material.diffuse.contents = color(hex).blended(
         withFraction: Double(index) * 0.027, of: .white)
       material.lightingModel = .lambert
       material.grain()
+      material.emission.contents = color(hex).blended(
+        withFraction: 0.77 - Double(index) * 0.031, of: .black)
       return material
     }
     for row in 0..<6 {
       for col in 0..<count {
         let i = (row * 19 + col * 7 + row * col * 3) % 5
-        let x = (Double(col) + (row % 2 == 0 ? 0.5 : 0.26)) * size - width / 2
+        let x = (Double(col) + (row % 2 == 0 ? 0.5 : 0.12)) * size - width / 2
         let tile = slate.box(
-          x, 0.11, Double(row) * 0.28 - 0.68 + Double(i) * 0.008, size - 0.007, 0.07, 0.35, tint)
-        tile.eulerAngles.x = 0.14
+          x, 0.115 + Double(i) * 0.005, Double(row) * 0.28 - 0.68 + Double(i) * 0.011, size - 0.012,
+          0.071, 0.365, tint)
+        tile.eulerAngles.x = 0.15
+        tile.eulerAngles.y = 0.012 * Double(i - 2)
+        tile.eulerAngles.z = 0.018 * Double((row + col) % 4 - 2)
         tile.geometry?.firstMaterial = shades[i]
       }
     }
@@ -111,45 +116,6 @@ extension Landscape {
       let z = rand() * 3 + 4
       root.ball(x, -0.204, z, 0.16, 0.023, 0.17, "6C8948")
     }
-  }
-}
-
-extension Landscape {
-  func woodland() {
-    let grove = Node()
-    let greens = ["3E6857", "285248", "314E40", "638452", "546E47", "48674A"].map { c in
-      let material = SCNMaterial()
-      material.name = "canopy" + c
-      material.diffuse.contents = color(c)
-      material.lightingModel = .lambert
-      material.grain()
-      return material
-    }
-    for i in 0..<80 {
-      let x = rand() * 24 - 12
-      let z = -7.2 - rand() * 5
-      let size = rand() * 1.6 + 0.9
-      grove.add(x, size / 2, z, SCNCylinder(radius: 0.094, height: size), "594237")
-      if i % 3 == 0 {
-        for k in 0..<5 {
-          let cone = SCNCone(
-            topRadius: 0, bottomRadius: size * (0.35 - Double(k) * 0.043), height: size * 0.72)
-          cone.radialSegmentCount = 9
-          grove.add(x, size * (0.46 + Double(k) * 0.2), z, cone).geometry?.firstMaterial =
-            greens[i % 5]
-        }
-      } else {
-        for _ in 0..<17 {
-          let spread = rand() * 0.85
-          let a = rand() * Double.pi * 2
-          let clump = grove.ball(
-            x + cos(a) * spread, size - spread + rand() * 0.28, z + sin(a) * spread, 0.43, 0.52,
-            0.42, "427358")
-          clump.geometry?.firstMaterial = greens[(i + Int(rand() * 2)) % greens.count]
-        }
-      }
-    }
-    root.addChildNode(grove.flattenedClone())
   }
 }
 

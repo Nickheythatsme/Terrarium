@@ -49,15 +49,6 @@ extension Landscape {
     water.setValue(reflection.texture, forKey: "pool")
     self.water = water
   }
-  func bridge() {
-    for i in 0...24 {
-      let a = Double(i) * Double.pi / 24
-      let segment = root.add(4.6 + 1.51 * cos(a), -0.28 + 1.12 * sin(a), 0)
-      segment.eulerAngles.z = atan2(1.12 * cos(a), -1.51 * sin(a))
-      segment.box(0, -0.05, 0, 0.215, 0.26, 1.08, i % 3 == 0 ? "978875" : "BCAF95")
-      for z in [-0.55, 0.55] { segment.box(0, -0.24, z, 0.21, 0.27, 0.16, "B9AA8D") }
-    }
-  }
   func lantern(_ x: Double, _ y: Double, _ z: Double) {
     root.haze(x, y, z + 0.14, 1.6, "FF9538", 0.36)
     root.box(x, y, z, 0.16, 0.28, 0.16, "FFD487")

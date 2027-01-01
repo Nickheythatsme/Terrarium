@@ -108,7 +108,10 @@ final class Seasons {
       for mat in tagged {
         guard let key = mat.name else { continue }
         let leaf = key.hasPrefix("canopy")
-        let original = color(String(key.suffix(6)))
+        var original = color(String(key.suffix(6)))
+        if !leaf, key.count == 14, let variant = key.dropFirst(7).first?.wholeNumberValue {
+          original = original.blended(withFraction: 0.024 * Double(variant), of: .white) ?? original
+        }
         let autumn = key.last?.isNumber == true ? "C2732A" : "984D29"
         let warm =
           original.blended(withFraction: leaf ? sky.russet * 0.78 : 0, of: color(autumn))
@@ -117,7 +120,7 @@ final class Seasons {
           withFraction: sky.frost * (leaf ? 0.64 : 0.86), of: color("DBE9F3"))
       }
     }
-    scene.fogStartDistance = 29 - 8 * sky.drizzle - 4 * sky.snowfall
-    scene.fogEndDistance = 45 - 11 * sky.drizzle - 8 * sky.snowfall
+    scene.fogStartDistance = 24 - 8 * sky.drizzle - 4 * sky.snowfall
+    scene.fogEndDistance = 40 - 11 * sky.drizzle - 8 * sky.snowfall
   }
 }

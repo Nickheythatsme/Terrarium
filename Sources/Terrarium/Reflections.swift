@@ -21,9 +21,6 @@ final class Reflection {
     eye.camera?.categoryBitMask = 1
     eye.camera?.zNear = 1
     eye.camera?.zFar = 85
-    eye.camera?.fieldOfView = 25.4
-    eye.position = SCNVector3(0, -7.61, 24)
-    eye.look(at: SCNVector3(0, -0.82, 0))
     texture.wrapS = .clamp
     texture.wrapT = .clamp
     renderer.pointOfView = eye

@@ -77,7 +77,7 @@ extension Node {
         side.tiles(width: w + 0.61, tint: roof)
       }
     }
-    if step >= 12 { box(-w * 0.29, 2.5, -0.3, 0.37, 1.28, 0.4, "946153") }
+    if step >= 12 { chimney(-w * 0.29) }
     if step >= 13 {
       box(-0.55, 0.8, 0.93, 0.62, 1.25, 0.1, "425953")
       ball(-0.35, 0.8, 1, 0.05, 0.05, 0.05, "FFD487")
@@ -123,6 +123,7 @@ final class Landscape {
   private var trackedAt = 0.0
   var sites = [Node]()
   var stages = [Int]()
+  var stream: SCNMaterial?
   var spill: SCNMaterial?
   let wheel = Node()
   var seed: UInt64 = 718
@@ -136,10 +137,10 @@ final class Landscape {
     scene.fogStartDistance = 29
     scene.fogEndDistance = 45
     camera.camera = SCNCamera()
-    camera.camera?.fieldOfView = 25.4
+
     camera.camera?.wantsHDR = true
     camera.camera?.wantsExposureAdaptation = false
-    camera.camera?.bloomIntensity = 1.3
+    camera.camera?.bloomIntensity = 1.05
     camera.camera?.bloomThreshold = 0.61
     camera.camera?.bloomBlurRadius = 14
     camera.camera?.screenSpaceAmbientOcclusionIntensity = 2.2
@@ -147,8 +148,7 @@ final class Landscape {
     camera.camera?.screenSpaceAmbientOcclusionBias = 0.012
     camera.camera?.zNear = 1
     camera.camera?.zFar = 85
-    camera.position = SCNVector3(0, 7.15, 24)
-    camera.look(at: SCNVector3(0, 0.36, 0))
+    framePond()
     root.addChildNode(camera)
     // Bounce from the lamps lets faces read under broad hat brims.
     let bounce = root.add(3, 2, 9)
@@ -182,16 +182,21 @@ final class Landscape {
     pond()
     bridge()
     banks()
+    brook()
     ridges()
     for (x, z, w, c) in [
       (-7.58, -1.72, 3.4, "4F6173"), (-0.88, -2.24, 3.1, "A55037"), (2.65, -2.85, 2.34, "647847"),
-      (5.7, -4.5, 2.04, "84463C"), (-3.6, -6.28, 2.58, "596572"),
+      (3.36, -5.76, 2.04, "9F5840"), (-3.6, -6.28, 2.58, "596572"),
     ] {
       let home = root.add(x, Ground.height(x, z) - 0.035, z)
       home.eulerAngles.y = rand() * 0.38 - 0.19
       if x < -6 { home.eulerAngles.y = 0.35 }
       if z < -5 { home.scale.y = 1.14 }
-      if x > 2 { home.scale.y = x > 5 ? 0.76 : 0.9 }
+      if x > 2 { home.scale = SCNVector3(0.87, 0.85, 0.91) }
+      if x > 3 {
+        home.eulerAngles.y = -0.43
+        home.scale = SCNVector3(0.85, 0.93, 0.85)
+      }
       if w == 3.1 { home.scale.y = 1.06 }
       home.house(w, c)
       home.box(0, -0.21, 0, w, 0.54, 1.95, "787368")
@@ -203,7 +208,9 @@ final class Landscape {
       lamp.light?.attenuationEndDistance = 3.35
       lamps.append(lamp.light!)
       home.frontage(w, w == 3.1)
-      let vent = home.add(-w * 0.29, 3.24, -0.3)
+      if x < -6 { home.millGable() }
+      if w != 3.1 { home.climber(-w * 0.5 + 0.025, 1.18, height: 1.85) }
+      let vent = home.add(-w * 0.29, 3.47, -0.3)
       for _ in 0..<14 {
         let cloud = vent.haze(0, 0, 0, 1, "CCDAEB", 0.16)
         cloud.castsShadow = false
@@ -224,7 +231,7 @@ final class Landscape {
             stripe.position.x, 1.517, 1.935, 0.124, 0.082, 0.03, j % 2 == 0 ? "B34528" : "FFE5AA")
           for node in [stripe, hem] {
             node.geometry?.firstMaterial?.emission.contents = color(
-              j % 2 == 0 ? "7D3218" : "DFAC65")
+              j % 2 == 0 ? "7D3218" : "AF8B51")
           }
         }
       } else if w < 3 {
@@ -243,7 +250,7 @@ final class Landscape {
       }
     }
     plantBank()
-    woodland()
+
     fishingPier()
     spillway()
     root.box(-2.85, 0.75, -1.13, 0.08, 1.6, 0.08, "694331")
@@ -284,18 +291,30 @@ final class Landscape {
     root.addChildNode(seasons.fall)
     millrace()
   }
+  // The water plane is at -0.23. Mirror the entire composition about it.
+  private func framePond() {
+    let origin = SCNVector3(0.95, 5.55, 18.7)
+    let aim = SCNVector3(0.21, 0.61, 0)
+    camera.position = origin
+    camera.look(at: aim)
+    reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
+    reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
+    camera.camera?.fieldOfView = 31.8
+    reflection.eye.camera?.fieldOfView = 31.8
+  }
+
   func draw(_ world: World) {
     let t = world.time
     harvest.update(world)
     workshop.update(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }
     let daylight = max(0, min(1, 0.36 - 0.65 * sin(t * Double.pi / 600)))
-    skyLight.intensity = 350 + daylight * 280
+    skyLight.intensity = 475 + daylight * 155
     skyLight.color = NSColor(
-      srgbRed: 0.44 + daylight * 0.32, green: 0.65 + daylight * 0.21, blue: 1, alpha: 1)
-    sunLight.intensity = 520 + daylight * 800
+      srgbRed: 0.58 + daylight * 0.18, green: 0.74 + daylight * 0.12, blue: 1, alpha: 1)
+    sunLight.intensity = 810 + daylight * 510
     sunLight.color = NSColor(
-      srgbRed: 0.54 + daylight * 0.46, green: 0.65 + daylight * 0.18, blue: 0.95 - daylight * 0.27,
+      srgbRed: 0.78 + daylight * 0.22, green: 0.79 + daylight * 0.04, blue: 0.95 - daylight * 0.27,
       alpha: 1)
     for l in lamps { l.intensity = 80 + 1400 * (1 - daylight) }
     for (i, n) in smoke.enumerated() {
@@ -303,7 +322,7 @@ final class Landscape {
       let f = (t / 6 + Double(i % 14) / 14 + stack * 0.13).truncatingRemainder(dividingBy: 1)
       n.position.y = 1.85 * f
       n.position.x = f * f * 0.76 + sin(f * 9 + t * 0.56 + stack) * 0.14 * sqrt(f)
-      n.opacity = (0.067 + 0.019 * sin(f * 7 + t)) * (1 - f)
+      n.opacity = (0.104 + 0.019 * sin(f * 7 + t)) * (1 - f)
       n.scale = SCNVector3(0.26 + f * 0.83, 0.49 + f * 0.78, 1)
     }
     if let pose = world.boatPose {
@@ -318,6 +337,7 @@ final class Landscape {
     water.setValue(Float(t), forKey: "phase")
     water.setValue(Float(daylight), forKey: "sun")
     wheel.eulerAngles.z = -t * 0.17
+    stream?.setValue(Float(t), forKey: "flow")
     spill?.setValue(Float(t), forKey: "clockTime")
     animatePond(t, world.season == .winter ? 1 : daylight)
     for (i, p) in world.people.enumerated() {
@@ -340,9 +360,16 @@ final class Landscape {
     if following != tracked {
       focus = desired
       tracked = following
-      let zoom: CGFloat = following == nil ? 25.4 : 5.4
-      camera.camera?.fieldOfView = zoom
-      reflection.eye.camera?.fieldOfView = zoom
+      if following == nil {
+        framePond()
+      } else {
+        camera.camera?.fieldOfView = 5.4
+        reflection.eye.camera?.fieldOfView = 5.4
+        camera.position = SCNVector3(0, 7.15, 24)
+        camera.look(at: SCNVector3(0, 0.36, 0))
+        reflection.eye.position = SCNVector3(0, -7.61, 24)
+        reflection.eye.look(at: SCNVector3(0, -0.82, 0))
+      }
       reflection.nextTime = -1
     } else if following != nil {
       let blend = CGFloat(1 - exp(-6 * max(0, t - trackedAt)))
@@ -357,8 +384,10 @@ final class Landscape {
     {
       reflection.nextTime = -1
     }
-    camera.position = SCNVector3(target.x, 7.15 + target.y, 24 + target.z)
-    reflection.eye.position = SCNVector3(target.x, -7.61 - target.y, 24 + target.z)
+    if following != nil {
+      camera.position = SCNVector3(target.x, 7.15 + target.y, 24 + target.z)
+      reflection.eye.position = SCNVector3(target.x, -7.61 - target.y, 24 + target.z)
+    }
     for (i, b) in world.projects.enumerated() {
       if sites.count <= i {
         sites.append(

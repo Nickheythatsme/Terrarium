@@ -56,7 +56,10 @@ private struct Leaves {
 
 extension Landscape {
   func foliage() {
-    let tones = ["395941", "628345", "8D9F4F", "35634D", "83A661", "4B7050", "75894E", "223E39"]
+    let tones = [
+      "395941", "628345", "8D9F4F", "35634D", "83A661", "4B7050", "75894E", "223E39", "223F3D",
+      "2B534A", "416753", "527762", "69865E",
+    ]
     var batches = tones.map { _ in Leaves() }
     func tuft(_ x: Double, _ y: Double, _ z: Double, _ scale: Double, _ reeds: Bool = false) {
       for j in 0..<(reeds ? 10 : 22) {
@@ -73,13 +76,13 @@ extension Landscape {
     }
     for side in [-1.0, 1] {
       for _ in 0..<190 {
-        let x = side * (4.05 + rand() * 3.6)
-        let z = 7.2 + rand() * 3.7
-        let radius = hypot(abs(x) - 7.33, z - 9.88)
+        let x = side * (3.03 + rand() * 3.45)
+        let z = 7.38 + rand() * 3.04
+        let radius = hypot(abs(x) - 6.04, z - 10.43)
         if radius > 3.14 { continue }
-        let y = 0.48 - 0.22 * radius
+        let y = 0.55 - 0.23 * radius
         root.ball(x, y - 0.24, z, 0.4, 0.34, 0.4, "374B37")
-        tuft(x, y, z, rand() * 0.35 + 0.22, rand() < 0.5)
+        tuft(x, y, z, rand() * 0.22 + 0.16, rand() < 0.5)
         if rand() < 0.13 {
           root.ball(x, y + 0.21, z, 0.07, 0.067, 0.07, "F5DDB7")
         }
@@ -98,53 +101,128 @@ extension Landscape {
         }
       }
     }
-    // Break the silhouettes of the near woodland into overlapping crowns.
-    for _ in 0..<115 {
-      let x = rand() * 25 - 12.5
-      let z = -7 - rand() * 5
-      let y = rand() * (x < -2 ? 3.8 : 1.53) + 0.78
-      let size = 0.66 + rand() * 0.84
-      root.add(x, y * 0.5, z, SCNCylinder(radius: size * 0.122, height: y), "4E4237")
-      root.ball(x, y, z, size, size * 0.89, size, "366150")
-      for _ in 0..<15 {
-        let a = rand() * Double.pi * 2
-        let ring = rand() * 0.85
-        tuft(
-          x + cos(a) * size * ring, y + 0.82 * size * sqrt(1 - ring * ring),
-          z + sin(a) * size * ring, 0.48)
+    let grove = Node()
+    let bark = SCNMaterial()
+    bark.diffuse.contents = color("644538")
+    bark.lightingModel = .lambert
+    bark.grain()
+    typealias P = SIMD3<Float>
+    func branch(_ start: P, _ end: P, _ r: Double, _ tip: Double) {
+      let axis = end - start
+      let limb = SCNCone(topRadius: tip, bottomRadius: r, height: CGFloat(simd_length(axis)) * 1.07)
+      limb.radialSegmentCount = 8
+      limb.firstMaterial = bark
+      let n = Node(geometry: limb)
+      n.simdPosition = (start + end) * 0.5
+      n.simdOrientation = simd_quatf(from: P(0, 1, 0), to: simd_normalize(axis))
+      grove.addChildNode(n)
+    }
+    // Each bough holds small fans of leaves on its outer, sunlit face.
+    let cores = ["1F3E3C", "294D40", "304F45"].map { tint in
+      let m = SCNMaterial()
+      m.name = "canopy" + tint
+      m.diffuse.contents = color(tint)
+      m.lightingModel = .lambert
+      m.grain()
+      return m
+    }
+    func fan(_ at: P, _ size: Double, near: Bool = false) {
+      let x = Double(at.x)
+      let y = Double(at.y)
+      let z = Double(at.z)
+      let core = grove.ball(x, y, z, size * 0.79, size * 0.61, size * 0.75, "304F45")
+      core.geometry?.firstMaterial = cores[Int(rand() * 3)]
+      let tone = Int(rand() * 2)
+      for i in 0..<(near ? 85 : 43) {
+        let a = Double(i) * 2.39996
+        let v = rand() * 1.78 - 0.83
+        let d = sqrt(1 - v * v) * (0.77 + rand() * 0.23)
+        let dx = cos(a) * d
+        let dz = sin(a) * d
+        let tint = 8 + min(4, max(0, Int(1.15 + v * 1.96 + rand() * 1.4) + tone))
+        let length = size * (0.28 + rand() * 0.29)
+        batches[tint].blade(
+          x + dx * size * 0.78, y + v * size * 0.67, z + dz * size * 0.77,
+          a + rand() - 0.5, length, length * 0.38, size * (v * 0.23 - 0.14 + rand() * 0.14))
       }
     }
+    func oak(_ x: Double, _ z: Double, _ h: Double, _ w: Double) {
+      let base = P(Float(x), -0.41, Float(z))
+      let top = base + P(Float(rand() * 0.5 - 0.25), Float(h), 0)
+      let fork = base + (top - base) * 0.49 + P(Float(rand() * 0.43 - 0.215), 0, 0)
+      branch(base, fork, w * 0.195, w * 0.125)
+      branch(fork, top, w * 0.138, w * 0.052)
+      for i in 0..<6 {
+        let a = Double(i) * 2.39996 + 0.43
+        let dir = P(Float(cos(a)), 0, Float(sin(a)))
+        let reach = Float(w * (0.55 + rand() * 0.59))
+        let end = top + dir * reach + P(0, Float(w * (0.59 - rand() * 1.08)), 0)
+        let elbow = fork + (end - fork) * 0.54 + dir * 0.23
+        branch(fork, elbow, w * 0.104, w * 0.064)
+        branch(elbow, end, w * 0.067, w * 0.024)
+        fan(end, w * (0.48 + rand() * 0.27))
+        fan(end + P(Float(rand() - 0.5), Float(w * 0.34), Float(rand() - 0.5)), w * 0.43)
+      }
+      fan(top + P(0, Float(w) * 0.69, 0), w * 0.84)
+    }
+    for i in 0..<45 {
+      let x = Double(i % 15) * 2.29 - 15.7 + rand()
+      let z = -7.42 - Double(i / 15) * 2.29 - rand()
+      let hill = x < -1.8 || x > 10.3
+      oak(x, z, 1.9 + rand() * (hill ? 3.69 : 1.42), 0.97 + rand() * 0.74)
+    }
+    for (x, z, h, w) in [
+      (-7.1, -5.6, 5.25, 1.67), (-2.1, -7.75, 5.62, 1.88), (10.9, -4.7, 4.45, 1.48),
+    ] {
+      oak(x, z, h, w)
+    }
     for side in [-1.0, 1] {
-      let base = side * 9.58
-      for branch in 0..<6 {
-        let length = side < 0 ? 4.5 : 2.96
-        for j in 0..<17 {
-          let f = Double(j) / 16
-          let x = base - side * f * (length + 0.28 * sin(Double(branch)))
-          let y = 2.38 + 2.54 * sqrt(f) + Double(branch) * 0.22
-          let z = 3.7 + 0.45 * Double(branch)
-          let radius = 0.07 + 0.23 * (1 - f)
-          root.ball(x, y, z, radius * 1.4, radius * 1.41, radius, "493627")
-          if f > 0.32 {
-            for _ in 0..<4 {
-              tuft(
-                x + rand() * 0.74 - 0.37, y + rand() * 0.84 - 0.4, z + rand(), 0.35 + rand() * 0.25)
-            }
-          }
+      let base = P(Float(side * 8.96), -0.63, 3.72)
+      let bend = base + P(Float(-side) * 0.52, 3.36, 0.16)
+      let crown = bend + P(Float(-side) * 1.26, 1.36, 0.22)
+      branch(base, bend, 0.63, 0.35)
+      branch(bend, crown, 0.37, 0.19)
+      for i in 0..<7 {
+        let span = side < 0 ? 2.9 : 1.16
+        let tip =
+          crown
+          + P(
+            Float(-side * (0.32 + span * rand())), Float(0.06 + rand() * 1.36),
+            Float(rand() * 2 - 1))
+        branch(crown, tip, 0.14, 0.047)
+        for j in 0..<8 {
+          fan(
+            tip + P(Float(rand() - 0.5), Float(rand() * 0.66), Float(rand() - 0.5)),
+            0.36 + Double((i + j) % 4) * 0.108, near: true)
         }
       }
     }
-    for _ in 0..<60 {
-      let x = rand() * 20 - 10
-      let z = -5.7 - rand() * 1.5
-      let scale = 0.45 + rand() * 0.93
-      let crown = root.ball(x, 0.36, z, scale, scale, scale, "355541")
-      for i in 0..<14 {
-        let a = Double(i) * 0.45
-        tuft(x + cos(a) * scale * 0.82, scale * 0.6 + 0.38, z + scale * 0.82 * sin(a), 0.38)
-      }
-      crown.castsShadow = false
+    for i in 0..<70 {
+      let x = Float(i) * 0.32 - 11
+      if x > 4.33 && x < 6.16 { continue }
+      fan(P(x, Float(0.42 + rand() * 0.39), Float(-5.38 - rand() * 1.6)), 0.64 + rand() * 0.46)
     }
+    for j in 0..<270 {
+      let x = 6.56 + rand() * 4.87
+      let z = -2.31 - rand() * 0.59
+      let h = Ground.height(x, z)
+      tuft(x, h + 0.024, z, 0.15 + rand() * 0.29, j % 3 == 0)
+    }
+    for j in 0..<5 {
+      let x = 6.78 + Double(j) * 0.836
+      let z = -2.46
+      let h = Ground.height(x, z)
+      let post = grove.box(x, h + 0.17, z, 0.107, 0.55, 0.093, "8B6343")
+      post.eulerAngles.z = 0.137 * sin(x * 7.3)
+      if j < 4 {
+        let next = Ground.height(x + 0.836, z)
+        for dy in [0.12, 0.32] {
+          let rail = grove.box(x + 0.418, (h + next) * 0.5 + dy, z, 0.889, 0.071, 0.062, "A87848")
+          rail.eulerAngles.z = atan2(next - h, 0.836)
+        }
+      }
+    }
+    root.addChildNode(grove.flattenedClone())
     for (i, batch) in batches.enumerated() where !batch.positions.isEmpty {
       let node = Node(geometry: batch.mesh(tones[i]))
       node.castsShadow = false
