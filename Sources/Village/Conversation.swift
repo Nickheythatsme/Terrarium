@@ -16,6 +16,7 @@ public struct Conversation: Codable, Equatable {
   public let opening, reply: String
   public internal(set) var dedication: WinterLamp?
   public internal(set) var sighting: BrookNote?
+  public internal(set) var hull: HullMemory?
   public let preferences: [BreadMemory]
   public static let duration = 4.0
   public func speaker(at time: Double) -> String {
@@ -97,6 +98,10 @@ extension World {
             speaker: speaker.name, listener: listener.name, bread: speaker.favouriteBread,
             words: line(speaker), day: day))
       }
+    } else if let chat = hullTalk(p, q) {
+      people[i].life?.conversation = chat
+      people[j].life?.conversation = chat
+      return
     } else if let loaf = p.lunchLoaf, p.activity == "lunch", loaf.baker == q.name {
       first = "Is this one of yours?"
       second =
@@ -148,6 +153,18 @@ extension World {
     for i in people.indices {
       guard let chat = people[i].life?.conversation, time >= chat.started + Conversation.duration
       else { continue }
+      if let note = chat.hull,
+        let j = people.indices.first(where: { $0 != i && people[$0].life?.conversation == chat }) {
+        people[i].life?.conversation = nil
+        people[j].life?.conversation = nil
+        guard people[i].position.distance(people[j].position) < 1,
+          let index = projects.firstIndex(where: { $0.isBoathouse }), projects[index].hullMemory == nil
+        else { continue }
+        projects[index].hullMemory = note
+        for k in [i, j] { people[k].remember(note.story) }
+        record("Pond", "The blue on the skiff", note.story, [note.sailor, note.carrier])
+        continue
+      }
       if let note = chat.sighting,
         let j = people.indices.first(where: { $0 != i && people[$0].life?.conversation == chat }) {
         people[i].life?.conversation = nil

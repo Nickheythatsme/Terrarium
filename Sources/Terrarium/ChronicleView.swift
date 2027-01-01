@@ -4,6 +4,7 @@ import Village
 /// A page held open at the instant the reader arrived. New entries appear
 /// on the next opening, keeping the reader's place as the village moves.
 final class ChronicleView: NSView {
+  let landing: Bool
   private let scroll = NSScrollView()
   let page: NSTextView = ChroniclePage()
   private let ink = color("FFF2D8")
@@ -16,9 +17,10 @@ final class ChronicleView: NSView {
     return NSFont(descriptor: face, size: size) ?? base
   }
 
-  init(frame: NSRect, world: World) {
+  init(frame: NSRect, world: World, landing: Bool = false) {
+    self.landing = landing
     super.init(frame: frame)
-    autoresizingMask = [.height, .minXMargin]
+    autoresizingMask = landing ? [.height, .maxXMargin] : [.height, .minXMargin]
     wantsLayer = true
     layer?.cornerRadius = 15
     layer?.masksToBounds = true
@@ -40,9 +42,9 @@ final class ChronicleView: NSView {
       "MILLPOND    /    YEAR \(world.year + 1)", font: .systemFont(ofSize: 11, weight: .semibold),
       tone: brass, x: 23, top: 21)
     label(
-      "K   Close", font: .systemFont(ofSize: 12, weight: .medium),
+      landing ? "T   Close" : "K   Close", font: .systemFont(ofSize: 12, weight: .medium),
       tone: paper, x: bounds.width - 78, top: 20)
-    label("Village chronicle", font: Self.serif(27, weight: .medium), tone: ink, x: 22, top: 40)
+    label(landing ? "Reed Boathouse" : "Village chronicle", font: Self.serif(27, weight: .medium), tone: ink, x: 22, top: 40)
     let rule = NSView(
       frame: NSRect(x: 25, y: bounds.height - 90, width: bounds.width - 50, height: 1))
     rule.autoresizingMask = [.minYMargin, .width]
@@ -92,6 +94,28 @@ final class ChronicleView: NSView {
     }
     let small = NSFont.systemFont(ofSize: 11, weight: .semibold)
     let body = Self.serif(16)
+    if landing {
+      guard let site = world.projects.first(where: { $0.isBoathouse }) else {
+        paragraph("The empty bank", Self.serif(20, weight: .medium), ink, after: 6)
+        paragraph("If the village chooses to build a boathouse, its story will start here.", body, paper, after: 0)
+        return result
+      }
+      let print = NSTextAttachment()
+      print.image = landingPrint(site)
+      print.bounds = NSRect(x: 0, y: 0, width: 326, height: 92)
+      result.append(NSAttributedString(attachment: print))
+      paragraph("", small, brass, after: 12)
+      var previousDay: Int?
+      for chapter in world.landingStory {
+        if chapter.day != previousDay {
+          paragraph("DAY \(chapter.day)", small, brass, after: 5, tracking: 1.1)
+          previousDay = chapter.day
+        }
+        paragraph(chapter.title, Self.serif(20, weight: .medium), ink, after: 5)
+        paragraph(chapter.text, body, paper, after: 19)
+      }
+      return result
+    }
     let records = world.chronicleEntries
     if records.isEmpty {
       paragraph("The first page", Self.serif(20, weight: .medium), ink, after: 6)

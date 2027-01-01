@@ -63,6 +63,7 @@ public struct Project: Codable {
     default: return "sharing supper"
     }
   }
+  public var hullMemory: HullMemory?
   public var firstPassage: Passage?
   public var sailings: Int?
   public var passages: [Passage]?

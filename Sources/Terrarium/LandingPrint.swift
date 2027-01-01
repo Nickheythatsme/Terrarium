@@ -1,0 +1,170 @@
+import AppKit
+import Village
+
+/// A small two-ink illustration for the landing chapter. The drawing is
+/// a snapshot, just like the text on the open page.
+func landingPrint(_ site: Project) -> NSImage {
+  let stage = site.pieces
+  let blue = color("78BDD7")
+  let oak = color("D19E64")
+  let straw = color("FBE0A2")
+  let shade = color("283D40")
+  let paper = color("1E201D")
+  let roof = site.roof == "386B89" ? blue : color(site.roof).blended(withFraction: 0.39, of: straw)!
+  let strake = site.commission?.savedPaint == nil ? roof : blue
+  let fish = site.commission?.sign != nil
+  let lanterns = site.design?.eaves == .lanterns
+  return NSImage(size: NSSize(width: 326, height: 92), flipped: true) { _ in
+    typealias XY = (CGFloat, CGFloat)
+    func pen(_ ink: NSColor, _ width: CGFloat, _ points: XY...) {
+      let path = NSBezierPath()
+      path.lineCapStyle = .round
+      path.lineJoinStyle = .round
+      path.move(to: NSPoint(x: points[0].0, y: points[0].1))
+      for (x, y) in points.dropFirst() { path.line(to: NSPoint(x: x, y: y)) }
+      if width == 0 {
+        path.close()
+        ink.setFill()
+        path.fill()
+      } else {
+        ink.setStroke()
+        path.lineWidth = width
+        path.stroke()
+      }
+    }
+    func dot(_ ink: NSColor, _ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
+      ink.setFill()
+      NSBezierPath(ovalIn: NSRect(x: x-r, y: y-r, width: 2*r, height: 2*r)).fill()
+    }
+    func shine(_ x: CGFloat, _ y: CGFloat, _ ink: NSColor) {
+      for i in 0..<8 {
+        let f = CGFloat(i)
+        let mid = x + 2 * sin(f * 4)
+        let d = (9-f) * (0.42 + 0.2 * cos(f * 3))
+        pen(ink.withAlphaComponent(0.84 - 0.09*f), 1, (mid-d, y+2*f), (mid+d, y+2*f))
+      }
+    }
+
+    // Thin margins dissolve into the page.
+    dot(straw, 83, 22, 9)
+    dot(paper, 87, 19, 8)
+    for (x, y) in [(49, 24), (109, 15), (129, 28), (264, 18), (63, 37)] {
+      dot(straw, CGFloat(x), CGFloat(y), 0.8)
+    }
+    for i in 0..<51 {
+      let t = CGFloat(i)
+      let x = 12 + t * 6
+      let h = 9 + 6 * cos(0.31*t) + 5 * sin(1.3*t) + 9 * sin(t*0.67)
+      guard h > 3 else { continue }
+      for j in 0..<5 {
+        let y = 58 - h + CGFloat(j) * h * 0.19
+        let w = h * (0.066 + CGFloat(j) * 0.036)
+        pen(shade, 0, (x, y), (x-w, y+h*0.31), (x+w, y+h*0.31))
+      }
+    }
+    for i in 1..<86 {
+      let t = CGFloat(i)
+      let x = 16 + 3.42*t
+      let y = 60 + (10 + 9 * sin(t*1.94)) * sin(t * .pi / 86)
+      pen(blue.withAlphaComponent(0.34), 0.68, (x-4, y), (x+7+5*cos(t), y))
+    }
+    shine(81, 60, straw)
+
+    // The gable faces the water, the right eave recedes towards the trees.
+    if stage >= 1 {
+      for x: CGFloat in [159, 174, 215, 230] {
+        pen(oak, 3, (x, 62), (x, 72))
+        pen(straw, 0.75, (x-1, 62), (x-1, 70))
+      }
+    }
+    if stage >= 2 {
+      pen(paper, 0, (152, 68), (177, 57), (254, 57), (226, 68))
+      for y: CGFloat in [60, 63, 66, 68] {
+        let a = 152 + (68-y)*2
+        pen(oak, 1, (a, y), (a+75, y))
+      }
+    }
+    if stage >= 3 {
+      pen(oak, 2, (245, 57), (245, 29))
+      pen(oak, 2, (188, 57), (188, 29))
+    }
+    if stage >= 4 {
+      for x: CGFloat in [165, 222] { pen(oak, 3, (x, 63), (x, 34)) }
+    }
+    if stage >= 5 { pen(straw, 1.5, (165, 34), (222, 34), (245, 29), (188, 29)) }
+    if stage >= 6 {
+      pen(oak, 1.5, (165, 34), (194, 10), (222, 34))
+      pen(oak, 1.5, (194, 10), (217, 6), (245, 29))
+    }
+    if stage >= 8 {
+      pen(paper, 0, (166, 62), (166, 34), (194, 10), (222, 34), (222, 62))
+      for x in stride(from: 171, through: 219, by: 4) {
+        let a = CGFloat(x)
+        pen(oak.withAlphaComponent(0.38), 0.75, (a, 13 + abs(a-194)*0.79), (a, 59))
+      }
+      pen(straw, 1.7, (165, 34), (222, 34))
+    }
+    if stage >= 9 {
+      pen(shade, 0, (222, 34), (245, 29), (245, 57), (222, 63))
+      for i in 0...6 {
+        let x = CGFloat(i)*3.8
+        pen(oak, 0.75, (222+x, 34-x*0.21), (222+x, 63-x*0.26))
+      }
+    }
+    if stage >= 11 { pen(roof, 3, (159, 37), (194, 9)) }
+    if stage >= 12 {
+      pen(roof.withAlphaComponent(0.65), 0, (193, 9), (218, 5), (251, 31), (228, 37))
+      for j in 0...5 {
+        let t = CGFloat(j)
+        let x = 194 + t*6.7
+        let y = 9 + t*5.4
+        pen(roof, 1.1, (x, y), (x+24, y-4-t*0.35))
+      }
+      pen(straw, 1.35, (158, 37), (194, 8), (229, 37))
+    }
+    if stage >= 13 {
+      for x: CGFloat in [171, 216] {
+        pen(roof, 8, (x, 39), (x, 57))
+        for y: CGFloat in [40, 56] { pen(oak, 1.2, (x-4, y), (x+4, y)) }
+        if lanterns { dot(straw, x, 39, 2.35) }
+      }
+      if fish {
+        pen(oak, 5, (186, 34), (202, 34))
+        pen(paper, 0, (187, 32), (192, 34), (196, 32), (201, 34), (196, 36), (192, 34), (187, 36))
+      }
+    }
+    if stage >= 14 {
+      for (x, y, r): (CGFloat, CGFloat, CGFloat) in [(194, 23, 4), (191, 46, 8)] {
+        dot(straw, x, y, r)
+        pen(paper, 1, (x-r, y), (x+r, y))
+        pen(paper, 1, (x, y-r), (x, y+r))
+      }
+      shine(191, 69, straw)
+    }
+    if stage >= 16 {
+      pen(paper, 0, (53, 63), (67, 76), (111, 78), (128, 65), (94, 67))
+      pen(strake, 0, (54, 63), (76, 67), (110, 67), (128, 64), (118, 73), (73, 73), (61, 71))
+      pen(straw, 1.5, (53, 62), (68, 66), (97, 68), (119, 66), (129, 63))
+      pen(oak, 1.25, (53, 62), (64, 74), (82, 77), (111, 77), (121, 72), (129, 63))
+      pen(straw, 1.3, (108, 59), (81, 79))
+      pen(oak, 3, (81, 79), (74, 83))
+      pen(oak, 0.9, (61, 64), (62, 55), (68, 55), (69, 66))
+      pen(straw, 3, (65, 57), (65, 62))
+      pen(oak, 0.8, (60, 55), (65, 51), (70, 55))
+      shine(65, 76, straw)
+      shine(102, 79, strake)
+    }
+    for side: CGFloat in [-1, 1] {
+      for j in 0..<13 {
+        let t = CGFloat(j)
+        let x = 163 + side * (136 + 5*cos(4*t))
+        let y = 70 - 6*cos(t)
+        let dx = 19 * sin(t * 1.9)
+        let h = 15 + 11*cos(t*1.6)
+        pen(oak, 0.82, (x, y), (x+dx*0.3, y-h*0.6), (x+dx, y-h))
+        if j % 4 == 0 { pen(straw, 2.8, (x+dx, y-h), (x+dx*1.18, y-h-4)) }
+      }
+    }
+    return true
+  }
+}

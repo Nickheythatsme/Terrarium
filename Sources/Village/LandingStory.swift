@@ -1,0 +1,97 @@
+import Foundation
+
+public struct LandingChapter: Equatable {
+  public let day: Int
+  public let title, text: String
+}
+
+extension World {
+  /// Reconstruct the landing from the snapshots that outlive the rolling logs.
+  /// A later parcel, friendship or catch cannot change the founding story.
+  public var landingStory: [LandingChapter] {
+    guard let site = projects.first(where: { $0.isBoathouse }) else { return [] }
+    var chapters = [LandingChapter]()
+    func add(_ day: Int, _ title: String, _ text: String) {
+      chapters.append(LandingChapter(day: day, title: title, text: text))
+    }
+
+    if let plan = site.commission {
+      let saved = plan.savedPaint
+      if let gift = saved ?? plan.parcel, gift.item == "blue pigment" {
+        let pigment = gift.day == nil ? "Your blue pigment" : "The blue pigment in your parcel \(gift.serial)"
+        if let source = plan.paintSource, saved != nil {
+          add(gift.day ?? plan.day, "A little blue left over",
+              "\(pigment) came to Millpond. It coloured the roof of \(source), with enough left at the timber yard for a skiff.")
+        } else if saved == nil {
+          let use = site.pieces >= 12 ? "coloured" : "was set aside for"
+          add(gift.day ?? plan.day, "Blue over the water",
+              "\(pigment) came to Millpond. It \(use) the roof of Reed Boathouse.")
+        }
+      }
+
+      if let sign = plan.sign {
+        add(1 + Int(sign.encounter.time / 1200), "A trout called \(sign.name)", sign.encounter.note)
+      }
+      let title: String
+      switch plan.source {
+      case "Chosen from local activity and friendships": title = "A place for the nets"
+      case "Suggested project": title = "A suggestion takes shape"
+      case "Council design": title = "The council’s design"
+      default: title = "Plans for the landing"
+      }
+      var choice = "\(plan.sponsor) backed Reed Boathouse so the fishing crews could keep their nets under cover."
+      if plan.sessions > 0 {
+        let times = plan.sessions == 1 ? "once" : "\(plan.sessions) times"
+        choice += " By then, \(plan.sponsor) had been \(plan.interest) \(times)."
+      }
+      if let friend = plan.friend, plan.shared > 0 {
+        choice += " \(friend) shared that interest. The two had spent time together."
+      }
+      if let sign = plan.sign {
+        choice += site.pieces >= 13
+          ? " Look above the slip for \(sign.name), carved from the shutter offcuts."
+          : " \(plan.sponsor) wanted a carving of \(sign.name) above the slip."
+      }
+      add(plan.day, title, choice)
+    }
+
+    let hull = site.deliveries?.first { $0.slot == site.supplies.count - 1 }
+    if let load = hull {
+      let wood = load.material == "blue hull planks" ? "blue hull planks" : "timber for the skiff"
+      var delivery = "\(load.worker) brought the \(wood) to the landing."
+      if load.material == "blue hull planks", let paint = site.commission?.savedPaint,
+        let roof = site.commission?.paintSource
+      {
+        delivery += " The planks took their colour from the \(paint.item) left over from \(roof)."
+      }
+      add(load.day, "Wood for the skiff", delivery)
+    }
+    if let opening = site.completed {
+      let launch = hull?.installedBy.map { "\($0) launched the skiff." } ?? "The skiff was ready."
+      add(opening, "Reed Boathouse opens", launch)
+    }
+
+    if let first = site.firstPassage {
+      let passenger = first.guest.map { " with \($0)" } ?? ""
+      var story = "\(first.rower) rowed\(passenger) to \(first.turningPoint) and back."
+      if let lilies = first.lilies { story += " " + lilies }
+      add(first.day, "The first voyage", story)
+    }
+    let returns = (site.pennants ?? []).compactMap { flag in
+      flag.returnTrip.map { (flag, $0) }
+    }
+    if let (flag, trip) = returns.min(by: { $0.1.day < $1.1.day }) {
+      let friend = flag.passage.rower
+      var story = "\(friend) once took \(flag.maker) to the lily beds. This time \(flag.maker) rowed \(friend) back."
+      if let lilies = trip.lilies { story += " " + lilies }
+      story += " Look for the crossed oars above \(flag.maker)’s pennant."
+      add(trip.day, "Crossed oars", story)
+    }
+    if let note = site.hullMemory {
+      add(note.day, "The blue on the skiff",
+        "\(note.sailor) asked, “\(note.question)”\n\(note.carrier) replied, “\(note.answer)”")
+    }
+    if chapters.isEmpty { add(day, "At the landing today", site.work) }
+    return chapters.sorted { $0.day < $1.day }
+  }
+}

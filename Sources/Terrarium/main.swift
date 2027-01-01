@@ -77,12 +77,15 @@ final class App: NSObject, NSApplicationDelegate {
     chronicle = nil
   }
 
-  private func toggleChronicle() {
-    if chronicle != nil { closeChronicle(); return }
+  private func toggleChronicle(landing: Bool = false) {
+    if let current = chronicle {
+      closeChronicle()
+      if current.landing == landing { return }
+    }
     if panel != nil { togglePanel() }
-    let frame = NSRect(x: view.bounds.width - 406, y: 18, width: 388,
+    let frame = NSRect(x: landing ? 18 : view.bounds.width - 406, y: 18, width: 388,
                        height: max(145, view.bounds.height - 64))
-    let book = ChronicleView(frame: frame, world: world)
+    let book = ChronicleView(frame: frame, world: world, landing: landing)
     view.addSubview(book)
     chronicle = book
     window.makeFirstResponder(view)
@@ -288,7 +291,7 @@ final class App: NSObject, NSApplicationDelegate {
         .sorted { $0.day < $1.day }.map(\.story)
       let garden = site.name == "Orchard Cottage" ? (world.orchard?.history ?? "") : ""
       let description =
-        "MILLPOND    /    Building history" + String(repeating: "\n", count: 2) + site.history
+        "MILLPOND    /    Building history" + String(repeating: "\n", count: 2) + (site.isBoathouse ? "T  Read the boathouse story\n\n" : "") + site.history
         + (projects.isEmpty ? "" : "\n\n" + projects.joined(separator: "\n"))
         + (garden.isEmpty ? "" : "\n\nHARVEST BOOK\n\n" + garden)
         + "\n\nI  Close"
@@ -347,7 +350,7 @@ final class App: NSObject, NSApplicationDelegate {
     let hints =
       "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
     let info =
-      ([summary, detail, "K  Village chronicle"] + building + voyage + stock + orchard + residents + sites.suffix(1)
+      ([summary, detail, "K  Village chronicle    T  Boathouse story"] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
       .joined(separator: "\n\n")
     if panel.string != info { panel.string = info }
@@ -392,6 +395,7 @@ final class App: NSObject, NSApplicationDelegate {
       defer {
         if world.parcelNumber != before { sounds?.parcel() }
       }
+      if key == "t" || key == "T" { toggleChronicle(landing: true); return }
       if key == "k" || key == "K" { toggleChronicle(); return }
       if key == "\u{1b}" && chronicle != nil { closeChronicle(); return }
       switch key {
@@ -754,6 +758,26 @@ final class App: NSObject, NSApplicationDelegate {
           world.tick(0.1)
           if let launch = world.crossing?.launch, world.time - launch >= 14 { break }
         }
+      }
+      let paintTalk = CommandLine.arguments.contains("--paint-talk")
+      if paintTalk {
+        let reply = CommandLine.arguments.contains("--reply")
+        var found = false
+        for _ in 0..<160000 {
+          world.tick(0.1)
+          if let i = world.people.firstIndex(where: { person in
+            guard let chat = world.conversation(with: person), chat.hull != nil else { return false }
+            return chat.speaker(at: world.time) == person.name && (person.name == chat.second) == reply
+          }) {
+            let chat = world.conversation(with: world.people[i])!
+            for _ in 0..<7 { world.tick(0.1) }
+            print("Hull conversation", world.time, chat.first, chat.second, chat.line(at: world.time))
+            if !CommandLine.arguments.contains("--wide") { land.following = i }
+            found = true
+            break
+          }
+        }
+        precondition(found)
       }
       let fishing = CommandLine.arguments.contains("--fishing")
       if fishing {
@@ -1156,7 +1180,7 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(abs(gap - 0.85) < 0.01)
         print("Separate benches", gap)
       }
-      if voyage && !companions && ticks == 0 {
+      if voyage && !companions && ticks == 0 && !paintTalk {
         let slot = world.projects.firstIndex { $0.isBoathouse }!
         let hull = land.sites[slot].childNode(withName: "skiff", recursively: false)!
         precondition(
@@ -1164,8 +1188,21 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(hull.childNode(withName: "dyed strake", recursively: true) != nil)
         precondition(abs(hull.worldPosition.x - world.boatPose!.point.x) < 0.002)
       }
-      let reading = CommandLine.arguments.contains("--chronicle")
-      if reading {
+      let landingBook = CommandLine.arguments.contains("--story")
+      let reading = landingBook || CommandLine.arguments.contains("--chronicle")
+      if landingBook {
+        view.key?("k")
+        view.key?("t")
+        let book = chronicle!
+        precondition(book.landing && window.firstResponder === view)
+        let chapters = world.landingStory
+        precondition(chapters.allSatisfy { book.page.string.contains($0.text) })
+        precondition(!chapters.isEmpty || book.page.string.contains("empty bank"))
+        if CommandLine.arguments.contains("--last-page") {
+          book.page.scrollToEndOfDocument(nil)
+        }
+        print("Landing book", chapters.map { $0.title })
+      } else if reading {
         view.key?("k")
         let book = chronicle!
         precondition(window.firstResponder === view)
@@ -1200,7 +1237,7 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(land.reflection.failed == 0 && land.reflection.displayed > 3)
         }
         updateSubtitle()
-        if thanks || tip { precondition(!subtitle.isHidden) }
+        if thanks || tip || (paintTalk && !reading && land.following != nil) { precondition(!subtitle.isHidden) }
         let scene = view.snapshot()
         var snapshot = scene
         if let book = reading ? (chronicle as NSView?) : (subtitle.isHidden ? nil : subtitle) {
@@ -1213,7 +1250,7 @@ final class App: NSObject, NSApplicationDelegate {
           rep.draw(in: book.frame)
           combined.unlockFocus()
           snapshot = combined
-          if reading { view.key?("k") }
+          if reading { view.key?(landingBook ? "t" : "k") }
           precondition(chronicle == nil)
         }
         let frame = NSBitmapImageRep(data: snapshot.tiffRepresentation!)!
@@ -1511,6 +1548,14 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
         outing.options(for: guest).contains(reply.action)
       else { exit(6) }
       print("Invitation for", guest.name, "· model chose", reply.action)
+      for _ in 0..<60000 {
+        if outing.projects.contains(where: { $0.hullMemory != nil }) { break }
+        outing.tick(0.1)
+      }
+      guard let witness = outing.people.first(where: { outing.hullMemory(for: $0) != nil }),
+        let thought = try await deliberate(outing, person: witness),
+        outing.options(for: witness).contains(thought.action) else { exit(11) }
+      print("After remembering the hull paint", witness.name, "chose", thought.action)
       var brook = World(seed: 2)
       brook.give("blue pigment")
       var heard = false

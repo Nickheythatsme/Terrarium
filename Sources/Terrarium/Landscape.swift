@@ -610,6 +610,12 @@ final class Landscape {
         desired.x += 0.46
       }
     }
+    let fishingPair = following.map { i in
+      let angler = world.people[i]
+      guard angler.cast != nil, let talk = world.conversation(with: angler) else { return false }
+      let other = talk.first == angler.name ? talk.second : talk.first
+      return world.people.contains { $0.name == other && $0.cast != nil }
+    } ?? false
     let roofing = following.map { i in
       guard let site = world.projects.last, let job = site.installation else { return false }
       return job.worker == world.people[i].name && site.supplies[job.slot] == "shingles"
@@ -716,7 +722,7 @@ final class Landscape {
     trackedAt = t
     let target = focus
 
-    if following != nil && !crafting && !watching && !roofing {
+    if following != nil && !crafting && !watching && !roofing && !fishingPair {
       // Look over the wheel as we enter the wood yard. Keep the pair in frame
       // and clip the near side of the mill, which sits between us and the logs.
       let approach = max(0, min(1, (-target.x - 4.5) / 2.2))
@@ -741,11 +747,12 @@ final class Landscape {
       let orchard = watchBuild && world.projects.last?.name == "Orchard Cottage"
       camera.camera?.zNear = orchard ? 8.4 : viewMode == .brook ? 4.07 : 1
     }
-    if crafting || watching || roofing {
-      let eye = roofing ? SCNVector3(target.x - 1.71, target.y + 1.31, target.z + 2.64)
+    if crafting || watching || roofing || fishingPair {
+      let eye = fishingPair ? SCNVector3(target.x + 2.06, target.y + 1.43, target.z + 2.61)
+        : roofing ? SCNVector3(target.x - 1.71, target.y + 1.31, target.z + 2.64)
         : watching ? SCNVector3(5.20, 1.51, -1.86)
         : SCNVector3(target.x - 2.83, target.y + 1.55, target.z + 2.69)
-      camera.camera?.zNear = roofing ? 2.3 : watching ? 0.3 : 3.22
+      camera.camera?.zNear = fishingPair ? 0.3 : roofing ? 2.3 : watching ? 0.3 : 3.22
       if abs(eye.z - camera.position.z) > 0.01 { reflection.nextTime = -1 }
       camera.position = eye
       camera.look(at: SCNVector3(target.x, target.y + 0.45, target.z), up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
@@ -759,7 +766,7 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : 10
+      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position
