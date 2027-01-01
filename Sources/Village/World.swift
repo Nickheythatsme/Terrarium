@@ -257,6 +257,7 @@ public struct World: Codable {
             p.lunchStarted = nil
             p.lunchLoaf = nil
           }
+          if p.activity != Self.fireflyAction { p.life?.fireflyVisit = nil }
           p.life!.settled = 0
           if p.slot != nil || p.activity == "building" {
             p.life!.intention = "Helping with " + (projects.last?.name ?? "construction")
@@ -283,6 +284,7 @@ public struct World: Codable {
       if p.life?.benchSeat != nil && p.life?.benchSeat?.arrived == nil {
         p.life?.benchSeat?.arrived = time
       }
+      if p.activity == Self.fireflyAction && p.wait > 0 { watchFlowers(&p) }
       if p.activity == Self.brookAction { observeBrook(&p) }
       if p.activity == "fishing" { angle(&p) }
       serveLunch(&p)

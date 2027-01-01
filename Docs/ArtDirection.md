@@ -49,3 +49,9 @@ Run the lodge rehearsal above with `--plates`, then add `--reunion` to wait for 
 Run `swift run Terrarium --preview --voyage --bow` to follow the first voyage. The only intervention in this rehearsal is a parcel of blue pigment. Add `--logbook` to pick the carving and check its account against the visible leaf count, or `--moored` to inspect it between the dock piles. The lantern needs a warm core with the brass guard legible against it. Grain should follow the hull through the turn. Keep the horizon steady while the stem rises and falls.
 
 Check the moving reflections with `--voyage --bow --timed`, then compare the scale of the skiff and oars in `--voyage --wide` against the pier and waterwheel. Recheck the original pond at dusk with `--fishing --waiting --wide`.
+
+### Light on the bank
+
+At dusk, look for the fork of the alder on the left and an open gap above the mill chimney. The mill wall should meet the water behind the wheel, with ivy hanging over the stone cap. Keep the warm pier lantern distinct from the falling water and the red and ivory float legible against the dark pond. Compare the low opening view with the later landing using `--landing-pan`.
+
+Fireflies use the same village clock and flower beds as the gardeners. Compare `--fireflies --call` with `--fireflies`. The observer’s eyes should move from the gold flash to the answering green light. Keep the observer off the timber lane and the two flashes separate. Check daytime, rain and winter with `--seconds 900`, `--seconds 1600` and `--seconds 3900`.

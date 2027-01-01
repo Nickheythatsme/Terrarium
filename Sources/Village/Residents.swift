@@ -13,6 +13,8 @@ public struct Keepsake: Codable, Equatable {
 }
 
 public struct Life: Codable {
+  public var fireflyVisit: FireflyVisit?
+  public var evening: EveningNote?
   public var lastDarter: BrookNote?
   public var brookTip: BrookNote?
   public var benchSeat: BenchSeat?
@@ -127,6 +129,7 @@ extension World {
     if season == .winter { result += lampChoices(person).map(\.action) }
     if let lamp = thanksVisit(person) { result.append(lamp.thanksAction) }
     if shelfIdea(person) != nil { result.append(NestShelf.action) }
+    if canWatchFireflies(person) { result.append(Self.fireflyAction) }
     if canWatch(person) { result.append(Self.brookAction) }
     if benchChoice(person) != nil { result.append(Self.benchAction) }
     if let task = millWork(for: person) { result.append(task.rawValue) }
@@ -278,6 +281,7 @@ extension World {
     if startPennant(&p) { return true }
     if startShelf(&p) { return true }
     if p.plan == NestShelf.action { p.plan = nil }
+    if visitFlowers(&p) { return true }
     if visitBrook(&p) { return true }
     if canMake(p) && (p.plan == "making a keepsake" || random() < 0.28),
       let name = p.nextRecipient, let other = people.first(where: { $0.name == name })

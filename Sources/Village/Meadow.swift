@@ -6,6 +6,7 @@ public struct FlowerBed: Codable {
   public let laid: Double
   public let gardener: String?
   public let seeds: Parcel?
+  public var evening: EveningNote?
   public var visits = 0
   public func bloom(at time: Double) -> Double {
     let age = max(0, time - laid)
@@ -76,6 +77,7 @@ public struct Meadow: Codable {
     let patches = beds.map { bed in
       bed.variety.capitalized + " · " + String(bed.visits) + " visits"
         + (bed.gardener.map { " · sown by " + $0 } ?? "")
+        + (bed.evening.map { "\n" + $0.story } ?? "")
     }
     return ([activity, comb] + seeds + patches + harvested.suffix(4).reversed().map(\.note)).joined(
       separator: "\n\n")

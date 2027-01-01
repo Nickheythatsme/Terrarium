@@ -523,6 +523,23 @@ final class Villager {
 
 extension Villager {
   /// Follow the actual flight, including the return to a reed during rain.
+  func watchLight(_ light: Firefly, over bed: FlowerBed, remaining: Double) {
+    let attention = Ground.fade((22 - remaining) / 1.4) * Ground.fade(remaining / 1.6)
+    let weight = Ground.fade(light.glow / 0.72)
+    let x = bed.place.x + (light.point.x - bed.place.x) * weight
+    let z = bed.place.z + (light.point.z - bed.place.z) * weight
+    let height = 0.65 + (light.height - 0.65) * weight
+    let lean = (0.08 + 0.12 * weight) * attention
+    let facing = atan2(bed.place.x - root.position.x, bed.place.z - root.position.z)
+    root.eulerAngles.y = facing * 0.85
+    body.eulerAngles.x = lean
+    let pos = head.worldPosition
+    head.eulerAngles.y = max(-0.63, min(0.63, atan2(x - pos.x, z - pos.z) - root.eulerAngles.y)) * attention
+    head.eulerAngles.x = (atan2(pos.y - height, hypot(x - pos.x, z - pos.z)) - lean) * attention
+    head.eulerAngles.z = (light.answering ? -0.09 : 0.09) * attention * weight
+    for arm in arms { arm.eulerAngles.x = -lean }
+  }
+
   func watch(_ dragonfly: Node, time: Double, remaining: Double) {
     let focus = Ground.fade((26 - remaining) / 1.2) * Ground.fade(remaining / 1.2)
     let to = dragonfly.worldPosition

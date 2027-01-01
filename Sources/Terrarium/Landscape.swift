@@ -381,6 +381,7 @@ final class Landscape {
     lantern(-2.85, 1.32, -1.05, reflectionKey: "pathLamp")
     bridgeRail()
     installWheel()
+    root.millAbutment()
     root.addChildNode(wheat.node)
 
     for _ in 0..<110 {
@@ -409,14 +410,14 @@ final class Landscape {
   private var landingFrame = 0.0
   private func framePond() {
     let u = landingFrame
-    let origin = SCNVector3(1.66 + 1.94 * u, 4.24 + 0.33 * u, 13.98 + 1.93 * u)
-    let aim = SCNVector3(-0.27 + 0.93 * u, 0.58, 0)
+    let origin = SCNVector3(1.94 + 1.66 * u, 3.68 + 0.89 * u, 14.5 + 1.41 * u)
+    let aim = SCNVector3(-0.45 + 1.11 * u, 0.39 + 0.19 * u, 0)
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
     reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
-    camera.camera?.fieldOfView = 42.5 - 0.4 * u
-    reflection.eye.camera?.fieldOfView = 42.5 - 0.4 * u
+    camera.camera?.fieldOfView = 40.5 + 1.6 * u
+    reflection.eye.camera?.fieldOfView = 40.5 + 1.6 * u
   }
 
   func draw(_ world: World) {
@@ -482,7 +483,8 @@ final class Landscape {
     wheel.eulerAngles.z = -t * GrainMill.angularSpeed
     stream?.setValue(Float(t), forKey: "flow")
     spill?.setValue(Float(t), forKey: "clockTime")
-    animatePond(t, world.season == .winter ? 1 : daylight)
+    let insects = world.fireflies
+    animatePond(t, insects)
     var skiff: Node?
     for (i, b) in world.projects.enumerated() {
       if sites.count <= i {
@@ -613,6 +615,12 @@ final class Landscape {
         let local = rigs[i].root.convertPosition(swallow.root.worldPosition, from: nil)
         rigs[i].head.eulerAngles.y += max(-0.69, min(0.69, atan2(local.x, local.z))) * gaze
       }
+      if let visit = p.life?.fireflyVisit, p.position.distance(p.destination) < 0.01,
+        let garden = world.meadow, garden.beds.indices.contains(visit.patch),
+        let subject = insects.filter({ $0.patch == visit.patch }).max(by: { $0.glow < $1.glow })
+      {
+        rigs[i].watchLight(subject, over: garden.beds[visit.patch], remaining: p.wait)
+      }
       if p.activity == World.brookAction && p.position.distance(World.brookPoint) < 0.001 {
         rigs[i].watch(darters.blue, time: t, remaining: p.wait)
       }
@@ -691,6 +699,14 @@ final class Landscape {
           desired.z += dz * 0.5 * pairWeight
           desired.y += ((b.y - a.y) * 0.5 + 0.105) * pairWeight
         }
+      }
+      if person.activity == World.fireflyAction, person.position.distance(person.destination) < 0.01 {
+        if let visit = person.life?.fireflyVisit, let garden = world.meadow,
+          garden.beds.indices.contains(visit.patch) {
+          desired.x += 0.45 * (garden.beds[visit.patch].place.x - desired.x)
+        }
+        desired.z += 0.10
+        desired.y += 0.08
       }
       if person.activity == World.brookAction && person.position.distance(World.brookPoint) < 0.1 {
         desired.x -= 0.35

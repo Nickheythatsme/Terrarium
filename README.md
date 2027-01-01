@@ -143,6 +143,10 @@ Run `swift run Terrarium --preview --lilies` for an actual trip at the turn, or 
 
 Press W to send wildflower seeds. In spring and summer a gardener can collect a packet from the hive and sow it along the bank. The four planted beds can be renewed after three seasons. Bees forage in mild weather and visit the orchard during blossom season. A flower counts toward the honey only when the bee returns to a comb that still has room.
 
+At dusk, look for paired flashes above the reeds and open flowers. A new bed attracts its own pair as it blooms. The gardener may step off the lane to watch, and the personal planner can suggest the same outing to a friend. The first visitor who sees both the call and the answer leaves a dated note in the hive ledger (H) and the chronicle (K). The ledger keeps it with the bed until it is replanted. Heavy rain, daylight and winter quiet the display.
+
+Run `swift run Terrarium --preview --fireflies --call` for the first flash over gifted cornflowers. Remove `--call` for the answer or add `--wide` for the bank as seen from the pond.
+
 Pollinated trees can yield up to twelve apples per basket. Three apples make a slice of pie, with any odd fruit folded into the filling. Watch the plates empty as guests arrive. Neighbours can collect leftovers from the bakery until one village day has passed since the feast opened. The orchard ledger records the growers, pickers, bee contribution and who ate the extra slices. Older baskets count as six apples each.
 
 Run `swift run Terrarium --preview --honey --slices --seconds 0` to follow the first guest and check the fruit and serving counts in the scene.

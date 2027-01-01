@@ -238,22 +238,7 @@ extension Landscape {
       wharf.add(-4.627, 0.125+h, 5.00, binding(0.158, 0.011), "503A2E")
     }
     edge.add(0, 0.254, 0, SCNCylinder(radius: 0.189, height: 0.032), "A06D3E")
-    // Brass cap, bail and thin corner straps around the lantern glass.
-    let lamp = pier.add(-4.627, 0.546, 5.00)
-    lamp.name = "Pier lantern"
-    lamp.box(0, 0, 0, 0.153, 0.252, 0.153, "FFD487")
-    for side in [-1.0, 1] {
-      lamp.box(0, side * 0.137, 0, 0.213, 0.03, 0.213, "4D352C")
-      lamp.box(0, side * 0.116, 0, 0.178, 0.012, 0.178, "CD8B45")
-      for end in [-1.0, 1] {
-        lamp.box(side * 0.077, 0, end * 0.077, 0.018, 0.255, 0.018, "68432E")
-      }
-    }
-    let cap = SCNCone(topRadius: 0.052, bottomRadius: 0.142, height: 0.073)
-    cap.radialSegmentCount = 8
-    lamp.add(0, 0.188, 0, cap, "473635")
-    lamp.add(0, 0.269, 0, binding(0.055, 0.009), "D69C5A").eulerAngles.x = .pi / 2
-    pier.haze(-4.627, 0.546, 5.14, 1.16, "FF9639", 0.36)
+    pier.pierLamp()
     let light = SCNLight()
     light.type = .omni
     light.color = color("FFAD52")
@@ -262,22 +247,7 @@ extension Landscape {
     lamps.append(light)
     // Keep the creel in front of the walker’s stopping point, clear of
     // both the lantern silhouette and the reflection of the millrace.
-    let basket = pier.add(-4.12, 0.135, 5.16)
-    basket.name = "Fishing creel"
-    basket.eulerAngles.y = 0.94
-    basket.add(0, 0.036, 0, SCNCylinder(radius: 0.138, height: 0.062), "35231B")
-    for i in 0..<14 {
-      let a = Double(i) * Double.pi / 7
-      let slat = basket.box(0.154 * sin(a), 0.151, 0.154 * cos(a), 0.068, 0.302, 0.027, woods[i % 5])
-      slat.eulerAngles.x = 0.092
-      slat.eulerAngles.y = a
-    }
-    for h in [0.041, 0.233, 0.302] {
-      basket.add(0, h, 0, binding(0.151 + 0.092 * h, 0.015), h == 0.302 ? "DEB37E" : "4E3930")
-    }
-    let bail = basket.add(0, 0.278, 0, binding(0.177, 0.012), "B58048")
-    bail.eulerAngles.x = 1.47
-    bail.scale.z = 1.22
+    pier.pierCreel()
     // A coiled mooring line tucked against the mill side of the walk.
     for i in 0..<5 {
       let k = Double(i)

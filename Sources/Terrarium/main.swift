@@ -1307,6 +1307,32 @@ final class App: NSObject, NSApplicationDelegate {
         }
         precondition(found)
       }
+      if CommandLine.arguments.contains("--fireflies") {
+        world = World(seed: 403)
+        world.give("wildflower seeds")
+        let call = CommandLine.arguments.contains("--call")
+        var witnessed = false
+        for _ in 0..<30000 {
+          world.tick(0.1)
+          guard let i = world.people.firstIndex(where: { $0.life?.fireflyVisit?.firstFlash != nil }),
+            let visit = world.people[i].life?.fireflyVisit,
+            let light = world.fireflies.first(where: { $0.patch == visit.patch && $0.answering != call }),
+            light.glow > (call ? 0.69 : 0.55)
+          else { continue }
+          if !call && world.people[i].life?.evening == nil { continue }
+          let copy = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+          precondition(copy.fireflies == world.fireflies)
+          world = copy
+          if !CommandLine.arguments.contains("--wide") { land.following = i }
+          land.draw(world)
+          let sprite = land.fireflies[light.pair * 2 + (call ? 0 : 1)]
+          precondition(!sprite.isHidden && abs(sprite.position.x - light.point.x) < 0.001)
+          print("Evening", world.time, light.glow, world.people[i].name, world.people[i].life?.evening?.story ?? "First flash")
+          witnessed = true
+          break
+        }
+        precondition(witnessed)
+      }
       let upstream = CommandLine.arguments.contains("--brook")
       if upstream {
         land.darters.checkSeasons(in: world)

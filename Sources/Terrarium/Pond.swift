@@ -1,4 +1,5 @@
 import SceneKit
+import Village
 
 extension Landscape {
   func pond() {
@@ -56,9 +57,11 @@ extension Landscape {
       float ripple=sin(39.0*z+1.6*t+1.4*sin(3.8*x+z+0.5*t)+drift+1.54*packet)
                    +0.46*sin(63*z+3*x-1.71*t+gust)+0.39*crossWave;
       float choppy=sin(7*x+3*z+t)*sin(27*z-1.7*t)+0.41*sin(91*z+4*x+t)*capillary;
-      float roughness=0.66+0.13*drift+0.15*eddy+0.39*rainfall;
+      // A sheltered stretch below the bakery holds longer, quieter reflections.
+      float breeze=smoothstep(0.45,6.6,z);
+      float roughness=0.32+0.14*breeze+0.086*drift+0.09*eddy+0.44*rainfall;
       float slope=roughness*(0.43*swell+0.39*ripple+0.26*choppy+0.34*crossWave);
-      float2 d=float2(0.0019*choppy+0.0012*ripple,0.035*slope+0.003*choppy);
+      float2 d=float2(0.0014*choppy+0.0010*ripple,0.026*slope+0.0018*choppy);
       constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
       float2 millDelta=w.xz-impact.xz;
       float millRadius=length(millDelta);
@@ -94,11 +97,11 @@ extension Landscape {
           float since=eventWave.z-float(j)*0.49;
           if(since<0.0) continue;
           float age=fmod(since,2.45);
-          float band=(r-0.069-0.276*age)/(0.013+0.55*pixelWidth);
+          float band=(r-0.069-0.276*age)/(0.009+0.37*pixelWidth);
           float amplitude=eventWave.w*smoothstep(0.0,0.19,age)*(1.0-smoothstep(0.55,2.4,age));
           float pulse=amplitude*exp2(-band*band);
           d+=delta*(pulse*band*0.027/max(0.09,r));
-          crestLight+=pulse*(0.83+0.27*choppy+0.23*swell);
+          crestLight+=pulse*(0.62+0.26*choppy+0.23*swell);
         }
       }
       if(skim.w>0.0) {
@@ -130,7 +133,7 @@ extension Landscape {
       // A facet sees a vertical strip of the opposite bank. Sample a
       // tight core for the image and a wider fan for reflected lanterns.
       float2 axis=uv+d;
-      float2 sheen=float2(0.0009*choppy,0.006+0.002*ripple);
+      float2 sheen=float2(0.0009*choppy,0.004+0.001*ripple);
       float3 mirror=pool.sample(linearSampler,axis).rgb*0.54;
       mirror+=pool.sample(linearSampler,axis-sheen).rgb*0.23;
       mirror+=pool.sample(linearSampler,axis+sheen).rgb*0.23;
@@ -146,16 +149,16 @@ extension Landscape {
       // with both red and gold in them scatter into long amber trails.
       float warm=smoothstep(0.085,0.46,mirror.r-mirror.b)*smoothstep(0.065,0.24,mirror.g);
       float falloff=1.0-0.54*nearWater;
-      col+=mirror*mix(0.43,0.94,warm)*mix(float3(0.33,0.75,1.0),float3(1.0,0.88,0.52),warm)*falloff;
+      col+=mirror*mix(0.57,0.99,warm)*mix(float3(0.46,0.81,1.0),float3(1.0,0.88,0.52),warm)*falloff;
       float3 glow=float3(0.0);
       for(int k=0;k<6;k++) {
-        float stretch=(float(k)-1.8)*0.036+0.054*slope+0.012*choppy;
+        float stretch=(float(k)-1.8)*0.029+0.032*slope+0.007*choppy;
         float2 tap=axis+float2(0.0024*sin(float(k)*2.4+choppy),stretch);
         float3 light=pool.sample(linearSampler,tap).rgb;
         float amber=smoothstep(0.23,0.7,light.r-light.b)*smoothstep(0.105,0.29,light.g);
         glow+=light*amber*(1.0-2.2*abs(stretch));
       }
-      col+=glow*float3(0.15,0.1,0.037)*falloff*max(0.0,0.61+0.46*swell+0.31*crossWave);
+      col+=glow*float3(0.15,0.1,0.037)*falloff*max(0.0,0.69+0.28*swell+0.19*crossWave);
       col+=float3(0.012,0.038,0.067)*smoothstep(0.47,1.24,slope+0.29*choppy+0.22*packet);
       // Small wave faces spread the low panes over a fan of angles.
       // Trace their half vectors in world space so a pan cannot drag the light.
@@ -173,8 +176,8 @@ extension Landscape {
         float2 tilt=float2(across/width,along/0.088);
         glint+=energy[j]*exp2(-dot(tilt,tilt))*smoothstep(0.0,1.6,-toLamp.z);
       }
-      float facet=0.34+0.43*swell+0.36*ripple+0.19*choppy+0.28*crossWave+0.21*packet;
-      col+=float3(1.0,0.381,0.076)*glint*(0.062+max(0.0,facet))*(1.0-0.89*sun)*(1.0-smoothstep(4.0,8.17,z));
+      float facet=0.42+0.27*swell+0.24*ripple+0.12*choppy+0.14*crossWave+0.17*packet;
+      col+=float3(1.0,0.381,0.076)*glint*(0.052+max(0.0,facet)*0.78)*(1.0-0.89*sun)*(1.0-smoothstep(4.0,8.17,z));
       // A shallow standing wave hugs each end pile. Reflections of the
       // low brass lamp break on these ripples below the end of the dock.
       if(abs(x+4.0)<1.68 && z>4.72 && z<7.62) {
@@ -259,12 +262,15 @@ extension Landscape {
       bead.castsShadow = false
       spray.append(bead)
     }
-    for _ in 0..<23 {
-      let lamp = root.haze(0, 0, 0, 0.17, "FFEF85", 0.55)
+    for i in 0..<24 {
+      let lamp = root.haze(0, 0, 0, 0.26, i.isMultiple(of: 2) ? "FFE876" : "CBFD80", 0)
+      lamp.constraints = [SCNBillboardConstraint()]
+      let core = lamp.haze(0, 0, 0, 0.069, "FFFFBE", 1)
+      core.renderingOrder = 9
       fireflies.append(lamp)
     }
   }
-  func animatePond(_ t: Double, _ daylight: Double) {
+  func animatePond(_ t: Double, _ insects: [Firefly]) {
     for (i, n) in spray.enumerated() {
       let k = Double(i)
       let f = (t * 1.78 + k * 0.618).truncatingRemainder(dividingBy: 1)
@@ -282,12 +288,13 @@ extension Landscape {
         n.opacity = 0.87 * (1 - f)
       }
     }
-    for (i, n) in fireflies.enumerated() {
-      let k = Double(i)
-      n.position = SCNVector3(
-        8.9 * sin(k * 1.55) + 0.37 * sin(t * 0.41 + k), 0.61 + 0.42 * cos(k * 4.1 + t * 0.57),
-        0.7 + 1.2 * sin(k * 2.77 + t * 0.24))
-      n.opacity = pow(max(0, sin(t * 1.23 + k * 2.76)), 6) * (1 - daylight) * 0.95
+    for n in fireflies { n.isHidden = true }
+    for insect in insects where insect.glow > 0.005 {
+      let n = fireflies[2 * insect.pair + (insect.answering ? 1 : 0)]
+      n.isHidden = false
+      n.position = SCNVector3(insect.point.x, insect.height, insect.point.z)
+      n.opacity = insect.glow
+      n.scale = SCNVector3(0.65 + 0.35 * insect.glow, 0.65 + 0.35 * insect.glow, 1)
     }
   }
 }

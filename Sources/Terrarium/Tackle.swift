@@ -7,7 +7,7 @@ final class Tackle {
 
   // Leave a clear approach to the end post, even during the backswing.
   static func yaw(at seat: Point) -> Double {
-    seat.z < 4.6 ? 1.49 : (seat.x < -4 ? 0.50 : 1.26)
+    seat.z < 4.6 ? 1.49 : (seat.x < -4 ? 0.68 : 1.29)
   }
   let root: Node
   private let cork = Node(), fish = Node(), tail = Node(), reel = Node()
@@ -23,17 +23,23 @@ final class Tackle {
     for part in [cork, fish, reel, leader] { root.addChildNode(part) }
     leader.geometry?.firstMaterial?.diffuse.contents = color("E1CFA8")
     leader.castsShadow = false
-    cork.ball(0, 0, 0, 0.043, 0.064, 0.043, "F2DEAD")
-    cork.ball(0, 0.031, 0, 0.044, 0.046, 0.044, "F05128")
+    let ivory = cork.ball(0, 0, 0, 0.046, 0.07, 0.046, "FFF0CC")
+    ivory.geometry?.firstMaterial?.emission.contents = color("D8BA87")
+    let scarlet = cork.ball(0, 0.049, 0, 0.045, 0.048, 0.045, "F3461F")
+    scarlet.geometry?.firstMaterial?.emission.contents = color("AE230B")
+    let band = cork.add(0, 0.031, 0, SCNTorus(ringRadius: 0.042, pipeRadius: 0.005), "FBEDD2")
+    band.geometry?.firstMaterial?.emission.contents = color("D9B887")
     cork.box(0, 0.084, 0, 0.014, 0.064, 0.014, "FEBC52")
     for i in 0..<12 {
       let radius = 0.022 - 0.00128 * Double(i)
       let segment = SCNCone(topRadius: radius - 0.00128, bottomRadius: radius, height: 1)
       segment.radialSegmentCount = 8
       cane.append(root.add(0, 0, 0, segment, i == 0 ? "693B21" : i % 3 == 1 ? "AD6634" : "D29A51"))
-      let thread = SCNCylinder(radius: 0.003, height: 1)
+      cane.last?.geometry?.firstMaterial?.emission.contents = color(i == 0 ? "341C0E" : "985623")
+      let thread = SCNCylinder(radius: 0.0036, height: 1)
       thread.radialSegmentCount = 5
       let piece = root.add(0, 0, 0, thread, "E2D5B7")
+      piece.geometry?.firstMaterial?.emission.contents = color("796747")
       piece.castsShadow = false
       line.append(piece)
     }

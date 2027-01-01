@@ -4,6 +4,10 @@ import SceneKit
 /// A close alder on the near bank. The long edge of the trunk follows the
 /// waterline out of view, with a fork reaching back over the mill silhouette.
 extension Landscape {
+  // Tune both meshes together after framing the pier. One tenth of a metre
+  // moves the fork roughly five pixels at an 840-point preview width.
+  private static let alderOffset = SCNVector3(0, 0, 0)
+
   func nearBough() {
     var tree = Alder()
     tree.grow()
@@ -53,7 +57,7 @@ extension Landscape {
     leaves.append(m)
     for node in [trunk, crown] {
       // Do not project the near tree's shadow across the distant roofs.
-      node.position = SCNVector3(0.27, -0.24, 0)
+      node.position = Self.alderOffset
       node.castsShadow = false
       node.categoryBitMask = 2
       foregroundBranches.addChildNode(node)
@@ -165,35 +169,54 @@ private struct Alder {
   }
 
   mutating func grow() {
-    let fork = V(-4.51, 4.65, 7.9)
-    let bend = V(-3.82, 4.95, 7.9)
-    let high = V(-3.24, 5.35, 7.87)
+    // The tree grows from the west bank. The long fork curls back towards
+    // the mill so the landing view sees its underside above the chimney.
+    let fork = V(-6.65, 4.03, 4.25)
+    let bend = V(-5.89, 4.41, 4.18)
+    let high = V(-4.86, 5.15, 3.95)
+    let arch = V(-3.59, 5.53, 3.10)
+    let twig = V(-2.34, 5.43, 2.94)
     limb([
-      (V(-7.21, -0.37, 7.81), 0.62), (V(-6.31, 1.92, 7.83), 0.46),
-      (V(-5.78, 2.81, 7.94), 0.39), (V(-5.45, 3.51, 7.92), 0.32),
-      (V(-5.08, 3.99, 7.91), 0.27), (V(-4.91, 4.24, 7.88), 0.26),
-      (V(-4.75, 4.45, 7.88), 0.21), (fork, 0.23), (V(-4.18, 4.8, 7.93), 0.144),
-      (bend, 0.107), (V(-3.57, 5.18, 7.86), 0.092), (high, 0.074),
-      (V(-2.67, 5.48, 7.87), 0.054), (V(-2.11, 5.53, 7.88), 0.012),
+      (V(-9.68, -0.58, 4.22), 0.76), (V(-9.21, 1.13, 4.18), 0.58),
+      (V(-8.44, 2.17, 4.18), 0.48), (V(-7.71, 2.94, 4.17), 0.44),
+      (V(-7.27, 3.46, 4.18), 0.39), (V(-7.02, 3.73, 4.25), 0.38),
+      (fork, 0.35), (V(-6.19, 4.32, 4.18), 0.22), (bend, 0.18),
+      (V(-5.48, 4.57, 4.18), 0.135), (V(-5.22, 4.74, 4.18), 0.12),
+      (V(-5.01, 4.87, 4.18), 0.096), (high, 0.086),
+      (V(-4.45, 5.27, 3.76), 0.075), (V(-4.11, 5.48, 3.43), 0.063),
+      (arch, 0.058), (V(-2.96, 5.65, 2.95), 0.049), (twig, 0.029),
+      (V(-1.98, 5.39, 2.87), 0.013),
     ])
+    let upright = V(-6.46, 4.85, 4.53)
     limb([
-      (fork, 0.169), (V(-4.34, 4.99, 7.93), 0.129), (V(-4.36, 5.29, 8.04), 0.086),
-      (V(-4.53, 5.64, 8.19), 0.021),
+      (V(-6.92, 3.84, 4.22), 0.266), (V(-6.79, 4.02, 4.29), 0.216),
+      (V(-6.57, 4.43, 4.42), 0.183), (upright, 0.137), (V(-6.11, 5.50, 4.46), 0.076),
+      (V(-5.81, 5.98, 4.38), 0.024),
     ])
+    let spur = V(-5.81, 4.81, 4.24)
     limb([
-      (V(-4.78, 4.36, 7.89), 0.117), (V(-4.82, 4.95, 7.76), 0.091),
-      (V(-5.06, 5.37, 7.65), 0.066), (V(-4.97, 5.93, 7.52), 0.027),
+      (bend, 0.112), (spur, 0.084), (V(-5.86, 5.11, 4.25), 0.055),
+      (V(-5.71, 5.42, 4.11), 0.014),
     ])
-    for (x, y, z) in [
-      (-4.83, 5.03, 7.68), (-4.27, 5.3, 7.92), (-3.98, 5.39, 7.82),
-      (-3.47, 5.26, 7.88), (-3.11, 5.32, 7.76), (-2.86, 5.33, 7.97),
-      (-2.51, 5.39, 7.87), (-2.16, 5.37, 7.83), (-1.91, 5.39, 7.81),
-    ] {
-      let target = V(Float(x), Float(y), Float(z))
-      let base = target.x < -4 ? fork : target.x < -3.45 ? bend : high
+    let low = V(-5.84, 4.21, 4.03)
+    limb([(fork, 0.093), (V(-6.25, 4.13, 4.13), 0.065), (low, 0.039),
+          (V(-5.39, 4.16, 4.09), 0.009)], sides: 10)
+
+    // Leave a gap over the chimney for the smoke and a smaller pool of sky
+    // between the high sprays and the light-catching tips under the fork.
+    let clusters: [(V, V, Float)] = [
+      (upright, V(-6.98, 4.97, 4.46), 0.32), (upright, V(-6.40, 5.08, 4.27), 0.31),
+      (upright, V(-6.18, 5.06, 4.21), 0.27), (spur, V(-5.63, 5.13, 4.32), 0.29),
+      (spur, V(-5.39, 5.12, 4.21), 0.26), (low, V(-5.51, 4.20, 4.04), 0.19),
+      (high, V(-4.80, 5.15, 4.07), 0.26), (high, V(-4.45, 5.29, 3.83), 0.28),
+      (arch, V(-3.39, 5.38, 3.06), 0.28), (arch, V(-2.88, 5.44, 2.94), 0.29),
+      (twig, V(-2.55, 5.28, 2.87), 0.31), (twig, V(-2.21, 5.27, 2.82), 0.29),
+      (twig, V(-1.84, 5.22, 2.79), 0.26),
+    ]
+    for (base, target, size) in clusters {
       for _ in 0..<5 {
-        let tip = target + V(random() - 0.5, random() - 0.5, random() - 0.5) * V(0.45, 0.28, 0.56)
-        spray(base, tip, 0.209)
+        let tip = target + V(random() - 0.5, random() - 0.5, random() - 0.5) * V(0.49, 0.29, 0.53)
+        spray(base, tip, size)
       }
     }
   }
