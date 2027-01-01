@@ -15,6 +15,7 @@ public struct Person: Codable {
   public var life: Life?
   public var route: [Point]?
   public var lampWork: LampWork?
+  public var shelfTask: ShelfTask?
   public var pennantWork: PennantWork?
   public var cast: FishingCast?
   public var gaitCycle: Double?
@@ -44,6 +45,7 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var shelf: NestShelf?
   public var pennants: [Pennant]?
   public var firstShared: Passage?
   public var addition: Addition?
@@ -254,7 +256,7 @@ public struct World: Codable {
           p.life!.settled = 0
           if p.slot != nil || p.activity == "building" {
             p.life!.intention = "Helping with " + (projects.last?.name ?? "construction")
-          } else if p.additionTask == nil && p.upstairs == nil
+          } else if p.additionTask == nil && p.shelfTask == nil && p.upstairs == nil
             && p.life!.intention == people[i].life?.intention && p.life!.promise == nil
           {
             p.life!.intention = p.activity.capitalized
@@ -297,6 +299,7 @@ public struct World: Codable {
         advanceLamp(&p)
         continue
       }
+      if let task = p.shelfTask { advanceShelf(&p, task: task); continue }
       if p.pennantWork != nil {
         advancePennant(&p)
         continue
@@ -414,6 +417,7 @@ public struct World: Codable {
       p.wait = 8 + random() * 22
     }
     if Int(time) != previousSecond { rememberBench() }
+    if let shelf = projects.first(where: { $0.isBoathouse })?.shelf, shelf.stage < 5 { buildNest() }
     if crossing?.invited != nil { advanceSharedTrip() }
     advanceBridgeSteps(dt)
   }

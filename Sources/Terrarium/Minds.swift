@@ -41,6 +41,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.hullMemory(for: p) ?? "")
       \(village.brookContext(p) ?? "")
       \(village.swallowContext(p) ?? "")
+      \(village.shelfIdea(p).map { "You could spend your break " + NestShelf.action + " at the boathouse with hazel from the yard. " + $0.note } ?? "")
       \(village.benchContext(p) ?? "")
       \(village.lilyOuting.map { "The flowers are open now. You can " + $0 + " if the skiff is free and you know the route." } ?? "")
       \(village.lightTheme.map { "The winter theme is to " + $0 + ". If you want to join in, choose a dedication based on its memory." } ?? "")

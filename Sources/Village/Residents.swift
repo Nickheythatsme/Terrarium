@@ -126,6 +126,7 @@ extension World {
     var result = options + ["resting", "lunch"]
     if season == .winter { result += lampChoices(person).map(\.action) }
     if let lamp = thanksVisit(person) { result.append(lamp.thanksAction) }
+    if shelfIdea(person) != nil { result.append(NestShelf.action) }
     if canWatch(person) { result.append(Self.brookAction) }
     if benchChoice(person) != nil { result.append(Self.benchAction) }
     if let task = millWork(for: person) { result.append(task.rawValue) }
@@ -157,7 +158,7 @@ extension World {
     let here = people.indices.filter { i in
       let p = people[i]
       return (p.life?.settled ?? 0) >= 4 && p.position.distance(p.destination) < 0.01 && p.wait > 0
-        && p.cutting == nil && p.pennantWork == nil && p.upstairs == nil && p.additionTask == nil
+        && p.cutting == nil && p.pennantWork == nil && p.upstairs == nil && p.additionTask == nil && p.shelfTask == nil
         && p.slot == nil
         && p.activity != "rowing"
         && p.activity != "resting" && p.activity != "riding in the skiff"
@@ -275,6 +276,8 @@ extension World {
     if season == .winter && startLamp(&p) { return true }
     if inviteBack(&p) { return true }
     if startPennant(&p) { return true }
+    if startShelf(&p) { return true }
+    if p.plan == NestShelf.action { p.plan = nil }
     if visitBrook(&p) { return true }
     if canMake(p) && (p.plan == "making a keepsake" || random() < 0.28),
       let name = p.nextRecipient, let other = people.first(where: { $0.name == name })
@@ -307,7 +310,7 @@ extension World {
         if let visit { return other.name == visit.maker }
         return other.name != p.name && other.activity != "resting"
           && other.position.distance(other.destination) < 0.01 && other.wait > dist / 0.92 + 6
-          && other.cutting == nil && other.upstairs == nil && other.additionTask == nil
+          && other.cutting == nil && other.upstairs == nil && other.additionTask == nil && other.shelfTask == nil
           && other.slot == nil
           && abs(other.position.z) < 0.95
       }

@@ -21,7 +21,7 @@ extension World {
     p.name != host.name && host.friends[p.name, default: 0] >= 2 && p.cutting == nil
       && p.slot == nil && !p.carrying
       && p.basket == nil && p.packet == nil && p.honey == nil && p.life?.promise == nil
-      && p.pennantWork == nil && p.additionTask == nil && p.upstairs == nil && p.wait < 29
+      && p.pennantWork == nil && p.additionTask == nil && p.shelfTask == nil && p.upstairs == nil && p.wait < 29
   }
 
   public func companionAction(_ p: Person) -> String? {

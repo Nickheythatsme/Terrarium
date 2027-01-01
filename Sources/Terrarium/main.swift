@@ -494,6 +494,11 @@ final class App: NSObject, NSApplicationDelegate {
             if panel != nil { land.pinnedBuild = selectedSite }
           }
         }
+      case "e":
+        if world.projects.contains(where: { $0.shelf != nil }) || world.people.contains(where: { $0.shelfTask?.phase == .fitting }) {
+          land.following = nil
+          land.viewMode = land.viewMode == .nest ? .pond : .nest
+        }
       case "l":
         if world.projects.contains(where: { $0.isBoathouse }) {
           land.following = nil
@@ -1133,6 +1138,34 @@ final class App: NSObject, NSApplicationDelegate {
         print(world.projects.first { $0.isBoathouse }?.history ?? "Not yet built")
         print("Boat", world.crossing?.rower ?? "moored", world.boatPose?.point as Any)
       }
+      if CommandLine.arguments.contains("--nest") {
+        let args = Set(CommandLine.arguments)
+        world = World(seed: world.landscapeSeed ?? 403)
+        world.give("blue pigment")
+        var found = false
+        for _ in 0..<240000 {
+          world.tick(0.1)
+          if args.contains("--boards") {
+            guard let i = world.people.firstIndex(where: { $0.shelfTask?.phase == .carrying && abs($0.position.x - Bridge.centre) < 0.1 }) else { continue }
+            land.following = i
+          } else if args.contains("--braces") {
+            guard world.people.contains(where: { $0.shelfTask?.phase == .fitting && $0.wait < 7 }) else { continue }
+            view.key?("e"); precondition(land.viewMode == .nest)
+          } else {
+            guard let site = world.projects.first(where: { $0.shelf != nil }), let shelf = site.shelf,
+              let visit = world.swallowVisit, visit.shelf,
+              args.contains("--mud") ? (shelf.stage == 3 && visit.elapsed > 8 && visit.elapsed < 9) :
+                (shelf.stage == 5 && visit.elapsed > 13 && visit.elapsed < 14)
+            else { continue }
+            print(shelf.history)
+            if !args.contains("--wide") { view.key?("e"); precondition(land.viewMode == .nest) }
+          }
+          print("Nest preview", world.time)
+          found = true
+          break
+        }
+        precondition(found)
+      }
       if CommandLine.arguments.contains("--swallow-talk") {
         var heard = false
         for _ in 0..<96000 {
@@ -1573,6 +1606,7 @@ final class App: NSObject, NSApplicationDelegate {
       case .bench: focus = World.benchPoint
       case .lilies: focus = LilyBed.beds[0].centre
       case .building: focus = land.buildingIndex(in: world).map { world.projects[$0].site }
+      case .nest: focus = world.projects.first(where: { $0.isBoathouse })?.shelfPost
       case .landing: focus = Point(8, 1)
       }
       sounds?.update(world, focus: focus, following: land.following, speed: speed,

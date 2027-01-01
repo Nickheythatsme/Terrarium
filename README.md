@@ -101,6 +101,10 @@ In spring and summer a barn swallow sometimes comes down the brook in fair weath
 
 Run `swift run Terrarium --preview --swallow` to see an actual sighting. Add `--brook` to see the flight past the falls or `--skim` for the low pass. Use `--preview --swallow-talk` to find a conversation that follows a sighting.
 
+After the loft is finished, a neighbour who heard the story may take hazel from the yard, carry the boards across the bridge and fit a shelf at the boathouse. Press E while the neighbour fits it or any time afterwards to watch the ledge. The swallow builds a mud cup and lines it over three separate visits. Press E again or Esc to return to the pond.
+
+Run `swift run Terrarium --preview --nest` to follow a village given blue pigment through to its first completed nest. Add `--boards`, `--braces`, `--mud` or `--wide` for other stages and views.
+
 The pond view starts close to the fishing pier. As the village begins the boathouse, the camera eases east over 48 seconds of village time to include the landing and the outward stroke of the oars. Pause freezes that movement. Reopening a village with a boathouse project starts at the wider view. Follow and detail views keep their own framing.
 
 Run `swift run Terrarium --preview --landing-pan` to follow a village given blue pigment without requesting a building. This checks the camera and reflected image during the transition, verifies the composition after reopening and renders the new site 200 seconds later.

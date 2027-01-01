@@ -5,6 +5,7 @@ import Foundation
 /// clock reconstruct a visit without consuming the council's random stream.
 public struct SwallowVisit: Equatable {
   public let started, elapsed, bend: Double
+  public let shelf: Bool
   public var perched: Bool { elapsed >= 7 && elapsed < 20 }
 }
 
@@ -32,12 +33,14 @@ extension World {
       forecast.time = start + offset
       if forecast.weather.drizzle > 0.14 { return nil }
     }
-    return SwallowVisit(started: start, elapsed: elapsed, bend: cos(phase * 2.1))
+    let ledge = projects.first(where: { $0.isBoathouse })?.shelf
+    let alternate = slot % 3 != 0 && (ledge?.fitted ?? .infinity) < start
+    return SwallowVisit(started: start, elapsed: elapsed, bend: cos(phase * 2.1), shelf: alternate)
   }
 
   mutating func noticeSwallow(_ angler: inout Person, cast: FishingCast) {
     guard angler.position.distance(Point(-3.308, 5.59)) < 1.7,
-      let visit = swallowVisit, visit.perched, visit.elapsed > 8,
+      let visit = swallowVisit, !visit.shelf, visit.perched, visit.elapsed > 8,
       (0.18...0.60).contains(cast.phase(at: time))
     else { return }
     var notes = fishery?.swallows ?? []

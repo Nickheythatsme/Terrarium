@@ -152,14 +152,14 @@ final class Landscape {
   private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
   private var atWorkshop = false
   var following: Int? { didSet { if following != nil { viewMode = .pond } } }
-  enum ViewMode { case pond, landing, building, bench, lilies, brook }
+  enum ViewMode { case pond, landing, building, bench, lilies, brook, nest }
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
       if viewMode != .building { pinnedBuild = nil }
       // At arm’s length the pond-wide occlusion radius darkens whole faces.
-      camera.camera?.screenSpaceAmbientOcclusionRadius = viewMode == .bench ? 0.095 : 0.32
-      camera.camera?.screenSpaceAmbientOcclusionIntensity = viewMode == .bench ? 0.76 : 1.26
+      camera.camera?.screenSpaceAmbientOcclusionRadius = (viewMode == .bench || viewMode == .nest) ? 0.095 : 0.32
+      camera.camera?.screenSpaceAmbientOcclusionIntensity = (viewMode == .bench || viewMode == .nest) ? 0.76 : 1.26
     }
   }
   var watchLanding: Bool {
@@ -433,7 +433,10 @@ final class Landscape {
     mist.update(t, daylight: daylight, weather: weather)
     darters.update(world)
     let visit = world.swallowVisit
-    swallow.update(visit, boat: world.boatPose?.point, water: water)
+    let house = world.projects.first { $0.isBoathouse }
+    let perch = visit?.shelf == true ? house.map { Swallow.Position($0.shelfPost.x, 1.12, $0.shelfPost.z) } : nil
+    swallow.update(visit, boat: world.boatPose?.point, water: water, shelf: perch,
+      delivering: (house?.shelf?.stage ?? 5) < 5)
     water.setValue(Float(weather.drizzle), forKey: "rainfall")
     let seasonTime = t.truncatingRemainder(dividingBy: 4800)
     let growth = Ground.fade((seasonTime + 48) / 110) * (1 - Ground.fade((seasonTime - 2190) / 635))
@@ -467,8 +470,11 @@ final class Landscape {
       let flags = (b.pennants?.count ?? 0) * 2 + (rigger == nil ? 0 : 1)
       let tokens = b.pennants?.reduce(0) { $0 + ($1.returnTrip == nil ? 0 : 1) } ?? 0
       let detail = b.changes?.count ?? 0
+      let fitter = b.isBoathouse ? world.people.first { $0.shelfTask?.phase == .fitting } : nil
+      let shelfStage = b.shelf?.stage ?? (fitter.map { $0.wait > 9 ? 0 : $0.wait > 3 ? 1 : 2 } ?? 0)
+      let nest = shelfStage + (fitter == nil ? 0 : 8)
       let signature =
-        tokens * 1048576 + flags * 16384 + 1024 * (b.addition.map { $0.loads.count + 1 } ?? 0) + b.pieces + detail + 32
+        nest * 16777216 + tokens * 1048576 + flags * 16384 + 1024 * (b.addition.map { $0.loads.count + 1 } ?? 0) + b.pieces + detail + 32
         * (b.deliveries?.count ?? 0)
       if stages[i] != signature {
         sites[i].childNodes.forEach { $0.removeFromParentNode() }
@@ -477,6 +483,7 @@ final class Landscape {
         if b.isBoathouse {
           sites[i].boatHouse(b)
           sites[i].landingLine(b, raising: rigger?.pennantWork?.cloth)
+          sites[i].mountShelf(b, fitter: fitter, stage: shelfStage)
         } else {
           sites[i].house(b.width, b.roof, b.pieces, style: b.design?.roof, craft: b.design?.eaves)
           if b.name == "Orchard Cottage" && b.pieces >= 11 {
@@ -561,7 +568,7 @@ final class Landscape {
         root.addChildNode(rig.root)
       }
       rigs[i].animate(p, world, i)
-      if let visit, visit.perched, let cast = p.cast,
+      if let visit, !visit.shelf, visit.perched, let cast = p.cast,
         (0.18...0.60).contains(cast.phase(at: t)), p.position.distance(Point(-3.308, 5.59)) < 1.7 {
         let gaze = Ground.fade((visit.elapsed - 7) / 0.7) * Ground.fade((20 - visit.elapsed) / 0.7)
         let local = rigs[i].root.convertPosition(swallow.root.worldPosition, from: nil)
@@ -673,7 +680,7 @@ final class Landscape {
       if following == nil { framePond() }
       reflection.nextTime = -1
     }
-    if viewMode == .bench || viewMode == .lilies || viewMode == .brook {
+    if viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest {
       if detailView != viewMode {
         detailView = viewMode
         tracked = nil
@@ -682,9 +689,10 @@ final class Landscape {
         foregroundBranches.isHidden = true
         let flowers = viewMode == .lilies
         let upstream = viewMode == .brook
-        let eye = upstream ? SCNVector3(5.8, 2.84, 1.24) : flowers ? SCNVector3(-1.95, 2.69, 10.30) : SCNVector3(5.76, 3.37, 2.95)
-        let aim = upstream ? SCNVector3(5.04, 1.21, -5.24) : flowers ? SCNVector3(3.15, 0.13, 5.41)
-          : SCNVector3(World.benchPoint.x, 0.66, World.benchPoint.z)
+        let ledge = viewMode == .nest ? house?.shelfPost : nil
+        let eye = ledge.map { house?.shelf == nil ? SCNVector3($0.x + 2.78, 1.48, $0.z + 0.62) : SCNVector3($0.x + 1.47, 1.62, $0.z + 2.16) } ?? (upstream ? SCNVector3(5.8, 2.84, 1.24) : flowers ? SCNVector3(-1.95, 2.69, 10.30) : SCNVector3(5.76, 3.37, 2.95))
+        let aim = ledge.map { SCNVector3($0.x - 0.02, 1.04, $0.z - 0.12) } ?? (upstream ? SCNVector3(5.04, 1.21, -5.24) : flowers ? SCNVector3(3.15, 0.13, 5.41)
+          : SCNVector3(World.benchPoint.x, 0.66, World.benchPoint.z))
         camera.position = eye
         camera.look(at: aim)
         reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
@@ -806,7 +814,7 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : 10
+      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position

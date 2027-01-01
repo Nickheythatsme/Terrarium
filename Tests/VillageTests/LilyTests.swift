@@ -67,7 +67,9 @@ func testLilies() throws {
 func testReturnTrip() throws {
   // Simulate both an unflowered first crossing and a remembered display.
   try returnTrip(seed: 4, maker: "Alden", originalBlooms: [])
-  try returnTrip(seed: 14, maker: "Bram", originalBlooms: ["ivory", "rose"])
+  try returnTrip(seed: 14, maker: "Elowen", originalBlooms: [])
+  try returnTrip(seed: 19, maker: "Alden", originalBlooms: ["ivory", "rose"])
+  try returnTrip(seed: 39, maker: "Bram", originalBlooms: [])
 }
 
 private func returnTrip(seed: UInt64, maker: String, originalBlooms: [String]) throws {
@@ -119,7 +121,7 @@ private func returnTrip(seed: UInt64, maker: String, originalBlooms: [String]) t
       precondition(original.time < sequel.time && !original.text.contains("crossed oars"))
       precondition(sequel.text.contains("ivory and rose") && sequel.text.contains("Kit"))
       let memory = saved.recollection(for: saved.people.first { $0.name == maker }!)
-      if seed == 14 {
+      if seed == 39 {
         // This outing also earns Kit the right to row, the last entry on this tick.
         precondition(entries.last?.time == sequel.time && memory?.contains("Kit can take the oars") == true)
       } else {

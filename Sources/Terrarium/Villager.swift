@@ -369,7 +369,7 @@ final class Villager {
     let fishing = !walking && p.activity == "fishing"
     let working =
       !walking
-      && (p.additionTask?.phase == .installing || p.activity.hasPrefix("making a ")
+      && (p.shelfTask != nil || p.additionTask?.phase == .installing || p.activity.hasPrefix("making a ")
         || ["woodworking", "building", "cutting hazel"].contains(p.activity))
     let tending =
       !walking
@@ -436,7 +436,9 @@ final class Villager {
     let cargoKey = cargo == "apples" ? "apples-\(p.appleBatch?.count ?? 6)" : cargo
     if p.lampWork == nil, let material = cargo, load.name != cargoKey {
       load.childNodes.forEach { $0.removeFromParentNode() }
-      if material == "pennant", let flag = p.pennantWork?.cloth {
+      if material == "shelf boards" {
+        load.shelfBundle(p.coat)
+      } else if material == "pennant", let flag = p.pennantWork?.cloth {
         load.foldedPennant(flag.field, flag.edging)
       } else if material == "hazel" {
         load.hazelBundle()
@@ -524,6 +526,15 @@ final class Villager {
       }
     }
     if working { arms[1].eulerAngles.x = -1.34 + 0.84 * sin(phase * 5) }
+    if p.shelfTask?.phase == .fitting {
+      let climb = Ground.fade((14 - p.wait) / 1.45) * Ground.fade(p.wait / 1.45)
+      root.position = SCNVector3(a.x + climb * 0.34, 0.18 + climb * 0.336, 1.18)
+      root.eulerAngles.y = 3.68
+      body.eulerAngles.x = 0.05
+      head.eulerAngles.x = -0.34
+      arms[0].eulerAngles.x = -2.12
+      arms[1].eulerAngles.x = -2.11 + 0.54 * sin(phase * 6)
+    }
     if eating {
       arms[0].eulerAngles.x = -1.87 - 0.54 * sin(phase * 2)
       arms[0].eulerAngles.z = 0.48
