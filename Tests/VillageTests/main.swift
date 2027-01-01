@@ -79,3 +79,20 @@ for trim in ["carved", "flowering", "lanterns"] {
   }
 }
 print("All 18 design combinations and invalid input checks passed")
+
+// Test both hill paths while the whole village is occupied.
+var traffic = World(seed: 891)
+for _ in 0..<36000 {
+  traffic.tick(0.1)
+  for person in traffic.people {
+    let p = person.position
+    precondition(!(p.x > -2.25 && p.x < 0.56 && p.z < -1.52 && p.z > -3.05), "Crossed bakery")
+    precondition(
+      !(p.x > 1.66 && p.x < 3.61 && p.z < -2.12 && p.z > -3.64), "Crossed riverside house")
+    if traffic.projects.first(where: { $0.isBoathouse })?.completed != nil {
+      precondition(!(p.x > 6.9 && p.x < 9.1 && p.z < -0.17 && p.z > -1.68), "Crossed boathouse")
+    }
+  }
+}
+precondition(traffic.projects.allSatisfy { ($0.visits ?? 0) > 0 })
+print("Hill routes clear")

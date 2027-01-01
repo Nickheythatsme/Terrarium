@@ -8,8 +8,9 @@ extension Node {
     let shades = [tint, tint, tint, tint, tint].enumerated().map { index, hex in
       let material = SCNMaterial()
       material.diffuse.contents = color(hex).blended(
-        withFraction: Double(index) * 0.045, of: .white)
+        withFraction: Double(index) * 0.027, of: .white)
       material.lightingModel = .lambert
+      material.grain()
       return material
     }
     for row in 0..<6 {
@@ -82,12 +83,13 @@ extension Landscape {
       let material = SCNMaterial()
       material.diffuse.contents = color(c)
       material.lightingModel = .lambert
+      material.grain()
       return material
     }
     for i in 0..<80 {
       let x = rand() * 24 - 12
-      let z = -4.5 - rand() * 6
-      let size = rand() * 2.7 + 1.2
+      let z = -7.2 - rand() * 5
+      let size = rand() * 1.6 + 0.9
       grove.add(x, size / 2, z, SCNCylinder(radius: 0.094, height: size), "594237")
       if i % 3 == 0 {
         for k in 0..<5 {
@@ -108,16 +110,32 @@ extension Landscape {
         }
       }
     }
-    for x in [-9.0, 9] {
-      for _ in 0..<120 {
-        let angle = rand() * Double.pi * 2
-        let distance = rand() * 2.6
-        let b = grove.ball(
-          x + distance * cos(angle), 0.45 + rand() * 0.28 - distance * 0.2,
-          8 + distance * sin(angle), 0.52, 0.6, 0.55, "385139")
-        b.geometry?.firstMaterial = greens[Int(rand() * 6)]
+    root.addChildNode(grove.flattenedClone())
+  }
+}
+
+extension Node {
+  func loft(_ roof: String, wide: Bool, glazed: Bool) {
+    let width = wide ? 1.61 : 1.04
+    let gable = add(0.12, 2.29, 0.66)
+    gable.box(0, 0, 0, width, 0.9, 0.92, "DEB884")
+    for side in [-1.0, 1] {
+      let pitch = atan(0.51 / (width * 0.5))
+      gable.box(side * width * 0.25, 0.61, 0, hypot(width * 0.5, 0.51) + 0.28, 0.14, 1.31, roof)
+        .eulerAngles.z = -side * pitch
+      gable.box(side * width * 0.46, 0, 0.47, 0.083, 0.9, 0.089, "5B3A2F")
+    }
+    for k in 0...6 {
+      let f = Double(k - 3) / 3
+      let h = 0.42 * (1 - abs(f))
+      if h > 0 { gable.box(f * width / 2, 0.45 + h / 2, 0, width / 6, h, 0.92, "DEB884") }
+    }
+    for x in wide ? [-0.39, 0, 0.39] : [0] {
+      gable.box(x, 0.06, 0.51, 0.38, 0.67, 0.06, "684031")
+      if glazed {
+        for y in [-0.08, 0.2] { gable.box(x, y, 0.55, 0.284, 0.234, 0.023, "FFD487") }
       }
     }
-    root.addChildNode(grove.flattenedClone())
+    if glazed { gable.haze(0, 0.1, 0.61, 1.9, "FF9D34", 0.22) }
   }
 }

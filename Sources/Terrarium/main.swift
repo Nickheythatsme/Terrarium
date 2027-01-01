@@ -175,14 +175,44 @@ final class App: NSObject, NSApplicationDelegate {
         world.proposal = "Reed Boathouse"
         world.give("blue pigment")
       }
-      for _ in 0..<(boat ? 4800 : 2000) { world.tick(0.1) }
+      var ticks = boat ? 4800 : 2000
+      if let i = CommandLine.arguments.firstIndex(of: "--seconds"),
+        i + 1 < CommandLine.arguments.count,
+        let seconds = Int(CommandLine.arguments[i + 1]), (0...86400).contains(seconds)
+      {
+        ticks = seconds * 10
+      }
+      for _ in 0..<ticks { world.tick(0.1) }
       if boat { print(world.projects.first?.history ?? "No site") }
+      land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
-      DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
+      let timed = CommandLine.arguments.contains("--timed")
+      var samples = [Double]()
+      var updates = [Double]()
+      if timed {
+        last = ProcessInfo.processInfo.systemUptime
+        Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [self] timer in
+          let now = ProcessInfo.processInfo.systemUptime
+          samples.append((now - last) * 1000)
+          world.tick(min(now - last, 0.1))
+          last = now
+          land.draw(world)
+          updates.append((ProcessInfo.processInfo.systemUptime - now) * 1000)
+          if samples.count >= 180 { timer.invalidate() }
+        }
+      }
+      DispatchQueue.main.asyncAfter(deadline: .now() + (timed ? 7 : 1)) { [self] in
+        if timed {
+          print(
+            "Ticks", samples.count, "median interval", samples.sorted()[samples.count / 2],
+            "p95 update ms", updates.sorted()[updates.count * 95 / 100], "reflections",
+            land.reflection.displayed)
+          precondition(land.reflection.failed == 0 && land.reflection.displayed > 3)
+        }
         let data = NSBitmapImageRep(data: view.snapshot().tiffRepresentation!)!.representation(
           using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
-        if boat, let site = world.projects.first {
+        if boat, let site = world.projects.first, site.pieces >= 14 {
           let pick = view.projectPoint(SCNVector3(site.site.x, 2.14, site.site.z + 1.13))
           inspect(NSPoint(x: pick.x, y: pick.y))
           precondition(selectedSite == 0 && panel?.string.contains(site.name) == true)
@@ -209,6 +239,7 @@ final class App: NSObject, NSApplicationDelegate {
         world.tick(t)
         dt -= t
       }
+      land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
       if speed > 0 { consider() }
       if now - lastUpdate > 0.5 {

@@ -12,6 +12,7 @@ public struct Person: Codable {
   public let name, job, love, coat: String
   public var position: Point
   public var destination: Point
+  public var route: [Point]?
   public var activity = "wandering"
   public var wait = 0.0
   public var carrying = false
@@ -123,7 +124,7 @@ public struct World: Codable {
     let title =
       [proposal, preferred].compactMap { $0 }.first(where: available.contains) ?? available[0]
     let index = Self.titles.firstIndex(of: title)!
-    let site = [Point(8, -0.86), Point(-9, -2.6), Point(9, -4.1), Point(0, -5.2)][index]
+    let site = [Point(8, -0.86), Point(-4.37, -2.93), Point(8.77, -4.22), Point(0.66, -5.8)][index]
     let reason =
       evidence(title) + " "
       + [
@@ -162,19 +163,12 @@ public struct World: Codable {
     }
     for i in people.indices {
       var p = people[i]
-      defer { people[i] = p }
-      var target = p.destination
-      // Reach the towpath before changing lanes, including on the pier.
-      if abs(p.position.x - target.x) > 0.001 {
-        if abs(p.position.z) > 0.001 { target = Point(p.position.x, 0) } else { target.z = 0 }
+      defer {
+        if p.destination != people[i].destination { p.prepareRoute() }
+        people[i] = p
       }
-      let d = p.position.distance(target)
-      if d > 0.001 {
-        let step = min(1, dt * (p.carrying ? 0.64 : 0.92) / d)
-        p.position.x += (target.x - p.position.x) * step
-        p.position.z += (target.z - p.position.z) * step
-        continue
-      }
+      if p.route == nil && p.position.distance(p.destination) > 0.001 { p.prepareRoute() }
+      if p.walk(dt) { continue }
       p.wait -= dt
       if p.wait > 0 { continue }
       if Self.places[p.activity] != nil {

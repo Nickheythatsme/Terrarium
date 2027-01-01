@@ -18,3 +18,5 @@ Press I for the village inspector. S suggests an orchard cottage. The macOS 26 S
 Click a villager for recent memories or a new building to inspect deliveries, uses and alterations. Number keys 1–4 also reveal projects in order. Click empty space or press I to dismiss.
 
 For a repeatable boathouse screenshot and in-engine picking checks, run `swift run Terrarium --preview --landing`. This disposable scenario requests the landing and gives blue pigment. Ordinary worlds choose their own first project. The default preview uses the local rules without gifts. Neither preview reads or updates your save.
+
+Use `swift run Terrarium --preview --seconds 3850` for the developed village at dusk. The preview accepts 0–86400 elapsed seconds. Add `--timed` to measure the update loop and asynchronous Metal reflection refreshes. The reported tick interval is a CPU timer measurement, not a GPU frame rate.

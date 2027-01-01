@@ -1,0 +1,120 @@
+import SceneKit
+
+enum Ground {
+  static func fade(_ x: Double) -> Double {
+    let f = max(0, min(1, x))
+    return f * f * (3 - 2 * f)
+  }
+  static func lane(_ x: Double) -> Double { 0.14 * sin(1.21 * x + 0.45) + 0.095 * sin(0.67 * x) }
+  static func shore(_ x: Double) -> Double { 1.28 + 0.14 * cos(x * 1.9) + 0.13 * sin(x * 3.13) }
+  static func channel(_ z: Double) -> Double { 4.6 + 0.24 * sin(z * 1.25) }
+  static func height(_ x: Double, _ z: Double) -> Double {
+    let hillside = fade((-z - 2.8) / 3.8)
+    let hill = (0.36 + 0.41 * cos(0.83 * x + 2.77) + 0.11 * sin(2.3 * x + z)) * hillside
+    let edge = abs(x - channel(z)) - 0.82 - 0.19 * cos(2 * z)
+    let river = fade((0.29 - edge) / 0.66) * fade((z + 3.7) / 1.7)
+    let pond = fade((z - shore(x) + 0.34) / 0.55)
+    let moss =
+      (0.05 * sin(x * 3.2 + z) * cos(z * 4.25) + 0.048 * sin(x * 1.95 + z * 3.1))
+      * fade(abs(z - lane(x)) * 1.8)
+    let terrace = 0.89 * fade((3 - abs(x - 0.62)) / 1.68) * fade((-z - 3.18) / 2.2)
+    let east = 0.92 * fade((x - 6.2) / 1.65) * fade((-z - 1.7) / 2.15)
+    return hill + east + terrace + moss - 0.54 * max(river, pond)
+  }
+
+  static func surface() -> SCNGeometry {
+    let width = 280
+    let depth = 158
+    var points = [SCNVector3]()
+    var normals = [SCNVector3]()
+    var indices = [Int32]()
+    for j in 0...depth {
+      for i in 0...width {
+        let x = Double(i) / 10 - 14
+        let z = Double(j) / 10 - 13
+        let dx = height(x - 0.04, z) - height(x + 0.04, z)
+        let dz = height(x, z - 0.04) - height(x, z + 0.04)
+        let length = sqrt(dx * dx + dz * dz + 0.0064)
+        points.append(SCNVector3(x, height(x, z), z))
+        normals.append(SCNVector3(dx / length, 0.08 / length, dz / length))
+        if i < width && j < depth {
+          let a = Int32(points.count - 1)
+          let b = a + Int32(width + 1)
+          indices += [a, b, a + 1, b, b + 1, a + 1]
+        }
+      }
+    }
+    let mesh = SCNGeometry(
+      sources: [SCNGeometrySource(vertices: points), SCNGeometrySource(normals: normals)],
+      elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+    let grass = SCNMaterial()
+    grass.lightingModel = .lambert
+    grass.shaderModifiers = [
+      .surface: """
+      #pragma body
+      float3 pt=(scn_frame.inverseViewTransform * float4(_surface.position,1)).xyz;
+      float2 uv=pt.xz;
+      float grain=fract(sin(dot(floor(uv*96.0),float2(8.17,4.18)))*26491.723);
+      float mottling=cos(uv.x*8.4+sin(uv.y*12.2))*sin(uv.y*6.5)+0.5*sin(19.7*uv.x+10.5*uv.y);
+      float path=abs(uv.y-0.14*sin(1.21*uv.x+0.45)-0.095*sin(0.67*uv.x));
+      float road=1.0-smoothstep(0.29,0.51,path+0.046*mottling+0.06*grain);
+      float3 meadow=mix(float3(0.06,0.121,0.036),float3(0.287,0.36,0.095),0.52+0.22*mottling+0.14*cos(1.7*uv.x));
+      float3 clay=float3(0.42,0.256,0.117)*(1.0+0.08*mottling);
+      _surface.diffuse.rgb=mix(meadow,clay,road)*(0.81+0.38*grain);
+      """
+    ]
+    mesh.materials = [grass]
+    return mesh
+  }
+}
+
+extension Landscape {
+  func banks() {
+    let bank = Node()
+    let palette = ["6A6560", "827F72", "908473", "5D6966", "A09A89", "5F703D", "768744", "485838"]
+      .map { hex in
+        let m = SCNMaterial()
+        m.diffuse.contents = color(hex)
+        m.lightingModel = .lambert
+        return m
+      }
+    func stone(_ x: Double, _ y: Double, _ z: Double, _ size: Double, moss: Bool) {
+      let blob = bank.ball(x, y, z, size, 0.7 * size, 0.85 * size, "72716A")
+      blob.eulerAngles = SCNVector3(rand() * 0.55, rand() * 3, rand() * 0.72 - 0.36)
+      blob.geometry?.firstMaterial = palette[Int(rand() * 5)]
+      if moss {
+        for _ in 0...3 {
+          let tuft = bank.ball(
+            x + (rand() - 0.5) * size, y + 0.48 * size, z + (rand() - 0.5) * size, 0.56 * size,
+            0.31 * size, 0.45 * size, "76914B")
+          tuft.geometry?.firstMaterial = palette[5 + Int(rand() * 3)]
+        }
+      }
+    }
+    for _ in 0..<210 {
+      let x = rand() * 24 - 12
+      if abs(x - 4.6) < 1.23 || abs(x + 6.3) < 0.79 || abs(x + 4) < 0.64 { continue }
+      let z = Ground.shore(x) + rand() * 0.54 - 0.1
+      let size = 0.08 + pow(rand(), 2) * 0.42
+      stone(x, -0.23 + rand() * 0.08, z, size, moss: rand() < 0.43)
+    }
+    for side in [-1.0, 1] {
+      for _ in 0..<48 {
+        let z = rand() * 4 - 3
+        stone(
+          Ground.channel(z) + side * (0.86 + rand() * 0.21), -0.14, z, 0.12 + rand() * 0.26,
+          moss: rand() < 0.5)
+      }
+    }
+    for _ in 0..<200 {
+      let x = rand() * 20 - 10
+      let z = Ground.lane(x) + (rand() - 0.5) * 0.86
+      if abs(x - 4.6) < 1.45 { continue }
+      let p = bank.ball(
+        x, Ground.height(x, z) + 0.003, z, 0.04 + rand() * 0.15, 0.018, 0.048 + rand() * 0.085,
+        "908679")
+      p.geometry?.firstMaterial = palette[Int(rand() * 5)]
+    }
+    root.addChildNode(bank.flattenedClone())
+  }
+}

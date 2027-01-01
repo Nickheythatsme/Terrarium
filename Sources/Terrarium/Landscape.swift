@@ -19,6 +19,7 @@ extension Node {
       let m = SCNMaterial()
       m.diffuse.contents = color(paint)
       m.lightingModel = .lambert
+      if shape is SCNBox && paint != "FFD487" { m.grain() }
       if paint == "FFD487" { m.emission.contents = color("FFB552") }
       shape.materials = [m]
     }
@@ -99,8 +100,12 @@ final class Landscape {
   var skyLight: SCNLight!
   var sunLight: SCNLight!
   var lamps = [SCNLight]()
+  var leaves = [SCNMaterial]()
+  var waves = [Node](), spray = [Node](), fireflies = [Node]()
   var smoke = [Node]()
   var water: SCNMaterial!
+  let reflection = Reflection()
+  var aspect = 16.0 / 9
   var actors = [Node]()
   var sites = [Node]()
   var stages = [Int]()
@@ -112,21 +117,30 @@ final class Landscape {
   }
   init() {
     scene.background.contents = color("99ADC0")
-    scene.fogColor = color("5489A8")
-    scene.fogStartDistance = 28
-    scene.fogEndDistance = 46
+    scene.fogColor = color("537CA6")
+    scene.fogStartDistance = 29
+    scene.fogEndDistance = 45
     camera.camera = SCNCamera()
-    camera.camera?.usesOrthographicProjection = true
-    camera.camera?.orthographicScale = 6.3
-    camera.position = SCNVector3(0, 8.3, 25)
-    camera.look(at: SCNVector3(0, 0.76, 0))
+    camera.camera?.fieldOfView = 25.4
+    camera.camera?.wantsHDR = true
+    camera.camera?.wantsExposureAdaptation = false
+    camera.camera?.bloomIntensity = 1.3
+    camera.camera?.bloomThreshold = 0.61
+    camera.camera?.bloomBlurRadius = 14
+    camera.camera?.screenSpaceAmbientOcclusionIntensity = 2.2
+    camera.camera?.screenSpaceAmbientOcclusionRadius = 0.44
+    camera.camera?.screenSpaceAmbientOcclusionBias = 0.012
+    camera.camera?.zNear = 1
+    camera.camera?.zFar = 85
+    camera.position = SCNVector3(0, 7.15, 24)
+    camera.look(at: SCNVector3(0, 0.36, 0))
     root.addChildNode(camera)
     let sky = root.add(0, 0, 0)
     sky.light = SCNLight()
     sky.light?.type = .ambient
     sky.light?.color = color("B9D3FF")
     sky.light?.intensity = 470
-    let sun = root.add(-8, 12, 6)
+    let sun = root.add(-9, 13, 4)
     sun.look(at: SCNVector3Zero)
     sun.light = SCNLight()
     sun.light?.type = .directional
@@ -139,19 +153,13 @@ final class Landscape {
     sun.light?.shadowColor = NSColor.black.withAlphaComponent(0.55)
     skyLight = sky.light
     sunLight = sun.light
-    root.box(-9.6, -0.52, -10, 26, 1, 22, "829652")
-    root.box(16, -0.52, -10, 20.4, 1, 22, "829652")
-    root.box(4.6, -0.52, -13, 3, 1, 20, "829652")
+    let earth = Node(geometry: Ground.surface())
+    earth.categoryBitMask = 2
+    root.addChildNode(earth)
+    root.box(0, -1.13, -16, 64, 1, 12, "495C34").categoryBitMask = 2
     pond()
     bridge()
-    root.box(-3, -0.01, 0, 12.6, 0.04, 0.85, "BC9865")
-    root.box(7.6, -0.01, 0, 3.6, 0.04, 0.85, "BC9865")
-    for i in 0..<22 {
-      let x = Double(i) - 11
-      if x >= 3 && x <= 6 { continue }
-      root.ball(x, -0.36, 0.7 + rand() * 0.45, 1.3, 0.39, 0.65, "839650")
-      root.ball(x + 0.4, -0.18, 1.42, 0.3 + rand() * 0.4, rand() * 0.32, 0.36, "777870")
-    }
+    banks()
     for i in 0..<20 {
       root.ball(
         rand() * 50 - 25, -1, -10 - rand() * 14, 6 + rand() * 5, 4 + rand() * 7, 5,
@@ -169,21 +177,28 @@ final class Landscape {
       }
     }
     for (x, z, w, c) in [
-      (-6.2, -2.0, 3.6, "4F6173"), (-2.0, -2.6, 3.1, "A55037"), (2.5, -2.4, 2.7, "647847"),
-      (5.6, -3.9, 2.5, "84463C"), (-4.2, -5.8, 3.0, "596572"),
+      (-7.58, -1.72, 3.4, "4F6173"), (-0.88, -2.24, 3.1, "A55037"), (2.65, -2.85, 2.34, "647847"),
+      (5.7, -4.5, 2.04, "84463C"), (-3.6, -6.28, 2.58, "596572"),
     ] {
-      let home = root.add(x, 0, z)
+      let home = root.add(x, Ground.height(x, z) - 0.035, z)
       home.eulerAngles.y = rand() * 0.38 - 0.19
+      if x < -6 { home.eulerAngles.y = 0.35 }
+      if z < -5 { home.scale.y = 1.14 }
+      if x > 2 { home.scale.y = x > 5 ? 0.76 : 0.9 }
+      if w == 3.1 { home.scale.y = 1.06 }
       home.house(w, c)
+      home.box(0, -0.21, 0, w, 0.54, 1.95, "787368")
       let lamp = home.add(0.55, 1, 1.55)
       lamp.light = SCNLight()
       lamp.light?.type = .omni
       lamp.light?.color = color("FF9A42")
-      lamp.light?.attenuationStartDistance = 0.4
-      lamp.light?.attenuationEndDistance = 3
+      lamp.light?.attenuationStartDistance = 0.62
+      lamp.light?.attenuationEndDistance = 3.35
       lamps.append(lamp.light!)
-      for _ in 0..<7 {
-        let cloud = home.ball(-w * 0.29, 3, -0.3, 0.1, 0.1, 0.1, "B1BDCB")
+      home.frontage(w, w == 3.1)
+      let vent = home.add(-w * 0.29, 3.24, -0.3)
+      for _ in 0..<14 {
+        let cloud = vent.haze(0, 0, 0, 1, "CCDAEB", 0.16)
         cloud.castsShadow = false
         smoke.append(cloud)
       }
@@ -191,7 +206,7 @@ final class Landscape {
         home.ball(
           rand() * w - w / 2, 0.03, 1.35 + rand() * 0.46, 0.12, rand() * 0.25, 0.1, "68783A")
       }
-      if w > 3 && w < 3.5 {
+      if w == 3.1 {
         home.bakery()
         for j in 0..<9 {
           let stripe = home.box(
@@ -209,16 +224,24 @@ final class Landscape {
     }
     plantBank()
     woodland()
-    lantern(-4.46, 0.78, 3.3)
-    lantern(-2.85, 1.32, -1.13)
+    lantern(-4.46, 0.60, 3.3)
+    root.box(-2.85, 0.75, -1.13, 0.08, 1.6, 0.08, "694331")
+    lantern(-2.85, 1.32, -1.05)
     lantern(3.06, 0.65, 0.54)
     for x in [-4.48, -3.52] {
       for z in [1.7, 3.3, 5.1] {
         root.add(x, 0, z, SCNCylinder(radius: 0.099, height: 0.94), "845339")
       }
     }
-    wheel.position = SCNVector3(-6.3, 1.13, 1.2)
-    root.addChildNode(wheel)
+
+    let axle = root.add(-6.3, 1.13, 1.2)
+    axle.eulerAngles.y = -0.48
+    wheel.position = SCNVector3Zero
+    axle.addChildNode(wheel)
+    for z in [0.40, 0.49] {
+      wheel.add(0, 0, z, SCNCylinder(radius: z < 0.45 ? 0.24 : 0.14, height: 0.12), "966541")
+        .eulerAngles.x = Double.pi / 2
+    }
     for z in [-0.3, 0.3] {
       wheel.add(0, 0, z, SCNTorus(ringRadius: 1.19, pipeRadius: 0.075), "643B27").eulerAngles.x =
         Double.pi / 2
@@ -226,8 +249,10 @@ final class Landscape {
     for i in 0..<16 {
       let arm = wheel.add(0, 0, 0)
       arm.eulerAngles.z = Double(i) * Double.pi / 8
-      arm.box(0, 1.2, 0, 0.24, 0.1, 0.8, "75432C")
-      if i % 2 == 0 { arm.box(0, 0.6, 0, 0.09, 1.2, 0.14, "583621") }
+      arm.box(0, 1.2, 0, 0.28, 0.14, 0.78, "9E6846")
+      arm.box(0, 1.15, 0.341, 0.45, 0.13, 0.085, "805031")
+      arm.ball(0, 1.16, 0.4, 0.035, 0.035, 0.034, "D6B086")
+      if i % 2 == 0 { arm.box(0, 0.6, 0.28, 0.14, 1.2, 0.14, "976746") }
     }
     root.box(-6.3, 1.13, 0, 0.29, 0.29, 3.4, "644535")
     for i in 0..<29 { root.box(-4, 0.06, 0.8 + Double(i) * 0.16, 1.2, 0.14, 0.149, "976642") }
@@ -238,37 +263,33 @@ final class Landscape {
         x, 0.06, rand() * 0.43 + 0.56, 0.07, rand() * 0.16, 0.08, rand() < 0.2 ? "F4C660" : "647D39"
       )
     }
-    for x in [-10.0, 10] {
-      root.ball(x, -0.6, 9, 4.2, 1, 4, "557139")
-      for _ in 0..<60 {
-        let a = x + rand() * 6 - 3
-        let b = rand() * 3 + 6
-        root.ball(a, 0.05, b, 0.26, rand() * 0.8, 0.29, rand() < 0.5 ? "335633" : "456745")
-        if rand() < 0.24 { root.ball(a, 0.55, b, 0.09, 0.09, 0.09, "E5B58A") }
-      }
-    }
+    foliage()
+    millrace()
   }
   func draw(_ world: World) {
     let t = world.time
+    for m in leaves { m.setValue(Float(t), forKey: "breeze") }
     let daylight = max(0, min(1, 0.36 - 0.65 * sin(t * Double.pi / 600)))
-    skyLight.intensity = 390 + daylight * 330
+    skyLight.intensity = 350 + daylight * 280
     skyLight.color = NSColor(
       srgbRed: 0.44 + daylight * 0.32, green: 0.65 + daylight * 0.21, blue: 1, alpha: 1)
-    sunLight.intensity = 210 + daylight * 1050
+    sunLight.intensity = 520 + daylight * 800
     sunLight.color = NSColor(
       srgbRed: 0.54 + daylight * 0.46, green: 0.65 + daylight * 0.18, blue: 0.95 - daylight * 0.27,
       alpha: 1)
-    for l in lamps { l.intensity = 30 + 450 * (1 - daylight) }
+    for l in lamps { l.intensity = 80 + 1400 * (1 - daylight) }
     for (i, n) in smoke.enumerated() {
-      let f = (t / 6 + Double(i) / 7).truncatingRemainder(dividingBy: 1)
-      n.position.y = 3 + f * 2
-      n.position.x = -0.87 + f * f * 0.9 + sin(f * 6 + t) * 0.1
-      n.opacity = 0.21 * (1 - f)
-      n.scale = SCNVector3(0.1 + f * 0.3, 0.2 + f * 0.3, 0.16)
+      let stack = Double(i / 14)
+      let f = (t / 6 + Double(i % 14) / 14 + stack * 0.13).truncatingRemainder(dividingBy: 1)
+      n.position.y = 1.85 * f
+      n.position.x = f * f * 0.76 + sin(f * 9 + t * 0.56 + stack) * 0.14 * sqrt(f)
+      n.opacity = (0.067 + 0.019 * sin(f * 7 + t)) * (1 - f)
+      n.scale = SCNVector3(0.26 + f * 0.83, 0.49 + f * 0.78, 1)
     }
     water.setValue(Float(t), forKey: "phase")
     water.setValue(Float(daylight), forKey: "sun")
-    wheel.eulerAngles.z = t * 0.17
+    wheel.eulerAngles.z = -t * 0.17
+    animatePond(t, daylight)
     for (i, p) in world.people.enumerated() {
       if actors.count <= i {
         let n = root.add(0, 0, 0)
@@ -286,8 +307,9 @@ final class Landscape {
         }
         let fishing = n.add(0.17, 0.44, 0.16)
         fishing.box(0, 0.46, 0.72, 0.026, 0.026, 1.73, "AC7544").eulerAngles.x = -0.57
-        fishing.box(0, 0.35, 1.44, 0.009, 1.17, 0.009, "DDD3B4")
-        fishing.ball(0, -0.23, 1.44, 0.06, 0.085, 0.06, "ED6534")
+        fishing.box(0, 0.15, 1.44, 0.014, 1.55, 0.014, "DDD3B4")
+        fishing.ball(0, -0.62, 1.44, 0.06, 0.085, 0.06, "ED6534")
+        fishing.add(0, -0.65, 1.44, SCNTorus(ringRadius: 0.5, pipeRadius: 0.011), "ABC8D6")
         if p.job == "fishing" || p.job == "gardening" {
           n.ball(0, 0.794, 0.02, 0.275, 0.033, 0.263, "D7AE66")
         }
@@ -295,11 +317,16 @@ final class Landscape {
       }
       let n = actors[i]
       let a = p.position
-      let b = p.destination
+      let b = p.nextStep
       let walking = a.distance(b) > 0.001
       let stride = walking ? sin(world.time * 9) : 0
-      let rise = abs(a.z) < 0.5 ? 1.04 * sqrt(max(0, 1 - pow((a.x - 4.6) / 1.51, 2))) : 0
-      n.position = SCNVector3(a.x, abs(stride) * 0.045 + rise, a.z)
+      let lane = a.z + Ground.lane(a.x) * max(0, 1 - abs(a.z))
+      let crossing = abs(a.x - 4.6) < 1.5 && abs(a.z) < 0.5
+      let rise =
+        crossing
+        ? max(0, 1.12 * sqrt(max(0, 1 - pow((a.x - 4.6) / 1.51, 2))) - 0.06)
+        : (a.z > 0.92 ? 0.135 : Ground.height(a.x, lane))
+      n.position = SCNVector3(a.x, abs(stride) * 0.045 + rise, lane)
       n.eulerAngles.y = walking ? atan2(b.x - a.x, b.z - a.z) : 0
       n.childNodes[0].eulerAngles.x = stride * 0.6
       n.childNodes[1].eulerAngles.x = -stride * 0.6
@@ -316,12 +343,38 @@ final class Landscape {
         n.childNodes[8 + j].eulerAngles.x =
           p.carrying || fishing ? -1.23 : (j == 0 ? stride : -stride) * 0.48
       }
-      if fishing { n.eulerAngles.y = 0.88 }
+      if fishing {
+        n.eulerAngles.y = 0.88
+        n.position.y -= 0.135
+        for leg in n.childNodes.prefix(2) {
+          leg.eulerAngles.x = -1.26
+          leg.position.z = 0.13
+          leg.position.y = 0.21
+        }
+        let rod = n.childNodes[10]
+        let ripple = 0.18 + (t * 0.36).truncatingRemainder(dividingBy: 1)
+        rod.childNodes[2].position.y = -0.62 + sin(t * 3) * 0.032
+        rod.childNodes[3].scale = SCNVector3(ripple, 1, ripple)
+        rod.childNodes[3].opacity = 1.18 - ripple
+      } else {
+        for leg in n.childNodes.prefix(2) {
+          leg.position.y = 0.14
+          leg.position.z = 0
+        }
+      }
       if !walking { n.childNodes[3].eulerAngles.y = sin(t * 0.74 + Double(i)) * 0.25 }
     }
     for (i, b) in world.projects.enumerated() {
       if sites.count <= i {
-        sites.append(root.add(b.site.x, 0, b.site.z))
+        sites.append(
+          root.add(b.site.x, b.isBoathouse ? 0 : Ground.height(b.site.x, b.site.z) - 0.03, b.site.z)
+        )
+        if b.name == "Honeysuckle Lodge" { sites[i].scale.y = 1.21 }
+        if b.name == "Lantern Workshop" { sites[i].scale.y = 1.16 }
+        if b.name == "Orchard Cottage" {
+          sites[i].scale = SCNVector3(0.79, 0.81, 0.84)
+          sites[i].eulerAngles.y = 0.12
+        }
         stages.append(-1)
       }
       let detail = b.changes?.count ?? 0
@@ -332,6 +385,11 @@ final class Landscape {
           sites[i].boatHouse(b)
         } else {
           sites[i].house(b.width, b.roof, b.pieces)
+          if b.pieces >= 14 { sites[i].frontage(b.width, false) }
+          if b.pieces > 0 { sites[i].box(0, -0.42, 0, b.width, 0.89, 2, "817571") }
+          if b.pieces >= 12 && (b.name == "Honeysuckle Lodge" || b.name == "Lantern Workshop") {
+            sites[i].loft(b.roof, wide: b.name == "Honeysuckle Lodge", glazed: b.pieces >= 14)
+          }
         }
         for (k, d) in (b.deliveries ?? []).filter({ $0.slot >= b.pieces }).enumerated() {
           sites[i].add(-0.7, 0.25 + Double(k) * 0.2, 0.65).cargo(d.material)
@@ -364,5 +422,6 @@ final class Landscape {
         boat.eulerAngles.z = 0.044 * sin(t * 1.4)
       }
     }
+    reflection.refresh(scene: scene, time: t, stages: stages, aspect: aspect)
   }
 }
