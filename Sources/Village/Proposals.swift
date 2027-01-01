@@ -6,6 +6,8 @@ public struct Delivery: Codable {
   public let slot: Int
   public let material: String
   public var timber: Timber? = nil
+  public var installedBy: String?
+  public var installedAt: Double?
 }
 
 extension Project {
@@ -40,14 +42,19 @@ extension Project {
   }
   public var history: String {
     var lines = [name, work, reason]
+    if let installation {
+      lines.append(installation.worker + " is " + work.lowercased() + ".")
+    }
     if let commission {
       lines.append(commission.account)
       if let sign = commission.sign {
-        let carving = pieces >= 13
+        let carving =
+          pieces >= 13
           ? "The lintel bears a carving of " + sign.name + " made from the shutter offcuts."
           : commission.sponsor + " plans a carving of " + sign.name + " above the slip."
-        lines.append("Day " + String(1 + Int(sign.encounter.time / 1200)) + " · "
-          + sign.encounter.note + " " + carving)
+        lines.append(
+          "Day " + String(1 + Int(sign.encounter.time / 1200)) + " · "
+            + sign.encounter.note + " " + carving)
       }
       if let paint = commission.savedPaint, let roof = commission.paintSource {
         if let load = deliveries?.first(where: { $0.material == "blue hull planks" }) {
@@ -74,7 +81,14 @@ extension Project {
     let loads = deliveries ?? []
     if !loads.isEmpty {
       let wood = Dictionary(grouping: loads.compactMap { $0.timber }, by: { $0.origin })
-      for origin in wood.keys.sorted() { lines.append("\(origin) · \(wood[origin]!.count) lengths") }
+      for origin in wood.keys.sorted() {
+        lines.append("\(origin) · \(wood[origin]!.count) lengths")
+      }
+      let fitted = Dictionary(grouping: loads.compactMap(\.installedBy), by: { $0 })
+      for installer in fitted.keys.sorted() {
+        let count = fitted[installer]!.count
+        lines.append("\(installer) completed \(count) " + (count == 1 ? "stage" : "stages"))
+      }
       let grouped = Dictionary(grouping: loads, by: { $0.worker })
       for person in grouped.keys.sorted() {
         let counts = Dictionary(grouping: grouped[person]!, by: { $0.material })
@@ -104,16 +118,76 @@ extension Project {
     return lines.joined(separator: "\n\n")
   }
 
-  // A runner may beat the mason back. Store that delivery until its prerequisites arrive.
-  mutating func receive(_ load: Delivery) {
+  var finalStageScheduled: Bool {
+    (queuedInstallations?.last ?? installation)?.slot == supplies.count - 1
+  }
+
+  // A carrier unlocks the next missing stage and any contiguous loads that
+  // arrived early. Reserve that person's time now so nobody leaves mid-job.
+  mutating func receive(_ load: Delivery, at time: Double) -> Double {
+    let pause = 5.0
     guard supplies.indices.contains(load.slot), load.material == supplies[load.slot],
       load.slot >= pieces,
       !(deliveries ?? []).contains(where: { $0.slot == load.slot })
-    else { return }
+    else { return pause }
     deliveries = (deliveries ?? []) + [load]
     if !builders.contains(load.worker) { builders.append(load.worker) }
-    while deliveries!.contains(where: { $0.slot == pieces }) { pieces += 1 }
-    if pieces == supplies.count { completed = load.day }
+
+    let tail = queuedInstallations?.last ?? installation
+    let next = tail.map { $0.slot + 1 } ?? pieces
+    guard load.slot == next else { return pause }
+    let available = Set(deliveries!.map(\.slot))
+    var end = next + 1
+    while available.contains(end) { end += 1 }
+
+    // A second carrier can arrive while the first is fitting a batch.
+    // Give each stage time of its own, including batches that arrived
+    // early. A load of tiles includes the climb up and down the ladder.
+    let start = tail?.finish ?? time
+    var cursor = start
+    for slot in next..<end {
+      let duration = supplies[slot] == "shingles" ? 11.0 : pause
+      let stage = Installation(slot: slot, worker: load.worker, started: cursor, duration: duration)
+      cursor = stage.finish
+      if installation == nil {
+        installation = stage
+      } else {
+        if queuedInstallations == nil { queuedInstallations = [] }
+        queuedInstallations!.append(stage)
+      }
+    }
+    return cursor - time
+  }
+
+  mutating func installThrough(_ time: Double, day: Int) {
+    while let stage = installation {
+      // Older saves may only have a count of finished pieces. Never infer
+      // deliveries for them or advance past a missing material.
+      guard stage.slot == pieces,
+        let index = deliveries?.firstIndex(where: { $0.slot == stage.slot })
+      else {
+        installation = nil
+        queuedInstallations = nil
+        return
+      }
+      guard time + 1e-8 >= stage.finish else { return }
+      deliveries![index].installedBy = stage.worker
+      deliveries![index].installedAt = stage.finish
+      pieces += 1
+      installation = queuedInstallations?.first
+      if installation != nil { queuedInstallations!.removeFirst() }
+      if pieces == supplies.count { completed = day }
+    }
+  }
+}
+
+public struct Installation: Codable, Equatable {
+  public let slot: Int
+  public let worker: String
+  public let started, duration: Double
+  var finish: Double { started + duration }
+  public func progress(at time: Double) -> Double {
+    min(1, max(0, (time - started) / duration))
   }
 }
 
@@ -153,7 +227,8 @@ extension World {
       }
     }
     if includeEncounter, title == "Reed Boathouse", let sponsor = group.first,
-      let sign = fishery?.inspiration(for: sponsor.name) {
+      let sign = fishery?.inspiration(for: sponsor.name)
+    {
       result += " " + sign.encounter.note
     }
     return result

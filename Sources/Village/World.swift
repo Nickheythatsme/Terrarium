@@ -68,6 +68,8 @@ public struct Project: Codable {
   public var commission: Commission?
   public var design: Design?
   public var deliveries: [Delivery]?
+  public var installation: Installation?
+  var queuedInstallations: [Installation]?
   public var width: Double
   public var story: String {
     reason + (changes?.last.map { " " + $0 } ?? "")
@@ -198,6 +200,12 @@ public struct World: Codable {
     if mill == nil { mill = GrainMill(year: year) }
     let previousSecond = Int(time)
     time += dt
+    if projects.last?.installation != nil {
+      let j = projects.count - 1
+      let today = day
+      projects[j].installThrough(time, day: today)
+      if projects[j].completed != nil { log(projects[j].name + " is ready.") }
+    }
     if mill?.hopper?.received != nil { mill?.grind(at: time) }
     if Int(time) != previousSecond {
       cycleGarden()
@@ -307,19 +315,20 @@ public struct World: Codable {
         }
         if p.carrying {
           p.carrying = false
+          p.activity = "building"
+          p.wait = 5
           if let slot = p.slot, let material = p.load {
-            projects[j].receive(Delivery(worker: p.name, day: day, slot: slot, material: material, timber: p.timber))
+            let delivery = Delivery(
+              worker: p.name, day: day, slot: slot, material: material, timber: p.timber)
+            p.wait = projects[j].receive(delivery, at: time)
             p.timber = nil
             p.remember("Brought " + material + " to " + projects[j].name)
           }
           p.slot = nil
           p.load = nil
-          if projects[j].completed != nil {
-            log(projects[j].name + " is ready.")
-            nextCouncil = time + 240
-          }
-          p.activity = "building"
-          p.wait = 5
+          // The council reconvenes four minutes after the final delivery.
+          // Opening the building still depends on installing that load.
+          if projects[j].finalStageScheduled { nextCouncil = time + 240 }
           continue
         }
         if let slot = nextSlot(projects[j]),

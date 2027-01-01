@@ -346,7 +346,16 @@ final class Villager {
     let resting = !walking && p.activity == "resting"
     // Fan out the bakery's lunch places so neighbours can lift their bowls.
     let spacing = apron * Ground.fade(-a.z / 0.74) * Ground.fade((a.z + 1.38) / 0.64)
-    let seatX = a.x + 0.36 * (a.x + 0.94) * spacing
+    var seatX = a.x + 0.36 * (a.x + 0.94) * spacing
+    if let site = world.projects.last, let job = site.installation, job.worker != p.name,
+      p.slot != nil || p.activity == "building" {
+      let near = Ground.fade((1.1 - abs(a.x - site.site.x)) / 0.7)
+      let priority = world.people.prefix(index).filter {
+        $0.name != job.worker && ($0.activity == "building" || $0.slot != nil)
+          && $0.position.distance(a) < 0.55
+      }.count
+      seatX += (priority % 2 == 0 ? -0.59 : 0.59) * near
+    }
     root.position = SCNVector3(seatX, rise + (fishing ? 0.024 : 0), lane)
     var turn = walking ? atan2(b.x - a.x, b.z - a.z) : 0
     if p.pennantWork?.phase == .rigging {

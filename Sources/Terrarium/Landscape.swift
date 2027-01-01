@@ -48,29 +48,37 @@ extension Node {
     n.scale = SCNVector3(w, h, d)
     return n
   }
-  func house(_ w: Double, _ roof: String, _ step: Int = 16, style: Design.Roof? = nil) {
+  func house(_ w: Double, _ roof: String, _ step: Int = 16, style: Design.Roof? = nil,
+    assembling: Bool = false
+  ) {
+    // The moving batch and the fixed frame share one architectural grammar.
+    func includes(_ stage: Int) -> Bool { assembling ? step == stage : step >= stage }
     let wood = "644034"
     if step == 0 {
       for a in [-1.0, 1] { box(a * w / 2, 0.2, 0.9, 0.06, 0.4, 0.06, wood) }
       return
     }
-    box(0, 0.1, 0, w + 0.12, 0.25, 2, "817571")
+    if includes(1) { box(0, 0.1, 0, w + 0.12, 0.25, 2, "817571") }
     for (i, x) in [-w / 2, 0, w / 2].enumerated() where step > i + 1 {
-      for z in [-0.9, 0.9] { box(x, 0.95, z, 0.13, 1.7, 0.13, wood) }
-      if step >= 5 { box(x, 1.75, 0, 0.12, 0.13, 2, wood) }
+      if includes(i + 2) {
+        for z in [-0.9, 0.9] { box(x, 0.95, z, 0.13, 1.7, 0.13, wood) }
+      }
+      if includes(5) { box(x, 1.75, 0, 0.12, 0.13, 2, wood) }
     }
     guard step >= 6 else { return }
-    for z in [-0.91, 0.91] { box(0, 1.75, z, w + 0.14, 0.14, 0.14, wood) }
+    if includes(6) {
+      for z in [-0.91, 0.91] { box(0, 1.75, z, w + 0.14, 0.14, 0.14, wood) }
+    }
     for a in [-1.0, 1] {
-      if step >= 7 { box(a * w / 2, 0.94, 0, 0.08, 1.5, 1.8, "EAC698") }
-      if step >= 8 { box(a * w / 4, 0.94, 0, w / 2 - 0.09, 1.5, 1.77, "F4D6A2") }
-      if step >= 9 {
+      if includes(7) { box(a * w / 2, 0.94, 0, 0.08, 1.5, 1.8, "EAC698") }
+      if includes(8) { box(a * w / 4, 0.94, 0, w / 2 - 0.09, 1.5, 1.77, "F4D6A2") }
+      if includes(9) {
         for k in 0..<10 {
           let t = Double(k) / 10
           box(a * w / 2, 1.8 + t, 0, 0.11, 0.11, 1.88 * (1 - t), "D6B48E")
         }
       }
-      if step >= (a < 0 ? 10 : 11) {
+      if includes(a < 0 ? 10 : 11) {
         let side = add(0, 2.23, a * 0.56)
         side.eulerAngles.x = 0.78
         if a < 0 { side.eulerAngles.y = .pi }
@@ -80,22 +88,22 @@ extension Node {
           precondition(foot.y < top.y && foot.z * a > 1.0 && abs(top.z) < 0.07)
         }
         side.box(0, 0, 0, w + 0.56, 0.13, 1.72, "513A30")
-        side.tiles(width: w + 0.61, tint: roof, style: style)
+        side.tiles(width: w + 0.61, tint: roof, style: style, courses: assembling)
       }
     }
-    if step >= 11 { ridge(w + 0.64, 2.894, roof) }
-    if step >= 12 { chimney(-w * 0.29) }
-    if step >= 13 {
+    if includes(11) { ridge(w + 0.64, 2.894, roof) }
+    if includes(12) { chimney(-w * 0.29) }
+    if includes(13) {
       box(-0.55, 0.8, 0.93, 0.62, 1.25, 0.1, "425953")
       ball(-0.35, 0.8, 1, 0.05, 0.05, 0.05, "FFD487")
     }
-    if step >= 14 {
+    if includes(14) {
       box(0.62, 1.05, 0.94, 0.82, 0.86, 0.09, wood)
       for a in [-0.17, 0.17] {
         for b in [-0.17, 0.17] { box(0.62 + a, 1.05 + b, 1, 0.29, 0.3, 0.03, "FFD487") }
       }
     }
-    if step >= 15 { box(-0.55, 0.12, 1.12, 0.92, 0.2, 0.4, "A99985") }
+    if includes(15) { box(-0.55, 0.12, 1.12, 0.92, 0.2, 0.4, "A99985") }
     if step == 16 {
       box(0.62, 0.6, 1.1, 1, 0.16, 0.25, wood)
       for i in 0..<8 {
@@ -128,14 +136,17 @@ final class Landscape {
   var aspect = 16.0 / 9
   var actors = [Node]()
   var rigs = [Villager]()
-  var following: Int? { didSet { if following != nil { watchLanding = false } } }
-  var watchLanding = false
+  var following: Int? { didSet { if following != nil { watchLanding = false; watchBuild = false } } }
+  var watchLanding = false { didSet { if watchLanding { watchBuild = false } } }
+  var watchBuild = false { didSet { if watchBuild { watchLanding = false } } }
+  private var trackedBuild: String?
   private var atLanding = false
   private var tracked: Int?
   private var focus = SCNVector3Zero
   private var trackedAt = 0.0
   var sites = [Node]()
   var stages = [Int]()
+  var raising: Raising?
   var stream: SCNMaterial?
   var spill: SCNMaterial?
   let wheel = Node()
@@ -385,10 +396,18 @@ final class Landscape {
             sites[i].loft(b.roof, wide: b.name == "Honeysuckle Lodge", glazed: b.pieces >= 14)
           }
         }
-        for (k, d) in (b.deliveries ?? []).filter({ $0.slot >= b.pieces }).enumerated() {
-          sites[i].add(-0.7, 0.25 + Double(k) * 0.2, 0.65).cargo(d.material)
-        }
         let site = sites[i]
+        site.buildersYard(b)
+        let waiting = (b.deliveries ?? []).filter { $0.slot >= b.pieces && $0.slot != b.installation?.slot }
+        for (k, d) in waiting.enumerated() {
+          let stacked = site.add(-0.79, 0.29 + Double(k) * 0.26, 1.28)
+          stacked.name = "Waiting for stage " + String(d.slot + 1)
+          stacked.eulerAngles.y = 1.51
+          stacked.cargo(d.material)
+        }
+        if i == world.projects.count - 1 {
+          raising = b.installation.map { Raising(site, b, $0) }
+        }
         site.personalize(b)
         site.upperRoom(b)
         if detail >= 1 { site.box(-1.03, 1.32, 1.06, 0.15, 0.24, 0.16, "FFD487") }
@@ -444,6 +463,9 @@ final class Landscape {
           NSValue(scnVector3: actors[i].position), forKey: "resident" + String(i))
       }
     }
+    if let raising, let worker = world.people.firstIndex(where: { $0.name == raising.work.worker }) {
+      raising.pose(rigs[worker], time: t)
+    }
     var desired = following.map { actors[$0].position } ?? SCNVector3Zero
     if let following {
       let person = world.people[following]
@@ -457,7 +479,26 @@ final class Landscape {
         desired.x += 0.46
       }
     }
-    if watchLanding, let site = world.projects.first(where: { $0.isBoathouse }) {
+    if watchBuild, let site = world.projects.last {
+      if trackedBuild != site.name {
+        trackedBuild = site.name
+        tracked = nil
+        atLanding = false
+        foregroundBranches.isHidden = true
+        let level = sites.last!.position.y
+        let x = site.site.x
+        let z = site.site.z
+        let side = site.isBoathouse ? 7.1 : (x < 0 ? 0.62 : 2.31)
+        camera.position = SCNVector3(x + side, level + 5.15, z + 10.9)
+        camera.look(at: SCNVector3(x, level + 1.22, z + 0.47))
+        reflection.eye.position = SCNVector3(x + side, -0.46 - level - 5.15, z + 10.9)
+        reflection.eye.look(at: SCNVector3(x, -0.46 - level - 1.22, z + 0.47))
+        camera.camera?.fieldOfView = 20
+        reflection.eye.camera?.fieldOfView = 20
+        reflection.nextTime = -1
+      }
+    } else if watchLanding, let site = world.projects.first(where: { $0.isBoathouse }) {
+      trackedBuild = nil
       if !atLanding {
         atLanding = true
         tracked = nil
@@ -471,7 +512,8 @@ final class Landscape {
         reflection.eye.camera?.fieldOfView = 17.4
         reflection.nextTime = -1
       }
-    } else if following != tracked || atLanding {
+    } else if following != tracked || atLanding || trackedBuild != nil {
+      trackedBuild = nil
       atLanding = false
       foregroundBranches.isHidden = following != nil
       focus = desired

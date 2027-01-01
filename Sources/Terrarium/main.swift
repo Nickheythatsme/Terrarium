@@ -250,7 +250,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nC  Follow    L  Landing    Esc  Pond view"
+      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
     let info =
       ([summary, detail] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -335,6 +335,11 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "j":
+        if !world.projects.isEmpty {
+          land.following = nil
+          land.watchBuild.toggle()
+        }
       case "l":
         if world.projects.contains(where: { $0.isBoathouse }) {
           land.following = nil
@@ -342,6 +347,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
       case "\u{1b}":
         land.watchLanding = false
+        land.watchBuild = false
         selectedPier = false
         selectedMill = false
         selectedBakery = false
@@ -386,6 +392,7 @@ final class App: NSObject, NSApplicationDelegate {
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(view)
     if preview {
+      let raising = CommandLine.arguments.contains("--raising-frame")
       if CommandLine.arguments.contains("--roofing") {
         // Check real in-order and out-of-order arrivals against the geometry.
         world.give("apple seeds")
@@ -446,7 +453,37 @@ final class App: NSObject, NSApplicationDelegate {
       {
         ticks = seconds * 10
       }
-      for _ in 0..<ticks { world.tick(0.1) }
+      if raising {
+        let cottage = CommandLine.arguments.contains("--cottage")
+        if cottage { world.give("apple seeds") }
+        else if CommandLine.arguments.contains("--workshop") { world.proposal = "Lantern Workshop" }
+        else if CommandLine.arguments.contains("--lodge") { world.proposal = "Honeysuckle Lodge" }
+        else { world.proposal = "Reed Boathouse" }
+        let wanted = CommandLine.arguments.contains("--tiles") ? (cottage ? 11 : 12)
+          : CommandLine.arguments.contains("--rafters") ? 7
+          : CommandLine.arguments.contains("--all-stages") ? 16 : 4
+        var visited = Set<Int>()
+        for _ in 0..<18000 {
+          world.tick(0.05)
+          guard let job = world.projects.first?.installation else { continue }
+          let f = job.progress(at: world.time)
+          if visited.insert(job.slot).inserted {
+            land.draw(world)
+            precondition(land.raising?.work == job)
+            precondition(land.sites[0].childNode(withName: "Builders yard", recursively: false) != nil)
+          }
+          if job.slot + 1 == wanted && f >= 0.47 {
+            let data = try! JSONEncoder().encode(world)
+            world = try! JSONDecoder().decode(World.self, from: data)
+            break
+          }
+        }
+        precondition(visited.count == wanted)
+        print("On site", world.projects[0].work, world.time, visited.sorted())
+        if !CommandLine.arguments.contains("--wide") { view.key?("j") }
+      } else {
+        for _ in 0..<ticks { world.tick(0.1) }
+      }
       if voyage && !companions && ticks == 0 {
         for _ in 0..<60000 {
           world.tick(0.1)

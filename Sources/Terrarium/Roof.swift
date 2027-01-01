@@ -160,7 +160,7 @@ private struct RoofMesh {
 }
 
 extension Node {
-  func tiles(width: Double, tint: String, style: Design.Roof? = nil) {
+  func tiles(width: Double, tint: String, style: Design.Roof? = nil, courses: Bool = false) {
     var mesh = RoofMesh()
     let module: Double = style == .clay ? 0.268 : style == .moss ? 0.39 : 0.335
     let count = max(3, Int((width / module).rounded()))
@@ -184,8 +184,15 @@ extension Node {
           left: edge(c) + 0.003, right: edge(c + 1) - 0.003, head: -0.885 + Double(r) * pitch,
           length: pitch + 0.086 + 0.021 * sin(s * 3.16), seed: s)
       }
+      if courses {
+        // Separate draws only during laying. Fixed roofs use the combined mesh.
+        let row = Node(geometry: mesh.build(tint))
+        row.name = "Course"
+        addChildNode(row)
+        mesh = RoofMesh()
+      }
     }
-    addChildNode(Node(geometry: mesh.build(tint)))
+    if !courses { addChildNode(Node(geometry: mesh.build(tint))) }
   }
 
   @discardableResult func ridge(

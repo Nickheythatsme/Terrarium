@@ -59,8 +59,9 @@ extension Node {
     }
   }
 
-  func boatHouse(_ project: Project) {
-    let stage = project.pieces
+  func boatHouse(_ project: Project, assembling: Bool = false) {
+    let stage = project.pieces + (assembling ? 1 : 0)
+    func includes(_ n: Int) -> Bool { assembling ? stage == n : stage >= n }
     let half = project.width / 2
     let oak = "77472F"
     let pine = "B97A48"
@@ -68,50 +69,49 @@ extension Node {
     let slope = atan(0.9 / half)
     for sign in [-1.0, 1] {
       let x = sign * half
-      box(x, 0.15, 1, 0.09, 0.35, 0.09, pine)
-      if stage >= 1 {
+      if !assembling { box(x, 0.15, 1, 0.09, 0.35, 0.09, pine) }
+      if includes(1) {
         for z in [0.0, 1, 2.4, 3.8] {
           add(x * 0.82, 0, z, SCNCylinder(radius: 0.098, height: 0.85), dark)
           add(x * 0.82, 0.427, z, SCNCylinder(radius: 0.101, height: 0.04), pine)
         }
       }
-      if stage >= 2 {
+      if includes(2) {
         for i in 0..<14 {
           box(x * 0.82, 0.115, 1.18 + Double(i) * 0.204, 0.58, 0.13, 0.197, i % 3 == 0 ? oak : pine)
         }
       }
       guard stage >= 3 else { continue }
       for z in [-0.83, 1.04] {
-        if z > 0 && stage < 4 { continue }
-        box(x, 0.91, z, 0.156, 1.82, 0.156, oak)
-        if stage >= 5 {
+        if includes(z > 0 ? 4 : 3) { box(x, 0.91, z, 0.156, 1.82, 0.156, oak) }
+        if includes(5) {
           box(x - sign * 0.25, 1.52, z, 0.115, 0.7, 0.12, oak).eulerAngles.z = sign * Double.pi / 4
         }
       }
-      if stage >= 5 { box(x, 1.76, 0, 0.18, 0.17, 2.56, dark) }
-      if stage >= 6 {
+      if includes(5) { box(x, 1.76, 0, 0.18, 0.17, 2.56, dark) }
+      if includes(6) {
         for z in [-0.92, 1.12] {
           box(x / 2, 2.2, z, hypot(half, 0.9) + 0.46, 0.16, 0.15, pine).eulerAngles.z =
             -sign * slope
         }
       }
-      if stage >= 7 {
+      if includes(7) {
         for z in [-0.54, 0, 0.54] {
           box(x / 2, 2.2, z, hypot(half, 0.9) + 0.46, 0.11, 0.12, oak).eulerAngles.z = -sign * slope
         }
       }
-      if stage >= 9 {
+      if includes(9) {
         for k in 0..<10 {
           box(x, 0.9, Double(k) * 0.18 - 0.8, 0.08, 1.62, 0.17, k % 3 == 0 ? oak : pine)
         }
       }
-      if stage >= 10 {
+      if includes(10) {
         for i in 1...5 {
           let f = Double(i) / 5
-          box(x * f, 2.73 - 0.9 * f, 0, 0.07, 0.09, 2.36, dark)
+          box(x * f, 2.68 - 0.9 * f, 0, 0.07, 0.09, 2.36, dark)
         }
       }
-      if stage >= (sign < 0 ? 11 : 12) {
+      if includes(sign < 0 ? 11 : 12) {
         let side = add(x / 2, 2.31, 0)
         side.eulerAngles.z = -sign * slope
         side.eulerAngles.y = 0
@@ -120,16 +120,16 @@ extension Node {
         let length = hypot(half, 0.9) + 0.47
         courses.scale.z = length / 1.72
         courses.box(0, 0, 0, 2.6, 0.12, 1.72, project.roof)
-        courses.tiles(width: 2.6, tint: project.roof, style: project.design?.roof)
+        courses.tiles(width: 2.6, tint: project.roof, style: project.design?.roof, courses: assembling)
       }
-      if stage >= 13 {
+      if includes(13) {
         for k in 0..<4 {
           box(x - sign * Double(k) * 0.119, 0.93, 1.16, 0.115, 1.58, 0.09, project.roof)
         }
         for y in [0.31, 1.48] { box(x - sign * 0.18, y, 1.22, 0.49, 0.07, 0.054, pine) }
       }
     }
-    if stage >= 2 {
+    if includes(2) {
       // Shore end of the deck connects the two walkways to the lane.
       for i in 0..<4 {
         let z = 0.885 + Double(i) * 0.166
@@ -141,11 +141,11 @@ extension Node {
         }
       }
     }
-    if stage >= 5 {
+    if includes(5) {
       for z in [-0.85, 1.08] { box(0, 1.77, z, half * 2 + 0.25, 0.16, 0.17, dark) }
     }
-    if stage >= 6 { box(0, 2.63, 0, 0.17, 0.15, 2.55, oak) }
-    if stage >= 8 {
+    if includes(6) { box(0, 2.63, 0, 0.17, 0.15, 2.55, oak) }
+    if includes(8) {
       for k in 0...14 {
         let f = Double(k - 7) / 7
         let h = 0.9 * (1 - abs(f))
@@ -153,7 +153,7 @@ extension Node {
         if h > 0 { box(f * half, 1.8 + h / 2, 1, half / 7, h, 0.08, pine) }
       }
     }
-    if stage >= 14 {
+    if includes(14) {
       for z in [-0.76, 1.13] {
         let y = z < 0 ? 0.98 : 2.14
         let radius = z < 0 ? 0.4 : 0.217
@@ -165,8 +165,8 @@ extension Node {
         box(0, y, z + 0.06, 2 * radius, 0.04, 0.04, oak)
       }
     }
-    if stage >= 12 { ridge(2.68, 2.83, project.roof, alongZ: true) }
-    if stage >= 13, let sign = project.commission?.sign {
+    if includes(12) { ridge(2.68, 2.83, project.roof, alongZ: true) }
+    if includes(13), let sign = project.commission?.sign {
       let lintel = add(0, 1.755, 1.235)
       lintel.name = "Trout sign"
       lintel.box(0, 0, 0, 0.95, 0.239, 0.068, "986040")
@@ -186,14 +186,14 @@ extension Node {
         }
       }
     }
-    if stage >= 15 {
+    if includes(15) {
       for i in 0...3 {
         add(
           -half * 0.82, 0.23 + Double(i) * 0.04, 3.8, SCNTorus(ringRadius: 0.14, pipeRadius: 0.03),
           "E6BB79")
       }
     }
-    if stage >= 16 { launchSkiff(project) }
+    if includes(16) { launchSkiff(project) }
   }
 }
 

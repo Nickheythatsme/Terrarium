@@ -1,0 +1,181 @@
+import SceneKit
+import Village
+
+/// The current delivery is a separate subtree until its joints are fixed.
+/// All transforms are evaluated at absolute village time, including after a restore.
+final class Raising {
+  let work: Installation
+  let batch: Node
+  let stage: Int
+  let landing: Bool
+  private var parts: [(Node, SCNVector3)] = []
+  private var courses: [Node] = []
+  private var slings: [Node] = []
+  private var purchase: Node?
+  private var haul: Node?
+  private var ladder: Node?
+  private var block = SCNVector3Zero
+  private var posts: Bool { landing ? (3...4).contains(stage) : (2...4).contains(stage) }
+  private var lifting: Bool { posts || (5...(landing ? 7 : 6)).contains(stage) }
+
+  init(_ site: Node, _ project: Project, _ job: Installation) {
+    work = job
+    stage = job.slot + 1
+    landing = project.isBoathouse
+    batch = site.add(0, 0, 0)
+    batch.name = "Fitting " + project.supplies[job.slot]
+    if landing {
+      batch.boatHouse(project, assembling: true)
+    } else {
+      batch.house(project.width, project.roof, stage, style: project.design?.roof, assembling: true)
+    }
+    for node in batch.childNodes {
+      parts.append((node, node.position))
+      node.enumerateChildNodes { part, _ in
+        if part.name == "Course" { self.courses.append(part) }
+      }
+    }
+    courses.reverse()
+    if preview { precondition(!parts.isEmpty && job.slot == project.pieces) }
+    if lifting { rig(project.width) }
+    if !courses.isEmpty {
+      let walk = project.width * 0.41 * (stage == 11 ? -1.0 : 1.0)
+      let frame = batch.add(landing ? walk : -0.31, landing ? 0.18 : 0, 1.86)
+      frame.name = "Roof ladder"
+      frame.eulerAngles.x = landing ? -0.265 : -0.186
+      let height = landing ? 1.84 : 1.77
+      for x in [-0.206, 0.206] {
+        frame.box(x, height / 2, 0, 0.057, height + 0.12, 0.065, "80502F")
+      }
+      for k in 1...Int(height / 0.19) {
+        frame.box(0, Double(k) * 0.19, 0, 0.432, 0.041, 0.061, k % 2 == 0 ? "C28D52" : "B37B4A")
+      }
+      ladder = frame
+    }
+  }
+
+  private func lengthwise(_ n: Node, _ a: SCNVector3, _ b: SCNVector3) {
+    let start = SIMD3<Float>(a), end = SIMD3<Float>(b)
+    let delta = end - start
+    n.simdPosition = (start + end) / 2
+    n.simdOrientation = simd_quatf(from: [0,1,0], to: simd_normalize(delta))
+    n.simdScale.y = simd_length(delta)
+  }
+
+  private func rig(_ width: Double) {
+    let rig = batch.add(0, 0, 0)
+    let half = width / 2
+    block = SCNVector3(-0.32, stage < 6 ? 2.58 : 3.34, 0.25)
+    for z in [-1.18, 1.16] {
+      let spar = rig.box(0, 0, 0, 0.083, 1, 0.087, "AF7847")
+      lengthwise(spar, SCNVector3(-half - 0.23, 0, z), block)
+    }
+    let stay = rig.add(0, 0, 0, SCNCylinder(radius: 0.012, height: 1), "BCA679")
+    lengthwise(stay, block, SCNVector3(half + 0.25, 0, -1.12))
+    rig.ball(block.x, block.y, block.z, 0.091, 0.125, 0.08, "76412A")
+    rig.add(block.x, block.y, block.z + 0.068, SCNCylinder(radius: 0.054, height: 0.036),
+      "E5B35B").eulerAngles.x = .pi / 2
+    func rope() -> Node {
+      let strand = SCNCylinder(radius: 0.012, height: 1)
+      strand.radialSegmentCount = 6
+      return rig.add(0, 0, 0, strand, "D8B379")
+    }
+    purchase = rope()
+    haul = rope()
+    for _ in 0..<min(2, parts.count) { slings.append(rope()) }
+  }
+
+  func pose(_ actor: Villager, time: Double) {
+    let p = work.progress(at: time)
+    func ease(_ start: Double, _ span: Double) -> Double { Ground.fade((p - start) / span) }
+    let f = ease(0, 0.88)
+    for (i, pair) in parts.enumerated() {
+      let (node, goal) = pair
+      let order = Double(i) / Double(max(1, parts.count - 1))
+      if posts {
+        // Hinge around the mortise. Paired landing uprights lie along the
+        // slip, while the cottage posts lie across the stone sill.
+        let half = landing ? 0.91 : 0.85
+        let angle = (1 - f) * (landing ? (stage == 3 ? 1.36 : -1.36) : -1.46)
+        node.eulerAngles = SCNVector3(landing ? angle : 0, 0, landing ? 0 : angle)
+        node.position = SCNVector3(goal.x - (landing ? 0 : half * sin(angle)),
+          goal.y - half + half * cos(angle), goal.z + (landing ? half * sin(angle) : 0))
+        if preview {
+          let base = node.convertPosition(SCNVector3(0, -half, 0), to: batch)
+          precondition(simd_distance(SIMD3<Float>(base), SIMD3<Float>(goal) - [0,Float(half),0]) < 0.001)
+        }
+      } else if lifting {
+        let clearance = stage >= 6 && landing ? 1.85 : 0.23
+        node.position.y = goal.y - max(0, goal.y - clearance) * (1 - f) + 0.085 * sin(f * .pi)
+      } else if !courses.isEmpty {
+        let cap = node.name == "Ridge"
+        let seat = cap ? ease(0.86, 0.14) : ease(0, 0.21)
+        node.isHidden = cap && seat == 0
+        node.position.y = goal.y + 0.25 * (1 - seat)
+      } else if landing && stage == 16 {
+        node.position.y = goal.y + 0.32 * (1 - f)
+        node.position.z = goal.z - 0.57 * (1 - f)
+        node.eulerAngles.z = sin(4 * .pi * p) * 0.09 * (1 - f)
+      } else {
+        let local = ease(0.71 * order, 0.29)
+        node.isHidden = local <= 0
+        node.position.y = goal.y + (stage == 1 ? 0.43 : 0.14) * (1 - local)
+      }
+    }
+    for (i, row) in courses.enumerated() {
+      let seat = ease(0.15 + 0.61 * Double(i) / Double(courses.count), 0.19)
+      row.isHidden = seat == 0
+      row.position.y = 0.15 * (1 - seat)
+      row.position.z = 0.21 * (1 - seat)
+    }
+    if let ladder {
+      let approach = ease(0, 0.087) - ease(0.92, 0.08)
+      let climb = ease(0.075, 0.26) - ease(0.704, 0.225)
+      let rung = (landing ? 7 : 6) * climb
+      let step = sin(rung * .pi)
+      let feet = ladder.convertPosition(SCNVector3(0, 0.19 * rung, 0.147), to: actor.root.parent)
+      let base = actor.root.position
+      actor.root.position = SCNVector3(base.x + (feet.x - base.x) * approach,
+        base.y + (feet.y - base.y) * approach, base.z + (feet.z - base.z) * approach)
+      actor.root.eulerAngles.y = .pi + (batch.parent?.eulerAngles.y ?? 0)
+      actor.head.eulerAngles.x = -0.24
+      actor.body.eulerAngles.x = 0.17
+      let working = climb > 0.98
+      actor.hammer.isHidden = !working
+      for i in 0...1 {
+        let leg = (i == 0 ? step : -step) * approach
+        actor.legs[i].eulerAngles.x = -0.48 * approach + leg * 0.46
+        actor.knees[i].eulerAngles.x = 0.52 * approach - leg * 0.44
+        if i == 0 || !working {
+          actor.arms[i].eulerAngles.x = -2.05 + leg * 0.57
+        }
+      }
+    }
+    guard let purchase, let haul else { return }
+    let anchor = batch.convertPosition(block, to: actor.root.parent)
+    let position = actor.root.position
+    actor.root.eulerAngles.y = atan2(anchor.x - position.x, anchor.z - position.z)
+    actor.hammer.isHidden = true
+    let pull = 0.5 - 0.5 * cos(p * .pi * 8)
+    actor.body.eulerAngles.x = 0.11 - 0.24 * pull
+    actor.head.eulerAngles.x = -0.43 + 0.11 * pull
+    let grip = SCNVector3(0, 0.65 - 0.21 * pull, 0.193)
+    let top = actor.root.convertPosition(grip, to: batch)
+    lengthwise(purchase, block, top)
+    let free = actor.root.convertPosition(SCNVector3(0,0.21,0.241), to: batch)
+    lengthwise(haul, top, free)
+    for i in 0...1 {
+      let target = SIMD3<Float>(grip) + SIMD3<Float>(i == 0 ? -0.026 : 0.026, i == 0 ? -0.073 : 0, 0)
+      actor.reach(i, to: actor.root.simdConvertPosition(target, to: actor.body))
+      if preview {
+        let palm = actor.palms[i].simdWorldPosition
+        precondition(simd_distance(palm, actor.root.simdConvertPosition(target, to: nil)) < 0.001)
+      }
+    }
+    for (i, rope) in slings.enumerated() {
+      let member = parts[i == 0 ? 0 : parts.count - 1].0
+      let end = member.convertPosition(SCNVector3(0, posts ? 0.71 : 0, 0), to: batch)
+      lengthwise(rope, block, end)
+    }
+  }
+}

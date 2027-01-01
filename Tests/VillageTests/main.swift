@@ -56,6 +56,81 @@ func testCoppice() throws {
 }
 try testCoppice()
 
+func testInstallation() throws {
+  var town = World(seed: 47)
+  town.proposal = "Reed Boathouse"
+  var delayed = false
+  var queued = false
+  var legacy: World?
+  var installed = [Int]()
+  for _ in 0..<72000 {
+    let before = town.projects.first
+    town.tick(0.05)
+    guard let site = town.projects.first else { continue }
+    precondition(site.isBoathouse)
+    // Hold back the first pile so the decking reaches the landing ahead of it.
+    if !delayed, let i = town.people.firstIndex(where: { $0.slot == 0 && $0.carrying }) {
+      town.people[i].wait += 120
+      delayed = true
+    }
+    let loads = site.deliveries ?? []
+    if !loads.isEmpty && !loads.contains(where: { $0.slot == 0 }) {
+      precondition(site.pieces == 0 && site.installation == nil)
+      queued = true
+    }
+    if let work = before?.installation {
+      if site.pieces == work.slot {
+        precondition(site.installation == work)
+      } else {
+        let load = loads.first { $0.slot == work.slot }!
+        precondition(site.pieces == work.slot + 1 && load.installedBy == work.worker)
+        precondition(abs(load.installedAt! - (work.started + work.duration)) < 0.051)
+        precondition(town.time + 0.000001 >= work.started + work.duration)
+        installed.append(work.slot)
+      }
+    }
+    precondition(site.pieces == installed.count)
+    for load in loads {
+      precondition((load.installedAt != nil) == (load.slot < site.pieces))
+      precondition((load.installedBy != nil) == (load.slot < site.pieces))
+    }
+    if site.completed != nil {
+      precondition(site.installation == nil && installed == Array(site.supplies.indices))
+      break
+    }
+    precondition(town.crossing == nil && site.pieces < site.supplies.count)
+    guard let work = site.installation else { continue }
+    let worker = town.people.first { $0.name == work.worker }!
+    precondition(worker.activity == "building" && worker.wait > 0)
+    precondition(!worker.carrying && worker.slot == nil)
+    precondition(worker.position.distance(worker.destination) < 0.001)
+    precondition(work.slot == site.pieces && loads.contains { $0.slot == work.slot })
+    let phase = work.progress(at: town.time)
+    precondition((0...1).contains(phase) && work.duration > 0)
+    if legacy == nil && site.pieces > 0 && (0.3...0.7).contains(phase) {
+      town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+      precondition(town.projects[0].installation == work && town.projects[0].pieces == site.pieces)
+      precondition(town.projects[0].installation!.progress(at: town.time) == phase)
+      legacy = town
+    }
+  }
+  precondition(delayed && queued && town.projects.first?.completed != nil)
+
+  // A partial save without a delivery ledger must retain installed pieces.
+  var repaired = legacy!
+  let existing = repaired.projects[0].pieces
+  repaired.projects[0].deliveries = nil
+  for _ in 0..<18000 {
+    repaired.tick(0.2)
+    if repaired.projects[0].completed != nil { break }
+  }
+  let site = repaired.projects[0]
+  precondition(site.completed != nil && site.installation == nil)
+  precondition(site.deliveries!.map(\.slot).sorted() == Array(existing..<site.supplies.count))
+  print("Boathouse assembled in order, resumed and recovered", installed.count, "stages")
+}
+try testInstallation()
+
 var w = World(seed: 2)
 w.give("blue pigment")
 for _ in 0..<72000 { w.tick(0.1) }
@@ -123,6 +198,9 @@ for site in w.projects {
   let loads = site.deliveries ?? []
   precondition(loads.count == site.supplies.count)
   precondition(Set(loads.map(\.slot)).count == loads.count)
+  let stages = loads.sorted { $0.slot < $1.slot }
+  precondition(stages.allSatisfy { $0.installedBy != nil && $0.installedAt != nil })
+  precondition(zip(stages, stages.dropFirst()).allSatisfy { $0.installedAt! < $1.installedAt! })
   precondition(
     loads.allSatisfy { site.supplies[$0.slot] == $0.material && site.history.contains($0.worker) })
 }
