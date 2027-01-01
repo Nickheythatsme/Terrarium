@@ -350,7 +350,8 @@ extension World {
       return true
     }
     if let plan = p.plan, !dailyLife().contains(plan), plan != "making a keepsake",
-      plan != "rowing", !rooms.contains(plan),
+      plan != "rowing", plan != companionAction(p), plan != acceptanceAction(p),
+      !rooms.contains(plan),
       Self.places[plan] == nil && !projects.contains(where: { $0.custom == plan })
     {
       p.plan = nil

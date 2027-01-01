@@ -331,6 +331,7 @@ final class Landscape {
     stream?.setValue(Float(t), forKey: "flow")
     spill?.setValue(Float(t), forKey: "clockTime")
     animatePond(t, world.season == .winter ? 1 : daylight)
+    var skiff: Node?
     for (i, b) in world.projects.enumerated() {
       if sites.count <= i {
         sites.append(
@@ -389,6 +390,7 @@ final class Landscape {
       }
       if b.isBoathouse, let boat = sites[i].childNode(withName: "skiff", recursively: false) {
         boat.floatSkiff(world, site: b.site)
+        skiff = boat
       }
     }
     for (i, p) in world.people.enumerated() {
@@ -402,6 +404,11 @@ final class Landscape {
         root.addChildNode(rig.root)
       }
       rigs[i].animate(p, world, i)
+      if let skiff, p.activity == "rowing", let pose = world.boatPose, pose.boarding == 1,
+        pose.point.z > 4.01
+      {
+        rigs[i].grasp(skiff)
+      }
       if let visit = p.upstairs, visit.entered != nil,
         let index = world.projects.firstIndex(where: { $0.name == visit.site })
       {

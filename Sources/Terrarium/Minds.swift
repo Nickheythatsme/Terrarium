@@ -32,6 +32,9 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       You are \(p.name), a villager who works at \(p.job) but prefers \(p.love).
       \(p.selfPortrait)
       The person you could make something for is \(p.nextRecipient ?? "not yet known"). Choose a keepsake only when you want to pursue that ambition. Your energy, appetite and need for company are reflected in how you feel.
+      \(village.acceptanceAction(p).map{"A friend has asked you to " + $0 + ". Choose it to accept, or choose your own activity to decline."} ?? "")
+      \(village.companionAction(p).map{"You may " + $0 + ". Choose rowing for a quiet trip alone."} ?? "")
+      \(village.acceptanceAction(p) != nil ? (village.crossing?.reason ?? "") : "")
       Recent experiences: \(p.memories.suffix(4)). Friends: \(p.friends).
       You have been \(p.activity). Decide how to spend your next break.
       """
@@ -85,15 +88,22 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
 }
 extension App {
   func consider() {
-    guard #available(macOS 26.0, *), !thinking, world.time >= nextThought else { return }
+    guard #available(macOS 26.0, *), !thinking else { return }
+    let pending =
+      world.crossing?.invited != nil && world.crossing?.accepted == nil
+      && world.crossing?.askedAt != consideredInvitation
+    guard world.time >= nextThought || pending else { return }
     let council =
       !world.harvestAgenda.isEmpty
       || !world.available.isEmpty
         && (world.projects.isEmpty || world.projects.last?.completed != nil)
         && world.proposal == nil && world.nextCouncil - world.time <= 32
     let designer = world.people.first { $0.name == world.petition?.author }
-    let person: Person? = council ? nil : designer ?? world.people[turn % world.people.count]
+    let guest = world.people.first { world.acceptanceAction($0) != nil }
+    let person: Person? =
+      council ? nil : designer ?? guest ?? world.people[turn % world.people.count]
     if person != nil { turn += 1 }
+    if pending { consideredInvitation = world.crossing?.askedAt }
     thinking = true
     nextThought = world.time + 48
     if !council, world.proposal == nil, world.nextCouncil > world.time + 32 {
@@ -113,6 +123,14 @@ extension App {
         } else if let name = choice.resident,
           let index = world.people.firstIndex(where: { $0.name == name })
         {
+          if let old = snapshot.people.first(where: { $0.name == name }),
+            snapshot.acceptanceAction(old) != nil
+          {
+            guard snapshot.crossing?.askedAt == world.crossing?.askedAt,
+              world.acceptanceAction(world.people[index]) != nil
+            else { return }
+          }
+          guard world.options(for: world.people[index]).contains(choice.action) else { return }
           world.people[index].plan = choice.action
         } else if world.harvestAgenda.contains(choice.action), snapshot.year == world.year {
           world.chooseOccasion(choice.action)

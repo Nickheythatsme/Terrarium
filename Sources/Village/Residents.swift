@@ -11,6 +11,8 @@ public struct Keepsake: Codable, Equatable {
 }
 
 public struct Life: Codable {
+  public var lessons: Int?
+  public var lastOuting: Passage?
   public var energy = 0.93
   public var appetite = 0.13
   public var company = 0.24
@@ -85,7 +87,7 @@ extension Person {
     return [
       temperament, life.feeling + " · " + life.intention, wish,
       "Practice · " + String(life.practice) + " sessions", life.made.last?.story,
-      life.received.last?.story,
+      life.received.last?.story, life.lastOuting?.story,
     ].compactMap { $0 }.joined(separator: "\n\n")
   }
   mutating func passSecond() {
@@ -116,7 +118,11 @@ extension World {
     var result = options + ["resting", "lunch"]
     if person.closeFriend != nil { result.append("visiting a friend") }
     if canSow && person.job == "gardening" { result.append("sowing wildflowers") }
-    if canRow(person) { result.append("rowing") }
+    if canRow(person) {
+      result.append("rowing")
+      if let action = companionAction(person) { result.append(action) }
+    }
+    if let action = acceptanceAction(person) { result.append(action) }
     if canMake(person) { result.append("making a keepsake") }
     return result
   }
@@ -130,7 +136,7 @@ extension World {
       let p = people[i]
       return (p.life?.settled ?? 0) >= 4 && p.position.distance(p.destination) < 0.01 && p.wait > 0
         && p.upstairs == nil && p.additionTask == nil && p.slot == nil && p.activity != "rowing"
-        && p.activity != "resting"
+        && p.activity != "resting" && p.activity != "riding in the skiff"
         && p.activity != "eating pie" && p.basket == nil
     }
     var involved = Set<Int>()
@@ -214,6 +220,7 @@ extension World {
     guard let life = p.life else { return false }
     let rest = p.plan == "resting" || life.energy < 0.19
     let meal = p.plan == "lunch" || life.appetite > 0.84
+    if answerInvitation(&p, unavailable: rest || meal) { return true }
     if rest || meal {
       p.plan = nil
       if rest {

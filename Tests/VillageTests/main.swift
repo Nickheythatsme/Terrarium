@@ -390,3 +390,97 @@ func testUpperRooms() throws {
   }
 }
 try testUpperRooms()
+
+func testCompanions() throws {
+  var town = World(seed: 1)
+  town.give("blue pigment")
+  var checkpoints = Set<String>()
+  var voyages = 0
+  var first: Passage?
+  var learned = Set<String>()
+  var newRower = false
+  var before = 0
+  var prior: Point?
+  for _ in 0..<180000 {
+    let old = town.crossing
+    town.tick(0.2)
+    if let trip = town.crossing, let name = trip.invited {
+      let host = town.people.first { $0.name == trip.rower }!
+      let guest = town.people.first { $0.name == name }!
+      precondition(host.name != guest.name && host.friends[name, default: 0] >= 2)
+      let mark: String
+      if let launch = trip.launch {
+        precondition(
+          trip.companion == name && guest.activity == "riding in the skiff"
+            && host.activity == "rowing")
+        precondition(
+          host.position == town.boatPose!.seat && guest.position == trip.passenger(at: town.time))
+        let distance = guest.position.distance(host.position)
+        precondition(abs(distance - 0.85) < 0.001)
+        if let prior { precondition(guest.position.distance(prior) < 0.36) }
+        prior = guest.position
+        before = host.friends[name, default: 0]
+        let elapsed = town.time - launch
+        mark = elapsed < 2 ? "boarding" : elapsed > trip.duration - 2 ? "landing" : "afloat"
+      } else {
+        mark = trip.companion == nil ? "invited" : "accepted"
+        precondition(town.time - trip.askedAt! < 80)
+      }
+      if checkpoints.insert(mark).inserted {
+        if mark == "invited" {
+          let index = town.people.firstIndex { $0.name == name }!
+          precondition(town.options(for: guest).contains(town.acceptanceAction(guest)!))
+          var late = town
+          late.people[index].wait = 100
+          for _ in 0..<195 { late.tick(0.2) }
+          precondition(late.crossing?.invited == nil && late.crossing?.launch != nil)
+          var declined = town
+          declined.people[index].plan = "resting"
+          declined.people[index].position = guest.destination
+          declined.people[index].route = nil
+          declined.people[index].wait = 0
+          declined.tick(0.1)
+          precondition(
+            declined.crossing?.invited == nil && declined.people[index].activity == "resting")
+        }
+        if mark == "accepted" {
+          var cold = town
+          let count = cold.projects.first { $0.isBoathouse }!.sailings
+          cold.time = 8401
+          cold.tick(0.1)
+          precondition(
+            cold.crossing == nil && cold.projects.first { $0.isBoathouse }!.sailings == count)
+          precondition(cold.people.filter { $0.activity == "leaving the landing" }.count == 2)
+        }
+        let copy = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+        precondition(copy.crossing?.invited == name && copy.crossing?.launch == trip.launch)
+        town = copy
+      }
+    }
+    if let old, let name = old.companion, old.launch != nil, town.crossing == nil {
+      prior = nil
+      voyages += 1
+      let site = town.projects.first { $0.isBoathouse }!
+      let host = town.people.first { $0.name == old.rower }!
+      let guest = town.people.first { $0.name == name }!
+      let record = site.passages!.last!
+      if first == nil {
+        first = record
+        print("First shared trip", record.story)
+      }
+      precondition(host.friends[name] == before + 1 && record.guest == name)
+      precondition(host.life?.lastOuting == record && guest.life?.lastOuting == record)
+      precondition(site.firstShared == first && site.history.contains(first!.story))
+      precondition(host.position == old.jetty && guest.position == old.guestJetty)
+      if guest.life?.lessons == 2 { learned.insert(name) }
+    }
+    if let trip = town.crossing, trip.launch != nil, learned.contains(trip.rower),
+      ["Rose", "Elowen", "Bram"].contains(trip.rower)
+    {
+      newRower = true
+    }
+  }
+  print("Shared trips", voyages, checkpoints, learned, newRower)
+  precondition(voyages > 8 && checkpoints.count == 5 && newRower)
+}
+try testCompanions()

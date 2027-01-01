@@ -5,8 +5,15 @@ public struct Passage: Codable, Equatable {
   public let day: Int
   public let turningPoint: String
   public let weather: String
+  public var guest: String?
+  public var invitation: String?
   public var story: String {
-    "Day \(day) · \(rower) rowed to \(turningPoint) and back. \(weather) at departure."
+    if let guest {
+      return
+        "Day \(day) · \(rower) took \(guest) to \(turningPoint) and back. \(weather) at departure. "
+        + (invitation ?? "")
+    }
+    return "Day \(day) · \(rower) rowed to \(turningPoint) and back. \(weather) at departure."
   }
 }
 
@@ -16,6 +23,26 @@ public struct Crossing: Codable {
   public var launch: Double?
   public var conditions: String?
   public let farBank: Bool
+  public var invited: String?
+  public var accepted: Bool?
+  public var askedAt: Double?
+  public var reason: String?
+  public var companion: String? { accepted == true ? invited : nil }
+  public var guestJetty: Point { Point(jetty.x, jetty.z - 0.85) }
+  public func passenger(at time: Double) -> Point {
+    let boat = pose(at: time)
+    return Point(
+      boat.seat.x - 0.85 * sin(boat.yaw) * boat.boarding,
+      boat.seat.z - 0.85 * (1 - boat.boarding + cos(boat.yaw) * boat.boarding))
+  }
+  public var description: String {
+    if let guest = companion {
+      return rower + " and " + guest
+        + (launch == nil ? " are meeting at the skiff" : " are on their way to " + stop)
+    }
+    if let invited { return rower + " invited " + invited + " to " + stop }
+    return rower + (launch == nil ? " is heading to the skiff" : " is rowing to " + stop)
+  }
   public var duration: Double { farBank ? 64 : 48 }
   public var stop: String { farBank ? "the mill pool" : "the lily beds" }
 
@@ -74,15 +101,29 @@ extension World {
     guard crossing == nil, time >= (nextPassage ?? 0), season != .winter, weather.drizzle < 0.24,
       projects.contains(where: { $0.isBoathouse && $0.completed != nil })
     else { return false }
-    return p.love == "fishing" || p.job == "fishing" || (p.outings?["fishing"] ?? 0) > 1
+    return (p.life?.lessons ?? 0) >= 2 || p.love == "fishing" || p.job == "fishing"
+      || (p.outings?["fishing"] ?? 0) > 1
   }
 
   mutating func bookSkiff(_ p: inout Person) -> Bool {
+    let friend = invitationTarget(p)
+    let explicit = friend != nil && p.plan == companionAction(p)
     guard canRow(p), let boathouse = projects.first(where: { $0.isBoathouse }),
-      p.plan == "rowing" || (p.plan == nil && random() < (p.job == "fishing" ? 0.28 : 0.14))
+      explicit || p.plan == "rowing"
+        || (p.plan == nil && random() < (p.job == "fishing" ? 0.28 : 0.14))
     else { return false }
     let jetty = Point(8 - boathouse.width * 0.41, 2.38)
     crossing = Crossing(rower: p.name, jetty: jetty, farBank: p.love == "fishing" || random() < 0.5)
+    if let friend,
+      explicit
+        || (p.plan == nil && (p.name != "Alden" || (p.life?.company ?? 0) > 0.55)
+          && random() < 0.79)
+    {
+      crossing!.invited = friend.name
+      crossing!.askedAt = time
+      crossing!.reason = invitationReason(p, friend)
+      p.remember("Asked " + friend.name + " to come to " + crossing!.stop + ".")
+    }
     p.destination = jetty
     p.wait = 2
     p.activity = "walking to the skiff"
@@ -92,7 +133,15 @@ extension World {
   }
 
   mutating func sail(_ p: inout Person) -> Bool {
-    guard var trip = crossing, trip.rower == p.name else { return false }
+    guard var trip = crossing else { return false }
+    if trip.invited != nil {
+      guard trip.rower == p.name || trip.companion == p.name else { return false }
+      if trip.launch != nil { return true }
+      guard p.position.distance(p.destination) < 0.001 && p.wait <= 0 else { return false }
+      p.activity = "waiting at the skiff"
+      return true
+    }
+    guard trip.rower == p.name else { return false }
     if trip.launch == nil {
       guard p.position.distance(trip.jetty) < 0.001 && p.wait <= 0 else { return false }
       if weather.drizzle >= 0.24 || season == .winter {
@@ -112,16 +161,7 @@ extension World {
     if p.wait <= 0 {
       let passage = Passage(
         rower: p.name, day: day, turningPoint: trip.stop, weather: trip.conditions ?? "Calm")
-      if let index = projects.firstIndex(where: { $0.isBoathouse }) {
-        var site = projects[index]
-        site.passages = Array(((site.passages ?? []) + [passage]).suffix(8))
-        site.sailings = (site.sailings ?? 0) + 1
-        if site.sailings == 1 {
-          site.firstPassage = passage
-          log(p.name + " took the first trip out to " + trip.stop + ".")
-        }
-        projects[index] = site
-      }
+      recordPassage(passage)
       p.remember(passage.story)
       p.activity = "tying up the skiff"
       p.wait = 4

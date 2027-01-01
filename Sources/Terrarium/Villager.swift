@@ -7,6 +7,8 @@ final class Villager {
   let body = Node(), head = Node(), load = Node(), rod = Node(), hammer = Node(), bread = Node()
   var legs = [Node](), knees = [Node](), arms = [Node](), eyes = [Node]()
   let float = Node(), ring = Node()
+  var sleeves = [Node](), forearms = [Node](), palms = [Node]()
+  let oarsman = Node()
   init(_ p: Person) {
     let baker = p.name == "Bram"
     let gardener = p.name == "Elowen"
@@ -17,6 +19,7 @@ final class Villager {
     let skin = angler ? "C47B54" : baker ? "DE9563" : "F6B687"
     let trim = carver ? "F7CA69" : gardener ? "F4DF90" : angler ? "ED9C32" : "FFF1CF"
     root.addChildNode(body)
+    body.addChildNode(oarsman)
     body.position.y = 0.26
     body.ball(0, 0.147, 0, 0.181, 0.191, 0.144, p.coat)
     body.add(
@@ -58,6 +61,14 @@ final class Villager {
       knee.ball(0, -0.106, 0.027, 0.072, 0.027, 0.105, "302024")
       let arm = body.add(side * 0.171, 0.244, 0)
       arms.append(arm)
+      let sleeve = oarsman.add(0, 0, 0)
+      sleeve.ball(0, 0, 0, 0.068, 0.106, 0.071, p.coat)
+      sleeves.append(sleeve)
+      let lower = oarsman.add(0, 0, 0)
+      lower.ball(0, 0, 0, 0.058, 0.099, 0.063, p.coat)
+      lower.ball(0, 0.051, 0, 0.062, 0.031, 0.066, trim)
+      forearms.append(lower)
+      palms.append(oarsman.ball(0, 0, 0, 0.053, 0.051, 0.059, skin))
       arm.ball(0, -0.086, 0, 0.069, 0.134, 0.071, p.coat)
       arm.ball(0, -0.174, 0, 0.065, 0.035, 0.066, trim)
       arm.ball(0, -0.221, 0, 0.052, 0.063, 0.057, skin)
@@ -142,6 +153,38 @@ final class Villager {
     ring.position = SCNVector3(0, -0.813, 1.44)
     ring.add(0, 0, 0, SCNTorus(ringRadius: 0.46, pipeRadius: 0.009), "ABC8D6")
   }
+  // Solve a bent elbow between the moving shoulder and each actual oar handle.
+  func grasp(_ boat: Node) {
+    typealias V = SIMD3<Float>
+    func fit(_ node: Node, _ a: V, _ b: V) {
+      node.simdPosition = (a + b) / 2
+      node.simdOrientation = simd_quatf(from: V(0, 1, 0), to: simd_normalize(b - a))
+      node.simdScale.y = simd_distance(a, b) / 0.16
+    }
+    oarsman.isHidden = false
+    for i in 0...1 {
+      let side: Float = i == 0 ? 1 : -1
+      let pivot = boat.childNode(withName: i == 0 ? "starboard" : "port", recursively: false)!
+      let hand = pivot.simdConvertPosition(V(-side * 0.24, 0, 0), to: body)
+      let shoulder = arms[i].simdPosition
+      let delta = hand - shoulder
+      let axis = simd_normalize(delta)
+      let pole = V(-side * 0.64, -1, -0.17)
+      let outward = simd_normalize(pole - axis * simd_dot(pole, axis))
+      let bend = sqrt(max(0.0003, 0.16 * 0.16 - simd_length_squared(delta) / 4))
+      let elbow = shoulder + delta / 2 + outward * bend
+      arms[i].isHidden = true
+      fit(sleeves[i], shoulder, elbow)
+      fit(forearms[i], elbow, hand)
+      palms[i].simdPosition = hand
+      if preview {
+        precondition(
+          simd_distance(
+            palms[i].simdWorldPosition, pivot.simdConvertPosition(V(-side * 0.24, 0, 0), to: nil))
+            < 0.001)
+      }
+    }
+  }
   func climb(_ visit: Upstairs, at time: Double, site: Node, project: Project) {
     let f = visit.ascent(at: time)
     let high = min(1, f / 0.78)
@@ -161,6 +204,8 @@ final class Villager {
     }
   }
   func animate(_ p: Person, _ world: World, _ index: Int) {
+    oarsman.isHidden = true
+    for arm in arms { arm.isHidden = false }
     let a = p.position
     let b = p.nextStep
     let t = world.time
@@ -231,17 +276,22 @@ final class Villager {
       arms[j].eulerAngles.z = 0
       if tending { arms[j].eulerAngles.x = -1.48 + (j == 0 ? 0.56 : -0.33) * sin(t * 3) }
     }
-    if p.activity == "rowing", let pose = world.boatPose {
+    let passenger = p.activity == "riding in the skiff"
+    if passenger || p.activity == "rowing", let pose = world.boatPose {
       let f = pose.boarding
       root.position = SCNVector3(
         a.x, 0.17 * (1 - f) + (-0.097 + 0.024 * sin(t * 1.77)) * f + 0.17 * sin(f * Double.pi), a.z)
-      root.eulerAngles.y = pose.yaw + Double.pi
-      let sway = pose.rowing ? sin(pose.stroke) : 0
-      body.eulerAngles.x = 0.14 + sway * 0.21
+      root.eulerAngles.y = pose.yaw + (passenger ? 0 : Double.pi)
+      let sway = passenger ? 0.21 * sin(t * 1.77) : pose.rowing ? sin(pose.stroke) : 0
+      body.eulerAngles.x = passenger ? 0.11 + sway * 0.21 : 0.23 - sway * 0.34
+      if passenger {
+        head.eulerAngles.y = 0.53 * sin(phase * 0.47)
+        head.eulerAngles.x = 0.093 * sin(phase * 1.53)
+      }
       for i in 0...1 {
         legs[i].eulerAngles.x = -1.39 * f
         knees[i].eulerAngles.x = 1.03 * f
-        arms[i].eulerAngles.x = -1.11 - 0.48 * sway
+        arms[i].eulerAngles.x = passenger ? -0.72 + sway * 0.25 : -1.11 - 0.48 * sway
         arms[i].eulerAngles.z = (i == 0 ? -0.18 : 0.18)
       }
     }

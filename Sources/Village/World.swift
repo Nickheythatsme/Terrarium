@@ -33,6 +33,7 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var firstShared: Passage?
   public var addition: Addition?
   public var regulars: [String: Int]?
   public var wetVisits: [String: Int]?
@@ -315,5 +316,6 @@ public struct World: Codable {
       p.destination = gatheringSpot(near: p.destination, for: p, preference: random() * 0.7 - 0.35)
       p.wait = 8 + random() * 22
     }
+    if crossing?.invited != nil { advanceSharedTrip() }
   }
 }

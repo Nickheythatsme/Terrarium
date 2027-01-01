@@ -58,3 +58,11 @@ From the second spring, regular visitors can petition for an upstairs room. Each
 Neighbours collect supplies one load at a time and install beams, decking, a gable, tiles, optional glazing, a ladder and furniture. Residents can then climb up to spend time there. Click the building to read the proposal, delivery history and first use. Each of the four buildings currently supports one addition.
 
 Run `swift run Terrarium --preview --rooms` to see a resident upstairs and check the stage geometry. Add `--seconds 9803` for a spring view of the mature village.
+
+### A second seat
+
+From year two, once the skiff has made a trip, a rower may ask a friend to join them. Keepsakes and shared time influence whom they ask. Guests can turn down a trip, and the rower waits up to 38 village seconds for an answer. Once accepted, both must reach the landing before casting off. A turn in the weather can still keep them ashore.
+
+After two completed trips as a passenger a resident can take the oars. Click either traveller for their most recent shared outing, or inspect Reed Boathouse for the first shared voyage and recent trips. The on-device model can choose an invitation or decide how to respond.
+
+Try `swift run Terrarium --preview --companions` for a voyage reached through local decisions after one blue pigment gift. Add `--follow Kit` for the close view. This preview searches the running simulation for a shared crossing without assigning a passenger.

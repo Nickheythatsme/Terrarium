@@ -23,6 +23,7 @@ final class App: NSObject, NSApplicationDelegate {
   var saved = 0.0
   var thinking = false
   var nextThought = 0.0
+  var consideredInvitation: Double?
   var turn = 0
   var modelStatus = "Routine decisions"
   var panel: NSTextView?
@@ -149,7 +150,7 @@ final class App: NSObject, NSApplicationDelegate {
     let detail = world.weather.description + "  ·  ×" + String(Int(speed)) + "  ·  " + modelStatus
     let voyage =
       world.crossing.map {
-        [$0.rower + ($0.launch == nil ? " is heading to the skiff" : " is rowing to " + $0.stop)]
+        [$0.description]
       } ?? []
     let building =
       world.petition.map { [$0.caseForChange] } ?? world.renovation?.addition.map {
@@ -247,7 +248,8 @@ final class App: NSObject, NSApplicationDelegate {
         world.give("wildflower seeds")
         world.give("apple seeds")
       }
-      let voyage = CommandLine.arguments.contains("--voyage")
+      let companions = CommandLine.arguments.contains("--companions")
+      let voyage = CommandLine.arguments.contains("--voyage") || companions
       if voyage {
         world = World(seed: 1)
         world.give("blue pigment")
@@ -265,6 +267,22 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       for _ in 0..<ticks { world.tick(0.1) }
+      if companions {
+        if !CommandLine.arguments.contains("--seconds") {
+          for _ in 0..<160000 {
+            world.tick(0.1)
+            if let trip = world.crossing, trip.companion != nil, let start = trip.launch,
+              world.time - start >= trip.duration * 0.34
+            {
+              break
+            }
+          }
+        }
+        guard let trip = world.crossing, let guest = trip.companion, trip.launch != nil else {
+          fatalError("No shared trip in this frame")
+        }
+        print("Shared trip", world.time, trip.rower, guest, trip.reason ?? "")
+      }
       if CommandLine.arguments.contains("--rooms") {
         if !CommandLine.arguments.contains("--seconds") {
           for _ in 0..<150000 {
@@ -317,7 +335,14 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(abs(point.y - 1.82) < 0.001 && abs(point.x) < 0.001)
         }
       }
-      if voyage && ticks == 22840 {
+      if companions, let trip = world.crossing {
+        let rower = land.actors[world.people.firstIndex { $0.name == trip.rower }!]
+        let passenger = land.actors[world.people.firstIndex { $0.name == trip.companion }!]
+        let gap = simd_distance(rower.simdWorldPosition, passenger.simdWorldPosition)
+        precondition(abs(gap - 0.85) < 0.01)
+        print("Separate benches", gap)
+      }
+      if voyage && !companions && ticks == 22840 {
         let slot = world.projects.firstIndex { $0.isBoathouse }!
         let hull = land.sites[slot].childNode(withName: "skiff", recursively: false)!
         precondition(
@@ -465,6 +490,21 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
         w.projects[index].addition?.finished != nil
           && scene.sites[index].childNode(withName: room.rawValue, recursively: false) != nil)
       print("Verified", architect.name, room.rawValue, design.tint)
+      var outing = World(seed: 1)
+      outing.give("blue pigment")
+      for _ in 0..<150000 {
+        outing.tick(0.1)
+        if outing.crossing?.invited != nil && outing.crossing?.accepted == nil
+          && outing.petition == nil
+        {
+          break
+        }
+      }
+      guard let guest = outing.people.first(where: { outing.acceptanceAction($0) != nil }),
+        let reply = try await deliberate(outing, person: guest),
+        outing.options(for: guest).contains(reply.action)
+      else { exit(6) }
+      print("Invitation for", guest.name, "· model chose", reply.action)
       exit(0)
     } catch {
       print(error)

@@ -78,6 +78,9 @@ extension Project {
     if let firstPassage, !(passages ?? []).contains(firstPassage) {
       lines.append("First voyage · " + firstPassage.story)
     }
+    if let firstShared, !(passages ?? []).contains(firstShared) {
+      lines.append("First shared voyage · " + firstShared.story)
+    }
     if let sailings {
       lines.append("Skiff journeys · " + String(sailings))
       lines += (passages ?? []).reversed().map(\.story)
