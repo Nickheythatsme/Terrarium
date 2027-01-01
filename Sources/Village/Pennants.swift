@@ -87,6 +87,7 @@ extension World {
       cloth.raised = day
       projects[i].pennants = (projects[i].pennants ?? []) + [cloth]
       p.remember("Hung a pennant for " + friend.name + " at the landing.")
+      record("Pond", p.name + "’s pennant", cloth.story, [p.name, friend.name], milestone: true)
       log(cloth.story)
       if let index = people.firstIndex(where: { $0.name == friend.name }) {
         people[index].remember(

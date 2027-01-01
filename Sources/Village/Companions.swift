@@ -130,6 +130,7 @@ extension World {
     people[guest].life?.lessons = count
     if count == 2 {
       people[guest].remember("I know the route from the landing now. I can take the oars.")
+      record("Friendship", invited + " can take the oars", "After two trips with friends, " + invited + " knows the routes across the pond.", [invited, trip.rower], milestone: true)
       log(invited + " learned the pond routes after two trips with friends.")
     }
     crossing = nil
@@ -143,6 +144,7 @@ extension World {
     site.sailings = (site.sailings ?? 0) + 1
     if site.sailings == 1 {
       site.firstPassage = passage
+      record("Pond", "The skiff’s first voyage", passage.story, [passage.rower], milestone: true)
       log(passage.rower + " took the first trip out to " + passage.turningPoint + ".")
     }
     if passage.guest != nil {

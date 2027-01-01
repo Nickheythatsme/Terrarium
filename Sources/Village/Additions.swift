@@ -260,6 +260,7 @@ extension World {
         "Helped with " + job.room.rawValue + " · " + job.steps[task.slot].lowercased() + ".")
       if job.loads.count == job.supplies.count {
         job.finished = day
+        record("Building", "Upstairs at " + job.petition.site, job.petition.author + " chose a " + job.room.rawValue + " for " + job.room.pastime + ". " + p.name + " finished furnishing it.", [job.petition.author, p.name], milestone: true)
         nextAddition = time + 840
         log("The " + job.room.rawValue + " is ready for " + job.room.pastime + ".")
       }

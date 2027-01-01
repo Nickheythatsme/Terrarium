@@ -217,6 +217,9 @@ extension World {
     if let f = snapshot.feast, time - f.start > 142 {
       orchard?.records = Array((snapshot.records + [f]).suffix(12))
       orchard?.feast = nil
+      let company = f.guests.isEmpty ? "" : " At the table sat " + f.guests.formatted(.list(type: .and)) + "."
+      let cloth = f.blue ? " Your blue pigment dyed the tablecloth." : ""
+      record("Harvest", f.occasion, f.baker + " baked with apples from " + f.sources.joined(separator: " and ") + "." + company + cloth, [f.baker] + f.guests)
       log(f.occasion + " ended with " + String(f.guests.count) + " neighbours at the table.")
     }
     if !harvestAgenda.isEmpty {

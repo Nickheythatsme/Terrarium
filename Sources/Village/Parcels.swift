@@ -57,6 +57,7 @@ extension World {
     let next = (parcelNumber ?? 0) + 1
     parcelNumber = next
     let parcel = Parcel(item: item, day: day, serial: next)
+    record("Gift", "A parcel from you", "Parcel \(next) brought \(item) to Millpond.")
     if item == "sourdough starter" {
       if bakery == nil { bakery = Bakehouse() }
       bakery!.starters.append(parcel)

@@ -5,6 +5,7 @@ var planted = World(seed: 831)
 for _ in 0..<1500 { planted.tick(0.1) }
 let reopened = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(planted))
 precondition(reopened.landscapeSeed == 831 && reopened.seed != 831)
+try testVillageStore()
 try testBench()
 try testLilies()
 try testReturnTrip()
@@ -271,6 +272,10 @@ for seed in [2, 403, 777, 821] {
       savedFeast = true
     }
   }
+  let entries = night.chronicleEntries
+  precondition(entries.count <= 96 && entries.filter { $0.title.hasSuffix(" opens") }.count == 4)
+  precondition(zip(entries, entries.dropFirst()).allSatisfy { $0.time <= $1.time })
+  precondition(entries.contains { $0.kind == "Harvest" })
   let orchard = night.orchard!
   print(
     "Eight hours", seed, "trees", orchard.trees.count, "fruit baskets", orchard.harvests,

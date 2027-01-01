@@ -160,6 +160,8 @@ extension World {
         first: friend.name, second: giver.name, started: time,
         opening: words.0, reply: words.1, preferences: [])
       for i in seated { people[i].life?.conversation = chat }
+      record("Friendship", "On the bench by the brook",
+        "\(chat.first) asked, “\(chat.opening)”\n\(chat.second) replied, “\(chat.reply)”", [chat.first, chat.second])
     }
     log(
       people[seated[0]].name + " and " + people[seated[1]].name + " shared the bench by the brook.")

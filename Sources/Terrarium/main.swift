@@ -39,6 +39,25 @@ final class App: NSObject, NSApplicationDelegate {
   }
   var last = ProcessInfo.processInfo.systemUptime
   var saved = 0.0
+  private var store: VillageStore?
+  private var saveError: String?
+  private var chronicle: ChronicleView?
+
+  private func closeChronicle() {
+    chronicle?.removeFromSuperview()
+    chronicle = nil
+  }
+
+  private func toggleChronicle() {
+    if chronicle != nil { closeChronicle(); return }
+    if panel != nil { togglePanel() }
+    let frame = NSRect(x: view.bounds.width - 406, y: 18, width: 388,
+                       height: max(145, view.bounds.height - 64))
+    let book = ChronicleView(frame: frame, world: world)
+    view.addSubview(book)
+    chronicle = book
+    window.makeFirstResponder(view)
+  }
   var thinking = false
   var nextThought = 0.0
   var consideredInvitation: Double?
@@ -55,6 +74,7 @@ final class App: NSObject, NSApplicationDelegate {
   var selectedSite: Int? { didSet { selectedPennant = nil; selectedBench = false } }
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
+    closeChronicle()
     selectedPier = false
     selectedMill = false
     selectedBakery = false
@@ -135,6 +155,7 @@ final class App: NSObject, NSApplicationDelegate {
   }
   var lastUpdate = 0.0
   func togglePanel() {
+    closeChronicle()
     if panel != nil {
       scroll?.removeFromSuperview()
       scroll = nil
@@ -288,16 +309,33 @@ final class App: NSObject, NSApplicationDelegate {
     let hints =
       "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
     let info =
-      ([summary, detail] + building + voyage + stock + orchard + residents + sites.suffix(1)
+      ([summary, detail, "K  Village chronicle"] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
       .joined(separator: "\n\n")
     if panel.string != info { panel.string = info }
   }
   func applicationDidFinishLaunching(_ notification: Notification) {
-    if !preview, let data = try? Data(contentsOf: saveURL) {
-      do { world = try JSONDecoder().decode(World.self, from: data) } catch {
+    if !preview {
+      // Pre-lock versions can still be running from another copy of the app.
+      let copies = NSRunningApplication.runningApplications(withBundleIdentifier: "com.nickgrout.Terrarium")
+      if let running = copies.first(where: {
+        $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && !$0.isTerminated
+      }) {
+        running.activate(options: [])
+        NSApp.terminate(nil)
+        return
+      }
+      do {
+        let session = try VillageStore(url: saveURL)
+        if let previous = try session.load() {
+          world = previous
+          world.resumeVisit()
+        }
+        store = session
+      } catch {
         NSAlert(error: error).runModal()
-        exit(1)
+        NSApp.terminate(nil)
+        return
       }
     }
     if world.mill == nil { world.mill = GrainMill(year: world.year) }
@@ -314,6 +352,8 @@ final class App: NSObject, NSApplicationDelegate {
       defer {
         if world.parcelNumber != before { sounds?.parcel() }
       }
+      if key == "k" || key == "K" { toggleChronicle(); return }
+      if key == "\u{1b}" && chronicle != nil { closeChronicle(); return }
       switch key {
       case "v", "V", "-", "_", "=", "+":
         if key.lowercased() == "v" {
@@ -446,6 +486,7 @@ final class App: NSObject, NSApplicationDelegate {
       contentRect: view.frame,
       styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
       backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
     window.titlebarAppearsTransparent = true
     window.titleVisibility = .hidden
     window.contentView = view
@@ -654,8 +695,11 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(land.following != nil)
       }
       let pairedSave = URL(fileURLWithPath: ".build/paired-preview.json")
+      let previewStore = paired ? try! VillageStore(url: pairedSave) : nil
+      let previousLanding = try! previewStore?.load()
       if paired && CommandLine.arguments.contains("--resume-paired") {
-        world = try! JSONDecoder().decode(World.self, from: Data(contentsOf: pairedSave))
+        world = previousLanding!
+        world.resumeVisit()
         print("Reopened landing", world.time)
       } else if pennants {
         let stitching = CommandLine.arguments.contains("--stitching")
@@ -667,7 +711,7 @@ final class App: NSObject, NSApplicationDelegate {
           let flags = world.projects.first(where: { $0.isBoathouse })?.pennants ?? []
           if paired {
             if flags.contains(where: { $0.returnTrip != nil }) {
-              try! JSONEncoder().encode(world).write(to: pairedSave, options: .atomic)
+              try! previewStore!.save(world)
               print("Crossed oars", flags.compactMap(\.returnTrip).map(\.story))
               break
             }
@@ -873,7 +917,7 @@ final class App: NSObject, NSApplicationDelegate {
           precondition((oars != nil) == (flag.returnTrip != nil))
           precondition((flower != nil) == !flag.passage.lilyColours.isEmpty)
         }
-        if embroidery || paired {
+        if (embroidery || paired) && !CommandLine.arguments.contains("--wide") {
           if paired { precondition(flags.first?.returnTrip != nil) }
           else { precondition(flags.last?.passage.lilyColours == ["ivory", "rose"]) }
           let aim = line!.convertPosition(SCNVector3(paired ? -0.57 : -0.85, -0.20, 0), to: nil)
@@ -931,6 +975,14 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(hull.childNode(withName: "dyed strake", recursively: true) != nil)
         precondition(abs(hull.worldPosition.x - world.boatPose!.point.x) < 0.002)
       }
+      let reading = CommandLine.arguments.contains("--chronicle")
+      if reading {
+        view.key?("k")
+        let book = chronicle!
+        precondition(window.firstResponder === view)
+        precondition(world.chronicleEntries.allSatisfy { book.page.string.contains($0.title) })
+        if world.lastVisit != nil { precondition(book.page.string.contains("Reopened here")) }
+      }
       let timed = CommandLine.arguments.contains("--timed")
       var samples = [Double]()
       var updates = [Double]()
@@ -958,7 +1010,22 @@ final class App: NSObject, NSApplicationDelegate {
           }
           precondition(land.reflection.failed == 0 && land.reflection.displayed > 3)
         }
-        let frame = NSBitmapImageRep(data: view.snapshot().tiffRepresentation!)!
+        let scene = view.snapshot()
+        var snapshot = scene
+        if reading, let book = chronicle {
+          book.layoutSubtreeIfNeeded()
+          let rep = book.bitmapImageRepForCachingDisplay(in: book.bounds)!
+          book.cacheDisplay(in: book.bounds, to: rep)
+          let combined = NSImage(size: view.bounds.size)
+          combined.lockFocus()
+          scene.draw(in: view.bounds)
+          rep.draw(in: book.frame)
+          combined.unlockFocus()
+          snapshot = combined
+          view.key?("k")
+          precondition(chronicle == nil)
+        }
+        let frame = NSBitmapImageRep(data: snapshot.tiffRepresentation!)!
         // SceneKit can finish a frame with a magenta fallback after a Metal compile error.
         var failures = 0
         for y in stride(from: 0, to: frame.pixelsHigh, by: 12) {
@@ -1124,15 +1191,37 @@ final class App: NSObject, NSApplicationDelegate {
     }
   }
   func save() {
-    guard !preview else { return }
+    guard let store else { return }
     do {
-      try FileManager.default.createDirectory(
-        at: saveURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try JSONEncoder().encode(world).write(to: saveURL, options: .atomic)
-    } catch { NSLog("Save failed: %@", error.localizedDescription) }
+      try store.save(world)
+      saveError = nil
+    } catch {
+      let message = error.localizedDescription
+      guard saveError != message else { return }
+      saveError = message
+      speed = 0
+      let alert = NSAlert(error: error)
+      alert.messageText = "Millpond paused because the village couldn’t be saved"
+      alert.informativeText = message
+      alert.beginSheetModal(for: window)
+    }
   }
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-  func applicationWillTerminate(_ notification: Notification) { save() }
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard let store else { return .terminateNow }
+    do { try store.save(world) } catch {
+      let alert = NSAlert()
+      alert.messageText = "Quit without saving the latest changes?"
+      alert.informativeText = error.localizedDescription
+      alert.addButton(withTitle: "Keep Open")
+      alert.addButton(withTitle: "Quit Without Saving")
+      if alert.runModal() == .alertFirstButtonReturn {
+        window.makeKeyAndOrderFront(nil)
+        return .terminateCancel
+      }
+    }
+    return .terminateNow
+  }
 }
 if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
   Task {

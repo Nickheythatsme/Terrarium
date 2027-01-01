@@ -92,6 +92,8 @@ public struct World: Codable {
   public var projects = [Project]()
   public var time = 0.0
   public var day: Int { 1 + Int(time / 1200) }
+  var chronicle: [ChronicleEntry]?
+  public internal(set) var lastVisit: Double?
   public var journal = [String]()
   public var meadow: Meadow? = Meadow()
   public var benchVisits: [BenchVisit]?
@@ -110,6 +112,7 @@ public struct World: Codable {
   public private(set) var landscapeSeed: UInt64?
   public var seed: UInt64
   public init(seed: UInt64 = .random(in: 1...UInt64.max)) {
+    chronicle = []
     self.seed = seed
     landscapeSeed = seed
     people = [
@@ -193,6 +196,7 @@ public struct World: Codable {
         "The council chose " + title + " after " + String(record.sessions) + " of my "
           + record.interest + " sessions.")
     }
+    self.record("Building", "Plans for " + title, record.account.replacingOccurrences(of: "Day \(day) · ", with: ""), [record.sponsor], milestone: true)
     log("Work begins on " + title + ". " + reason)
     distributeParcels()
     proposedDesign = nil
@@ -209,7 +213,10 @@ public struct World: Codable {
       let j = projects.count - 1
       let today = day
       projects[j].installThrough(time, day: today)
-      if projects[j].completed != nil { log(projects[j].name + " is ready.") }
+      if projects[j].completed != nil {
+        recordOpening(projects[j])
+        log(projects[j].name + " is ready.")
+      }
     }
     if mill?.hopper?.received != nil { mill?.grind(at: time) }
     if Int(time) != previousSecond {

@@ -232,6 +232,7 @@ extension World {
         people[other].life = life
         people[other].remember(p.name + " made me a " + promise.item + ".")
       }
+      recordKeepsake(done)
       log(done.story)
       p.activity = "admiring the " + promise.item
       p.life!.intention = "Thinking of " + promise.recipient

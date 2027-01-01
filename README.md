@@ -13,6 +13,12 @@ New villages keep a planting seed for the valley woodland, brook stones and hedg
 
 Space pauses, F toggles fast time (12×), B sends blue pigment and A sends apple seeds for the next project. Q saves and quits. Local autosave lives in ~/Library/Application Support/Terrarium/village.json.
 
+Press **K** to open the village chronicle. Read about the first boat trip, the timber behind a keepsake or the friends who shared a harvest. A marker separates events recorded since reopening. The page stays put while the village runs. Press K again to close it and reopen for new stories. The chronicle keeps up to 96 entries, retaining founding milestones as shorter stories roll off. Older saves can recover recorded openings, pennants and keepsakes. Residents using the on-device model can recall their most recent entry.
+
+Run `swift run Terrarium --preview --pennants --paired --chronicle` and then repeat with `--resume-paired --wide` to see a return voyage after relaunch. The preview uses its own store in .build.
+
+The app keeps the prior good save in `village.previous.json` beside `village.json`. An unreadable village is left in place. To recover manually, close Terrarium, preserve both files elsewhere and copy the previous file over the damaged one. Current builds lock the village while it is open and check for outside changes before saving. Quit older builds before switching versions as they do not honour the lock.
+
 Run `swift run VillageTests` for headless simulation checks and `swift run Terrarium --preview` for a disposable render in .build/pond.png.
 
 Press I for the village inspector. S suggests an orchard cottage. The macOS 26 SDK is needed to compile the Foundation Models integration. On supported systems with Apple Intelligence available, the council and individual villagers use the on-device model to choose from valid actions. Otherwise the simulation runs on local rules. Run `swift run Terrarium --think` to test structured council designs, personal decisions and the resulting 3D trim. This check requires an available model. The model picks from validated actions, roof finishes, trim and footprints. Village history comes from recorded events.

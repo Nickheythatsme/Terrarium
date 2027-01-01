@@ -107,6 +107,14 @@ func testReturnTrip() throws {
       precondition(back.lilyColours == ["ivory", "rose"] && flag.passage.lilies == nil)
       let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
       precondition(bram(saved) == flag && flag.story.contains("crossed oars"))
+      let entries = saved.chronicleEntries
+      let original = entries.first { $0.title == "Bram’s pennant" }!
+      let sequel = entries.first { $0.title == "A kindness returned" }!
+      precondition(original.time < sequel.time && !original.text.contains("crossed oars"))
+      precondition(sequel.text.contains("ivory and rose") && sequel.text.contains("Kit"))
+      precondition(
+        saved.recollection(for: saved.people.first { $0.name == "Bram" }!)?.contains(
+          "A kindness returned") == true)
       print("Return voyage", flag.story)
       return
     }

@@ -114,6 +114,7 @@ extension World {
         people[i].remember(p.name + " came for the " + loaf.kind.rawValue + " I made for them.")
         if shop.rememberedLunch == nil, loaf.inspiration != nil {
           shop.rememberedLunch = shared
+          record("Bakery", "A favourite remembered", shared, [baker, p.name], milestone: true)
           log(shared)
         }
         if shop.firstShare == nil { shop.firstShare = shared }

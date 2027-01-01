@@ -59,6 +59,7 @@ extension World {
       })
     else { return }
     projects[i].pennants![j].returnTrip = passage
+    recordReturn(projects[i].pennants![j])
     log("A pair of crossed oars marks " + passage.rower + "’s pennant at the landing.")
   }
 }
