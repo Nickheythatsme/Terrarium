@@ -55,10 +55,11 @@ final class Raising {
   }
 
   private func lengthwise(_ n: Node, _ a: SCNVector3, _ b: SCNVector3) {
-    let start = SIMD3<Float>(a), end = SIMD3<Float>(b)
+    let start = SIMD3<Float>(a)
+    let end = SIMD3<Float>(b)
     let delta = end - start
     n.simdPosition = (start + end) / 2
-    n.simdOrientation = simd_quatf(from: [0,1,0], to: simd_normalize(delta))
+    n.simdOrientation = simd_quatf(from: [0, 1, 0], to: simd_normalize(delta))
     n.simdScale.y = simd_length(delta)
   }
 
@@ -73,8 +74,10 @@ final class Raising {
     let stay = rig.add(0, 0, 0, SCNCylinder(radius: 0.012, height: 1), "BCA679")
     lengthwise(stay, block, SCNVector3(half + 0.25, 0, -1.12))
     rig.ball(block.x, block.y, block.z, 0.091, 0.125, 0.08, "76412A")
-    rig.add(block.x, block.y, block.z + 0.068, SCNCylinder(radius: 0.054, height: 0.036),
-      "E5B35B").eulerAngles.x = .pi / 2
+    rig.add(
+      block.x, block.y, block.z + 0.068, SCNCylinder(radius: 0.054, height: 0.036),
+      "E5B35B"
+    ).eulerAngles.x = .pi / 2
     func rope() -> Node {
       let strand = SCNCylinder(radius: 0.012, height: 1)
       strand.radialSegmentCount = 6
@@ -96,13 +99,23 @@ final class Raising {
         // Hinge around the mortise. Paired landing uprights lie along the
         // slip, while the cottage posts lie across the stone sill.
         let half = landing ? 0.91 : 0.85
-        let angle = (1 - f) * (landing ? (stage == 3 ? 1.36 : -1.36) : -1.46)
-        node.eulerAngles = SCNVector3(landing ? angle : 0, 0, landing ? 0 : angle)
-        node.position = SCNVector3(goal.x - (landing ? 0 : half * sin(angle)),
-          goal.y - half + half * cos(angle), goal.z + (landing ? half * sin(angle) : 0))
+        let rotation: simd_quatf
+        if landing {
+          rotation = simd_quatf(
+            angle: Float((1 - f) * (stage == 3 ? 1.36 : -1.36)), axis: [1, 0, 0])
+        } else {
+          // Bring the final pair up diagonally within the foundation.
+          // Swinging outward would strike a neighbouring cottage.
+          let axis: SIMD3<Float> = stage == 4 ? [goal.z < 0 ? 0.44 : -0.44, 0, 0.9] : [0, 0, -1]
+          rotation = simd_quatf(angle: Float((1 - f) * 1.38), axis: simd_normalize(axis))
+        }
+        node.simdOrientation = rotation
+        let foot = SIMD3<Float>(0, Float(half), 0)
+        node.simdPosition = SIMD3<Float>(goal) - foot + rotation.act(foot)
         if preview {
           let base = node.convertPosition(SCNVector3(0, -half, 0), to: batch)
-          precondition(simd_distance(SIMD3<Float>(base), SIMD3<Float>(goal) - [0,Float(half),0]) < 0.001)
+          precondition(
+            simd_distance(SIMD3<Float>(base), SIMD3<Float>(goal) - [0, Float(half), 0]) < 0.001)
         }
       } else if lifting {
         let clearance = stage >= 6 && landing ? 1.85 : 0.23
@@ -135,7 +148,8 @@ final class Raising {
       let step = sin(rung * .pi)
       let feet = ladder.convertPosition(SCNVector3(0, 0.19 * rung, 0.147), to: actor.root.parent)
       let base = actor.root.position
-      actor.root.position = SCNVector3(base.x + (feet.x - base.x) * approach,
+      actor.root.position = SCNVector3(
+        base.x + (feet.x - base.x) * approach,
         base.y + (feet.y - base.y) * approach, base.z + (feet.z - base.z) * approach)
       actor.root.eulerAngles.y = .pi + (batch.parent?.eulerAngles.y ?? 0)
       actor.head.eulerAngles.x = -0.24
@@ -162,10 +176,11 @@ final class Raising {
     let grip = SCNVector3(0, 0.65 - 0.21 * pull, 0.193)
     let top = actor.root.convertPosition(grip, to: batch)
     lengthwise(purchase, block, top)
-    let free = actor.root.convertPosition(SCNVector3(0,0.21,0.241), to: batch)
+    let free = actor.root.convertPosition(SCNVector3(0, 0.21, 0.241), to: batch)
     lengthwise(haul, top, free)
     for i in 0...1 {
-      let target = SIMD3<Float>(grip) + SIMD3<Float>(i == 0 ? -0.026 : 0.026, i == 0 ? -0.073 : 0, 0)
+      let target =
+        SIMD3<Float>(grip) + SIMD3<Float>(i == 0 ? -0.026 : 0.026, i == 0 ? -0.073 : 0, 0)
       actor.reach(i, to: actor.root.simdConvertPosition(target, to: actor.body))
       if preview {
         let palm = actor.palms[i].simdWorldPosition

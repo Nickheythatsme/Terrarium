@@ -40,7 +40,11 @@ enum Ground {
     let edgeDist = abs(x - channel(z)) - streamWidth(z)
     let cut = fade((-z - 1.1) / 0.62) * fade((0.41 - edgeDist) / 0.65)
     let bed = shelf(z) - 0.21 + 0.44 * fade((edgeDist + 0.21) / 0.34)
-    return land * (1 - cut) + bed * cut
+    // Grade the two upper terraces before sampling foundations or footpaths.
+    let workshop = fade((2.14 - abs(x - 8.77)) / 0.47) * fade((1.74 - abs(z + 4.22)) / 0.65)
+    let lodge = fade((2.05 - abs(x - 0.66)) / 0.39) * fade((1.69 - abs(z + 5.8)) / 0.6)
+    let terraceHeight = land + (0.98 - land) * workshop + (1.04 - land) * lodge
+    return terraceHeight * (1 - cut) + bed * cut
   }
 
   static func surface() -> SCNGeometry {

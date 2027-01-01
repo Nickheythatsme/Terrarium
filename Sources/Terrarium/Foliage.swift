@@ -204,7 +204,9 @@ extension Landscape {
     }
     for i in 0..<45 {
       let x = Double(i % 15) * 2.29 - 15.7 + rand()
-      let z = -7.42 - Double(i / 15) * 2.29 - rand()
+      // Keep mature crowns behind the building plots, including the roof overhangs.
+      let setback = abs(x - 0.66) < 4.2 ? 2.4 : abs(x - 8.77) < 3.4 ? 1.22 : 0
+      let z = -7.42 - Double(i / 15) * 2.29 - rand() - setback
       let hill = x < -1.8 || x > 10.3
       // Let the brook cut a sightline through the broadleaf canopy to the high firs.
       let valley = exp(-pow((x - 6.2) / 4.4, 2))
@@ -212,7 +214,7 @@ extension Landscape {
       oak(x, z, h * (1 - 0.58 * valley), (0.97 + rand() * 0.74) * (1 - 0.35 * valley))
     }
     for (x, z, h, w) in [
-      (-7.1, -5.6, 5.25, 1.67), (-2.1, -7.75, 5.62, 1.88), (10.9, -4.7, 4.45, 1.48),
+      (-7.1, -5.6, 5.25, 1.67), (-2.1, -9.74, 5.62, 1.88), (12.75, -5.74, 4.45, 1.48),
     ] {
       oak(x, z, h, w)
     }
@@ -248,7 +250,7 @@ extension Landscape {
     // Understorey clings to the rising bank, above the wheat fence.
     for i in 0..<31 {
       let x = 6.96 + Double(i) * 0.143 + 0.18 * rand()
-      let z = -4.6 - rand() * 2.24
+      let z = -6.8 - rand() * 1.68
       let y = Ground.height(x, z)
       let size = 0.32 + 0.22 * sin(3.7 * x) + 0.27 * rand()
       fan(P(Float(x), Float(y + 0.29 * size), Float(z)), size)
@@ -262,7 +264,8 @@ extension Landscape {
     for i in 0..<70 {
       let x = Float(i) * 0.32 - 11
       if x > 4.33 && x < 6.16 { continue }
-      fan(P(x, Float(0.42 + rand() * 0.39), Float(-5.38 - rand() * 1.6)), 0.64 + rand() * 0.46)
+      let front = abs(x - 0.66) < 3.1 ? -8.6 : abs(x - 8.77) < 2.96 ? -6.74 : -5.38
+      fan(P(x, Float(0.42 + rand() * 0.39), Float(front - rand() * 1.6)), 0.64 + rand() * 0.46)
     }
     for j in 0..<270 {
       let x = 6.56 + rand() * 4.87

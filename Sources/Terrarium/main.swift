@@ -446,7 +446,9 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(selectedBakery && world.bakery?.starters.first?.serial == 1)
         togglePanel()
       }
-      var ticks = voyage ? 0 : boat ? 4800 : bees ? 25280 : 2000
+      let awaitFeast = bees && !CommandLine.arguments.contains("--seconds")
+        && !CommandLine.arguments.contains("--slices")
+      var ticks = voyage || awaitFeast ? 0 : boat ? 4800 : 2000
       if let i = CommandLine.arguments.firstIndex(of: "--seconds"),
         i + 1 < CommandLine.arguments.count,
         let seconds = Int(CommandLine.arguments[i + 1]), (0...86400).contains(seconds)
@@ -483,6 +485,13 @@ final class App: NSObject, NSApplicationDelegate {
         if !CommandLine.arguments.contains("--wide") { view.key?("j") }
       } else {
         for _ in 0..<ticks { world.tick(0.1) }
+      }
+      if awaitFeast {
+        // Construction and orchard work can shift the harvest by several minutes.
+        for _ in 0..<48000 {
+          world.tick(0.1)
+          if let meal = world.orchard?.feast, meal.honey != nil, world.time - meal.start >= 5 { break }
+        }
       }
       if voyage && !companions && ticks == 0 {
         for _ in 0..<60000 {
@@ -685,7 +694,7 @@ final class App: NSObject, NSApplicationDelegate {
       }
       if bees {
         print(world.meadow?.almanac ?? "No hive")
-        if ticks == 25280 { precondition(world.orchard?.feast?.honey?.parcels == [1]) }
+        if awaitFeast { precondition(world.orchard?.feast?.honey?.parcels == [1]) }
       }
       if boat { print(world.projects.first?.history ?? "No site") }
       if voyage {
@@ -844,7 +853,7 @@ final class App: NSObject, NSApplicationDelegate {
           print("Inspector", chat.speaker(at: world.time), chat.line(at: world.time))
           togglePanel()
         }
-        if bees && ticks == 25280 && land.following == nil && !timed {
+        if awaitFeast && land.following == nil && !timed {
           let spot = view.projectPoint(SCNVector3(Meadow.hive.x - 0.33, 0.44, Meadow.hive.z))
           inspect(NSPoint(x: spot.x, y: spot.y))
           precondition(selectedHive && panel?.string.contains("Bram collected honey") == true)

@@ -488,10 +488,13 @@ final class Landscape {
         let level = sites.last!.position.y
         let x = site.site.x
         let z = site.site.z
-        let side = site.isBoathouse ? 7.1 : (x < 0 ? 0.62 : 2.31)
-        camera.position = SCNVector3(x + side, level + 5.15, z + 10.9)
+        // Look down past the neighbouring rooftops on the upper terrace.
+        let high = site.name == "Honeysuckle Lodge"
+        let side = high ? 0.1 : site.isBoathouse ? 7.1 : (x < 0 ? 0.62 : 2.31)
+        let eye = SCNVector3(x + side, level + (high ? 12.7 : 5.15), z + (high ? 6.4 : 10.9))
+        camera.position = eye
         camera.look(at: SCNVector3(x, level + 1.22, z + 0.47))
-        reflection.eye.position = SCNVector3(x + side, -0.46 - level - 5.15, z + 10.9)
+        reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
         reflection.eye.look(at: SCNVector3(x, -0.46 - level - 1.22, z + 0.47))
         camera.camera?.fieldOfView = 20
         reflection.eye.camera?.fieldOfView = 20

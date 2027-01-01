@@ -17,6 +17,12 @@ Press I for the village inspector. S suggests an orchard cottage. The macOS 26 S
 
 Click a villager for recent memories or a new building to inspect deliveries, uses and alterations. Number keys 1–4 also reveal projects in order. Click empty space or press I to dismiss.
 
+Press J to watch the latest building site. The camera follows the next project when work begins there. Press J again or Esc to return to the pond.
+
+Early deliveries wait on site for the preceding joint or course. The worker who unlocks a batch stays to fit its parts in order. Posts rotate around their feet under a rope hoist. Roofers climb a ladder and lay tiles from the eaves up. Saving during a lift preserves the worker, the progress of the lift and the waiting materials.
+
+Run `swift run Terrarium --preview --raising-frame` for the landing under construction. Add `--wide` for the pond view, `--tiles` for the roof or `--all-stages` to check the construction sequence through launch. Choose `--cottage`, `--workshop` or `--lodge` to preview a different building.
+
 For a repeatable boathouse screenshot and in-engine picking checks, run `swift run Terrarium --preview --landing`. This disposable scenario requests the landing and gives blue pigment. Ordinary worlds choose their own first project. The default preview uses the local rules without gifts. Neither preview reads or updates your save.
 
 Use `swift run Terrarium --preview --seconds 3850` for the developed village at dusk. The preview accepts 0–86400 elapsed seconds. Add `--timed` to measure the update loop and asynchronous Metal reflection refreshes. The reported tick interval is a CPU timer measurement, not a GPU frame rate.
