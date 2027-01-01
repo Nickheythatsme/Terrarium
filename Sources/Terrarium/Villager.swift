@@ -164,12 +164,26 @@ final class Villager {
     hammer.box(0, -0.22, 0.21, 0.065, 0.146, 0.058, "504A49")
     arms[0].addChildNode(bread)
     root.addChildNode(rod)
-    let stool = rod.add(-0.17, -0.464, -0.16)
-    stool.add(0, 0.24, 0, SCNCylinder(radius: 0.174, height: 0.046), "BD8A56")
+    // The fishing rig shares the actor's ankle frame. The deck sits
+    // 24 mm below that frame, with the thigh just touching the seat.
+    let stool = Node()
+    let seat = SCNCylinder(radius: 0.172, height: 0.033)
+    stool.add(0, 0.218, 0, SCNCone(topRadius: 0.165, bottomRadius: 0.172, height: 0.005), "D39E62")
+    stool.add(0, 0.199, 0, seat, "B37C46").geometry?.firstMaterial?.grain()
+    stool.add(0, 0.171, 0, SCNCylinder(radius: 0.131, height: 0.024), "70482C")
     for j in 0...2 {
-      let a = Double(j) * 2.094
-      stool.box(cos(a) * 0.102, 0.11, sin(a) * 0.102, 0.05, 0.23, 0.05, "916546")
+      let a = Double(j) * 2.094 + 0.62
+      let support = stool.add(0, 0, 0)
+      support.eulerAngles.y = a
+      let foot = support.add(0, 0.086, 0.111,
+        SCNCone(topRadius: 0.032, bottomRadius: 0.023, height: 0.18), "885630")
+      foot.eulerAngles.x = -0.21
+      support.add(0, 0.221, 0.093, SCNCylinder(radius: 0.014, height: 0.002), "66422D")
     }
+    let tripod = stool.flattenedClone()
+    tripod.name = "Fishing stool"
+    tripod.position = SCNVector3(0, -0.024, -0.043)
+    rod.addChildNode(tripod)
   }
   /// Shoulder, elbow and hand targets all live in torso space.
   func reach(_ i: Int, to hand: SIMD3<Float>) {

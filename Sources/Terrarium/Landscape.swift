@@ -352,15 +352,18 @@ final class Landscape {
     millrace()
   }
   // The water plane is at -0.23. Mirror the entire composition about it.
+  private var landingStart: Double?
+  private var landingFrame = 0.0
   private func framePond() {
-    let origin = SCNVector3(1.6, 4.42, 16.57)
-    let aim = SCNVector3(-0.4, 0.38, 0)
+    let u = landingFrame
+    let origin = SCNVector3(-0.12 + 3.72 * u, 4.43 + 0.14 * u, 14.85 + 1.06 * u)
+    let aim = SCNVector3(-0.4 + 1.06 * u, 0.58, 0)
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
     reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
-    camera.camera?.fieldOfView = 35.4
-    reflection.eye.camera?.fieldOfView = 35.4
+    camera.camera?.fieldOfView = 39.6 + 2.5 * u
+    reflection.eye.camera?.fieldOfView = 39.6 + 2.5 * u
   }
 
   func draw(_ world: World) {
@@ -550,6 +553,20 @@ final class Landscape {
       reflection.eye.camera?.fieldOfView = pose.angle
       basePose = nil
     }
+    // Make space for the eastern landing as the first loads arrive.
+    // Opening an existing village starts at the settled composition.
+    if landingFrame < 1, world.projects.contains(where: { $0.isBoathouse }) {
+      if landingStart == nil { landingStart = trackedAt == 0 ? t - 48 : t }
+      let progress = Ground.fade((t - (landingStart ?? t)) / 48)
+      if progress != landingFrame {
+        landingFrame = progress
+        if following == nil && viewMode == .pond {
+          framePond()
+          // This pan covers less than a pixel per frame at normal speed.
+          if progress == 1 { reflection.nextTime = -1 }
+        }
+      }
+    }
     var desired = following.map { actors[$0].position } ?? SCNVector3Zero
     if let following {
       let person = world.people[following]
@@ -701,7 +718,7 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 17 : 10
+      let distance: CGFloat = crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position

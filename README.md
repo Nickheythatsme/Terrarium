@@ -79,6 +79,10 @@ When the boathouse sponsor remembers a trout, a carving of that fish goes above 
 
 Try `swift run Terrarium --preview --fishing`, adding `--waiting`, `--wide` or `--returning` to see different moments. Run `swift run Terrarium --preview --voyage --lintel` to inspect a boathouse that the village chose independently.
 
+The pond view starts close to the fishing pier. As the village begins the boathouse, the camera eases east over 48 seconds of village time to include the landing and the outward stroke of the oars. Pause freezes that movement. Reopening a village with a boathouse project starts at the wider view. Follow and detail views keep their own framing.
+
+Run `swift run Terrarium --preview --landing-pan` to follow a village given blue pigment without requesting a building. This checks the camera and reflected image during the transition, verifies the composition after reopening and renders the new site 200 seconds later.
+
 ### A voyage across Millpond
 
 After the boathouse opens, experienced fishers can take the skiff out in fair weather. The boat has one berth and one rower. Its location and passenger persist when the app closes. Click the boat or boathouse for the project record, first crossing and recent voyages.

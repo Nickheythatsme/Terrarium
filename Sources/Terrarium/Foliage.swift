@@ -91,6 +91,25 @@ extension Landscape {
         }
       }
     }
+    // A rocky spit follows the line of the near bank. Keep its tip clear
+    // of the float, and leave the eastern water open for the skiff’s oars.
+    let spitSeed = seed
+    for (x, z, size) in [
+      (-6.24, 6.19, 0.54), (-5.66, 6.52, 0.62), (-5.25, 6.99, 0.49),
+      (-4.92, 7.25, 0.41), (-4.67, 7.59, 0.51), (-4.23, 7.78, 0.34),
+      (-3.84, 7.94, 0.29), (-3.59, 8.22, 0.24)
+    ] {
+      line.add(x, -0.17, z, size, moss: true, random: rand)
+      for _ in 0..<9 {
+        let px = x + (rand() - 0.5) * size * 1.36
+        let pz = z + size * (0.11 + rand() * 0.83)
+        let y = -0.16 + size * (0.36 + 0.24 * rand())
+        line.add(px, y - 0.23, pz, 0.23 + rand() * 0.13, moss: true, random: rand)
+        tuft(px, y, pz, size * (0.43 + 0.46 * rand()), rand() < 0.35)
+        if rand() < 0.18 { daisies.append((px, y, pz)) }
+      }
+    }
+    seed = spitSeed
     for _ in 0..<145 {
       let sample = rand() * 21 - 10.5
       let x = Ground.plantingX(sample)
@@ -224,13 +243,13 @@ extension Landscape {
     if plantingSeed != nil { seed = canopySeed }
     framing = true
     for side in [-1.0, 1] {
-      let base = P(Float(side * 8.96), -0.63, 3.72)
+      let base = P(side < 0 ? -8.96 : 10.62, -0.63, 3.72)
       let bend = base + P(Float(-side) * 0.52, 3.36, 0.16)
       let crown = bend + P(Float(-side) * 1.26, 1.36, 0.22)
       branch(base, bend, 0.63, 0.35)
       branch(bend, crown, 0.37, 0.19)
       for i in 0..<7 {
-        let span = side < 0 ? 2.9 : 1.16
+        let span = side < 0 ? 3.62 : 1.16
         let tip =
           crown
           + P(
@@ -244,6 +263,19 @@ extension Landscape {
         }
       }
     }
+    // Roots sit on a raised stony bank, clear of the skiff's outer oar.
+    let rootSeed = seed
+    for x in [-8.96, 10.62] {
+      line.add(x, -0.11, 3.72, 0.93, moss: true, random: rand)
+      for j in 0..<15 {
+        let a = Double(j) * 2.39996
+        let px = x + cos(a) * (0.74 + 0.21 * rand())
+        let pz = 3.72 + sin(a) * 0.76
+        line.add(px, -0.18, pz, 0.35 + 0.21 * rand(), moss: true, random: rand)
+        tuft(px, 0.08, pz, 0.39 + 0.17 * rand(), j % 2 == 0)
+      }
+    }
+    seed = rootSeed
     framing = false
     foregroundBranches = foregroundBranches.flattenedClone()
     root.addChildNode(foregroundBranches)

@@ -22,13 +22,17 @@ extension Landscape {
       float x=w.x, z=w.z, t=phase;
       float4 clip=scn_frame.projectionTransform*float4(_surface.position,1.0);
       float2 uv=0.5+clip.xy/clip.w*0.5;
-      float ripple=sin(21*z+1.6*t+1.5*sin(7*x+z+0.5*t)+sin(4*x+t)+sin(3*z))+0.54*sin(43*z+4*x-t)+0.34*sin(72*z-5*x+2*t);
-      float choppy=sin(13*x+3*z+t)*sin(26*z-1.7*t)+0.4*sin(83*z+5*x+t);
-      // Broad wind ripples run across the pond. Their slopes spread bright
-      // windows into broken columns without shifting the bank sideways.
-      float swell=sin(31.0*z+1.26*sin(4.4*x+z-0.42*t)+1.19*t);
-      float slope=0.54*swell+0.32*ripple+0.14*choppy;
-      float2 d=float2(0.0026*choppy+0.0017*ripple,0.024*slope+0.0045*choppy);
+      // Long swell with patches of wind shear. Preserve horizontal ridges
+      // near the eye and filter the small capillary waves at a distance.
+      float drift=sin(1.43*x+1.1*z+0.28*t)+0.47*cos(2.83*x-0.91*z-0.31*t);
+      float capillary=1.0-smoothstep(0.020,0.071,fwidth(z));
+      float swell=sin(24.0*z+1.6*drift+1.43*t);
+      float ripple=sin(39.0*z+1.6*t+1.4*sin(3.8*x+z+0.5*t)+drift)
+                   +0.46*sin(63*z+3*x-1.71*t);
+      float choppy=sin(7*x+3*z+t)*sin(27*z-1.7*t)+0.41*sin(91*z+4*x+t)*capillary;
+      float roughness=0.72+0.16*drift+0.39*rainfall;
+      float slope=roughness*(0.52*swell+0.41*ripple+0.21*choppy);
+      float2 d=float2(0.0016*choppy+0.0013*ripple,0.031*slope+0.003*choppy);
       constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
       float2 millDelta=w.xz-impact.xz;
       float millRadius=length(millDelta);
@@ -55,24 +59,29 @@ extension Landscape {
           d+=dp*ring*0.084;
         }
       }
-      // A shallow wave facet stretches a narrow band of reflected scenery.
-      float2 sheen=float2(0.0007*choppy,0.009+0.002*ripple);
-      float3 mirror=pool.sample(linearSampler,uv+d).rgb*0.50;
-      mirror+=pool.sample(linearSampler,uv+d-sheen).rgb*0.25;
-      mirror+=pool.sample(linearSampler,uv+d+sheen).rgb*0.25;
-      float3 col=float3(0.002,0.019,0.035)*(1.0+0.12*ripple+sun*1.55);
-      float warm=smoothstep(0.12,0.64,mirror.r-mirror.b);
-      float falloff=1.0-0.78*smoothstep(3.5,9.0,z);
-      col+=mirror*mix(0.36,0.94,warm)*mix(float3(0.62,0.94,1.0),float3(1.0),warm)*falloff;
-      // Sample the reflected scene itself so a lamp's streak follows the
-      // camera, and changes when a new house opens beside the water.
-      float2 glintUV=uv+float2(d.x*1.7,0.102*choppy);
-      float3 gleam=pool.sample(linearSampler,glintUV).rgb;
-      float3 trail=pool.sample(linearSampler,uv+float2(d.x,0.096+0.097*slope)).rgb;
-      float3 glow=gleam*smoothstep(0.24,0.75,gleam.r-gleam.b)*0.52;
-      glow+=trail*smoothstep(0.26,0.71,trail.r-trail.b)*(0.43+0.24*swell);
-      col+=glow*float3(1.14,0.84,0.42)*falloff;
-      col+=float3(0.013,0.032,0.046)*smoothstep(0.67,1.55,slope+0.35*choppy);
+      // A facet sees a vertical strip of the opposite bank. Sample a
+      // tight core for the image and a wider fan for reflected lanterns.
+      float2 axis=uv+d;
+      float2 sheen=float2(0.0009*choppy,0.008+0.002*ripple);
+      float3 mirror=pool.sample(linearSampler,axis).rgb*0.44;
+      mirror+=pool.sample(linearSampler,axis-sheen).rgb*0.28;
+      mirror+=pool.sample(linearSampler,axis+sheen).rgb*0.28;
+      float nearWater=smoothstep(3.1,9.5,z);
+      float3 col=mix(float3(0.001,0.014,0.027),float3(0.002,0.039,0.071),nearWater);
+      col*=1.0+0.05*ripple+sun*0.97;
+      float warm=smoothstep(0.06,0.56,mirror.r-mirror.b);
+      float falloff=1.0-0.87*nearWater;
+      col+=mirror*mix(0.31,1.08,warm)*mix(float3(0.48,0.77,0.97),float3(1.0,0.92,0.63),warm)*falloff;
+      float3 glow=float3(0.0);
+      for(int k=0;k<6;k++) {
+        float stretch=(float(k)-1.8)*0.036+0.054*slope+0.012*choppy;
+        float2 tap=axis+float2(0.0024*sin(float(k)*2.4+choppy),stretch);
+        float3 light=pool.sample(linearSampler,tap).rgb;
+        float amber=smoothstep(0.18,0.62,light.r-light.b);
+        glow+=light*amber*(1.0-2.2*abs(stretch));
+      }
+      col+=glow*float3(0.42,0.34,0.15)*falloff*(0.90+0.34*swell);
+      col+=float3(0.009,0.026,0.043)*smoothstep(0.48,1.32,slope+0.33*choppy);
       if(millRadius < 1.65) {
         float2 nozzle=float2(dot(millDelta,float2(\(cos(Mill.yaw)),\(-sin(Mill.yaw)))),dot(millDelta,float2(\(sin(Mill.yaw)),\(cos(Mill.yaw)))));
         float dist=length(nozzle*float2(1.5,0.81));
@@ -128,7 +137,7 @@ extension Landscape {
     let foam = root.add(Mill.impact.x, -0.21, Mill.impact.z)
     foam.eulerAngles.y = Mill.yaw
     for i in 0..<90 {
-      let bead = foam.ball(0, 0, 0, 0.019, 0.03, 0.019, "C9EDD8")
+      let bead = foam.ball(0, 0, 0, 0.010, 0.03, 0.010, "C9EDD8")
       bead.categoryBitMask = 2
       bead.geometry?.firstMaterial?.emission.contents = color(i % 3 == 0 ? "9FC6D1" : "638994")
       bead.castsShadow = false
@@ -148,11 +157,11 @@ extension Landscape {
       if i < 40 {
         let h = 0.32 + 0.57 * abs(x)
         n.position = SCNVector3(0.03 + x * 0.08 + 0.077 * f, h * (1 - f * f), z * 0.29)
-        n.scale.y = 0.05 + 0.17 * f
+        n.scale.y = 0.027 + 0.094 * f
         n.opacity = 0.29 + 0.16 * x
       } else {
         n.position = SCNVector3(
-          0.05 + x * f * 0.45, 0.024 + (0.45 + 0.43 * z) * f * (1 - f), z * (0.24 + f * 0.28))
+          0.05 + x * f * 0.58, 0.024 + (0.45 + 0.43 * z) * f * (1 - f), z * (0.25 + f * 0.37))
         n.scale.y = 0.018 + 0.036 * (1 - f)
         n.opacity = 0.87 * (1 - f)
       }

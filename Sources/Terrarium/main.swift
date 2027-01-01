@@ -582,6 +582,38 @@ final class App: NSObject, NSApplicationDelegate {
         world.give("blue pigment")
       }
       let boat = !voyage && CommandLine.arguments.contains("--landing")
+      if CommandLine.arguments.contains("--landing-pan") {
+        // Exercise the same draw path as an active session, including pause
+        // and resuming from a save once the boathouse has been proposed.
+        world = World(seed: 1)
+        world.give("blue pigment")
+        world.tick(0.2)
+        land.draw(world)
+        let start = land.camera.position.x
+        for _ in 0..<60000 {
+          world.tick(0.2)
+          if world.projects.contains(where: { $0.isBoathouse }) { break }
+        }
+        precondition(world.projects.contains(where: { $0.isBoathouse }))
+        land.draw(world)
+        precondition(land.camera.position.x == start)
+        var last = start
+        for _ in 1...12 {
+          for _ in 0..<20 { world.tick(0.2) }
+          land.draw(world)
+          let x = land.camera.position.x
+          precondition(x > last && x - last < 0.47)
+          precondition(abs(x - land.reflection.eye.position.x) < 0.001)
+          land.draw(world)
+          precondition(land.camera.position.x == x)
+          last = x
+        }
+        let saved = try! JSONEncoder().encode(world)
+        let reopened = Landscape(plantingSeed: world.landscapeSeed)
+        reopened.draw(try! JSONDecoder().decode(World.self, from: saved))
+        precondition(abs(reopened.camera.position.x - last) < 0.001)
+        print("Landing framed after an autonomous proposal", world.time, last)
+      }
       if boat {
         world.proposal = "Reed Boathouse"
         world.give("blue pigment")

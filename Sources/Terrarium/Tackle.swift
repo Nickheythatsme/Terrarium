@@ -20,8 +20,17 @@ final class Tackle {
     cork.ball(0, 0.031, 0, 0.044, 0.046, 0.044, "F05128")
     cork.box(0, 0.084, 0, 0.014, 0.064, 0.014, "FEBC52")
     for _ in 0..<3 {
-      let ring = root.add(0, 0, 0, SCNTorus(ringRadius: 1, pipeRadius: 0.013), "A1CEDB")
+      let ring = root.add(0, 0, 0, SCNTorus(ringRadius: 1, pipeRadius: 0.016), "90B8C6")
       ring.castsShadow = false
+      ring.categoryBitMask = 2
+      ring.geometry?.firstMaterial?.shaderModifiers = [
+        .geometry: """
+        #pragma body
+        float3 p=_geometry.position.xyz;
+        _geometry.position.xz*=1.0+0.014*sin(9.0*p.x-4.3*p.z)+0.008*cos(14.0*p.z);
+        """
+      ]
+      ring.geometry?.firstMaterial?.emission.contents = color("648F99")
       ring.geometry?.firstMaterial?.writesToDepthBuffer = false
       ripples.append(ring)
     }
@@ -52,6 +61,11 @@ final class Tackle {
 
   func pose(_ actor: Villager, _ p: Person, _ world: World) {
     let t = world.time
+    if preview {
+      let seat = root.childNode(withName: "Fishing stool", recursively: false)!
+      precondition(abs(seat.worldPosition.y - 0.135) < 0.002)
+      precondition(abs(actor.legs[0].worldPosition.y - seat.worldPosition.y - 0.284) < 0.002)
+    }
     let phase = p.cast?.phase(at: t) ?? 0
     let trout: Trout? = p.cast?.fish.flatMap { id in
       guard let pond = world.fishery, pond.trout.indices.contains(id) else { return nil }
@@ -109,12 +123,13 @@ final class Tackle {
     let splash = phase > 0.84 && trout != nil
     for (i, ring) in ripples.enumerated() {
       let elapsed = (phase - (splash ? 0.914 : 0.15)) * (p.cast?.duration ?? 1)
-      let age = elapsed.truncatingRemainder(dividingBy: 3.4) - Double(i) * 0.37
-      ring.isHidden = age < 0 || age > 2.5 || (lift > 0.1 && !splash) || phase > 0.968
+      let offset = elapsed - Double(i) * 0.49
+      let age = offset.truncatingRemainder(dividingBy: 2.45)
+      ring.isHidden = offset < 0 || age > 2.4 || (lift > 0.1 && !splash) || phase > 0.968
       let radius = 0.089 + max(0, age) * 0.265
       ring.position = SCNVector3(0.059, Double(water) + 0.005, splash ? 1.34 : 2.06)
-      ring.scale = SCNVector3(radius, 0.31, radius)
-      ring.opacity = max(0, 1 - age / 2.5) * (splash ? 0.87 : 0.56)
+      ring.scale = SCNVector3(radius, 0.48, radius)
+      ring.opacity = Ground.fade(age / 0.21) * max(0, 1 - age / 2.5) * (splash ? 0.79 : 0.39)
     }
     fish.isHidden = trout == nil || phase < 0.68 || phase > 0.957
     leader.isHidden = fish.isHidden || phase > 0.85

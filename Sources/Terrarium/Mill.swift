@@ -117,6 +117,8 @@ extension Landscape {
       float foot=smoothstep(0.10,0.246,length(lampOffset));
       float creel=smoothstep(0.116,0.237,length(plank.xz-float2(-4.12,5.16)));
       float tone=(0.86+0.135*grain+0.21*wear)*edge*(0.43+0.57*min(foot,creel));
+      float2 pileDist=float2(abs(plank.x+4.0)-0.692,plank.z-5.59);
+      tone*=0.48+0.52*smoothstep(0.12,0.245,length(pileDist));
       _surface.diffuse.rgb*=tone;
       _surface.emission.rgb=_surface.diffuse.rgb*0.069+tone*pool*float3(0.49,0.157,0.033);
       """
@@ -134,35 +136,44 @@ extension Landscape {
       hoop.pipeSegmentCount = 5
       return hoop
     }
+    let line = SCNMaterial()
+    line.lightingModel = .lambert
+    line.diffuse.contents = color("D2A770")
+    line.shaderModifiers = [
+      .surface: """
+      #pragma body
+      float2 strand=_surface.diffuseTexcoord;
+      float twist=sin(6.2831853*(strand.x*27.0+strand.y*3.0));
+      _surface.diffuse.rgb*=0.80+0.19*twist-0.14*smoothstep(0.64,1.0,-twist);
+      _surface.emission.rgb=_surface.diffuse.rgb*0.09;
+      """
+    ]
+    var piles = PierPiles()
     for s in [-1.0, 1] {
-      let x = -4 + s * 0.637
-      wharf.box(x, -0.057, 3.20, 0.13, 0.179, 5.06, "5E4031")
-      for z in [1.7, 3.3, 5.54] {
-        let h = 0.417 + 0.061 * cos(z * 5 + s)
-        let pile = SCNCylinder(radius: 0.098, height: 1.14)
-        pile.radialSegmentCount = 13
-        wharf.add(x, h - 0.57, z, pile, "795841")
-        pile.firstMaterial?.shaderModifiers = [
-          .surface: """
-          #pragma body
-          float3 wood=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz;
-          float fibre=sin(wood.x*178.0+wood.z*223.0+sin(12.0*wood.y));
-          float dry=smoothstep(-0.215,-0.083,wood.y+0.016*fibre);
-          _surface.diffuse.rgb*=(0.88+0.18*fibre)*(0.40+0.60*dry);
-          """
-        ]
-        wharf.add(x, h, z, SCNCylinder(radius: 0.091, height: 0.017), "C58F58")
-        for j in 1...3 {
-          wharf.add(
-            x, h + 0.009, z, binding(0.023 * Double(j), 0.003), "946843")
-          if s < 0 && z > 3.2 {
-            wharf.add(
-              x, h - 0.035 * Double(j) - 0.029, z, binding(0.10, 0.019),
-              "BC9063")
-          }
+      wharf.box(-4 + s * 0.637, -0.057, 3.20, 0.13, 0.179, 5.06, "5E4031")
+      for z in [1.7, 3.3, 5.59] {
+        let outer = z > 5
+        let x = -4 + s * (outer ? 0.692 : 0.656)
+        let h = (outer ? 0.487 : 0.399) + 0.057 * cos(z * 5 + s)
+        let r = (outer ? 0.132 : 0.113) + 0.004 * sin(x + z)
+        piles.trunk(x: x, z: z, height: h, radius: r)
+        guard outer || (s < 0 && z > 3.2) else { continue }
+        let turns = s < 0 ? 3 : 2
+        for j in 0..<turns {
+          let y = h - 0.091 - 0.038 * Double(j)
+          let loop = wharf.add(x, y, z, binding(r + 0.012, 0.021))
+          loop.geometry?.firstMaterial = line
+          loop.eulerAngles.z = 0.046 * s
+          loop.eulerAngles.x = -0.071 + 0.012 * Double(j)
         }
+        // One diagonal turn cinches the wrap toward the bottom of each post.
+        let tie = wharf.add(x, h - 0.119, z, binding(r + 0.039, 0.016))
+        tie.geometry?.firstMaterial = line
+        tie.eulerAngles.z = -0.25 * s
+        tie.eulerAngles.x = 0.13
       }
     }
+    pier.addChildNode(piles.node())
     let edge = pier.add(-4.627, 0.125, 5.00)
     edge.add(0, 0.124, 0, SCNCylinder(radius: 0.158, height: 0.248), "5A3625")
     edge.add(0, 0.254, 0, SCNCylinder(radius: 0.189, height: 0.032), "A06D3E")
@@ -218,7 +229,8 @@ extension Landscape {
   }
 
   /// A shallow film follows the tips of the wheel, separating into a lacy
-  /// curtain as the paddles turn underneath. Both surfaces share one draw.
+  /// curtain as the paddles turn underneath. The third UV band is the
+  /// broken crown around the impact. All three surfaces share one draw.
   func spillway() {
     let flow = root.add(Mill.x, Mill.y, Mill.z)
     flow.eulerAngles.y = Mill.yaw
@@ -232,17 +244,18 @@ extension Landscape {
         // Equal flight-time intervals give a natural acceleration in the fall.
         let t = Double(j) / 32
         let fall = 0.42 * t + 0.58 * t * t
-        let reach = 0.91 + 0.46 * (1 - pow(1 - t, 2.68)) + 0.034 * sin(.pi * t)
+        let lip = sqrt(1.344 * 1.344 - pow(max(0, 0.92 - 2.26 * fall), 2))
+        let reach = lip + 0.026 * t
         let spray = Ground.fade((t - 0.92) / 0.08)
         for i in 0...columns {
           let across = Double(i) / Double(columns)
           let seed = Double(i) * 2.73 + 6 * t + front * 4
-          let width = 0.35 - 0.087 * fall + 0.072 * spray
+          let width = 0.277 - 0.041 * fall + 0.083 * spray
           let z = (2 * across - 1) * width + 0.014 * sin(seed) + 0.033 * front * sin(7 * t)
           let y = 0.92 - 2.26 * fall + 0.048 * sin(seed * 0.83) * (1 - t)
           let x =
-            reach + (front - 0.5) * (0.079 + 0.12 * spray)
-            + (0.016 + 0.025 * t) * sin(seed * 0.51) + 0.013 * cos(seed * 1.76)
+            reach + (front - 0.5) * (0.05 + 0.035 * t + 0.12 * spray)
+            + (0.011 + 0.024 * t) * sin(seed * 0.51) + 0.009 * cos(seed * 1.76)
           let index = Int32(points.count)
           points.append(SCNVector3(x, y, z))
           uv.append(CGPoint(x: across, y: t + 2 * front))
@@ -250,6 +263,29 @@ extension Landscape {
             let above = index - Int32(columns + 1)
             triangles += [above - 1, index - 1, above, above, index - 1, index]
           }
+        }
+      }
+    }
+    // Flatten the outgoing splash as it meets the pond. The near and far
+    // sides of this ellipse line up with the ends of the paddles.
+    let segments = 56
+    for row in 0...8 {
+      let f = Double(row) / 8
+      for i in 0...segments {
+        let u = Double(i) / Double(segments)
+        let a = 2 * Double.pi * u
+        let ridges = sin(11 * a) * cos(6 * a) + 0.31 * cos(23 * a)
+        let radius = (0.09 + 0.58 * f) * (1 + 0.125 * ridges)
+        let crest = (0.12 + 0.086 * ridges) * sin(pow(f, 0.66) * .pi)
+        let x = 1.37 + cos(a) * radius * 0.91 + f * 0.08
+        let z = sin(a) * (radius + 0.15)
+        let y = -1.302 + crest + 0.056 * (1 - f) - 0.012 * f
+        let index = Int32(points.count)
+        points.append(SCNVector3(x, y, z))
+        uv.append(CGPoint(x: u, y: 4 + f))
+        if i > 0 && row > 0 {
+          let above = index - Int32(segments + 1)
+          triangles += [above - 1, index - 1, above, above, index - 1, index]
         }
       }
     }
@@ -271,24 +307,46 @@ extension Landscape {
       #pragma transparent
       #pragma body
       float2 path = _surface.diffuseTexcoord;
+      float3 foam = float3(0.59,0.74,0.96);
+      if (path.y > 3.5) {
+        float f = path.y - 4.0;
+        float a = 6.2831853*path.x;
+        float phase = 13.0*f - 8.2*clockTime;
+        float froth = sin(19.0*a + 0.75*sin(phase)) * cos(7.0*a + phase);
+        float speckle = sin(41.0*a-1.3*phase) * sin(3.1*phase+7.0*a);
+        float wash = 0.49 + 0.32*froth + 0.23*speckle + 0.09*cos(2.0*phase);
+        float density = 1.0-smoothstep(0.16,0.96,f-0.27*froth-0.13*speckle);
+        float alpha = density*(0.39+0.55*smoothstep(0.15,0.8,wash));
+        _output.color = float4(foam*alpha*(0.53+0.49*wash),alpha);
+      } else {
       float layer = step(1.5,path.y);
       float t = path.y - 2.0*layer;
       float beat = clockTime*4.08;
       float drift = t*8.0 - clockTime*5.7 + layer*3.2;
       float u = path.x + 0.019*sin(2.1*drift + path.x*21.0) + 0.023*sin(drift*0.72);
       float rib = sin(u*26.0 + 0.83*sin(drift*1.3) + layer*1.4);
-      float strand = cos(u*77.0 + 1.32*drift + rib);
+      float strand = cos(u*92.0 + 1.32*drift + rib);
+      float silk = cos(157.0*u + 0.84*drift)*sin(5.0*drift-13.0*u);
       float flash = sin(3.2*drift + 17.0*u) * cos(u*48.0 + drift);
       float lace = smoothstep(-0.32,0.86,rib*0.79 + strand*0.57 + 0.36*flash);
       float edge = smoothstep(0.0,0.16,min(path.x,1.0-path.x));
       float surge = 0.91 + 0.09*cos(beat - 4.0*t);
       float crest = smoothstep(0.91,0.997,t+0.027*flash+0.024*rib);
       float sheen = smoothstep(0.58,1.26,0.59*strand+0.61*rib+0.39*flash);
-      float3 glass = mix(float3(0.041,0.105,0.161),float3(0.17,0.33,0.45),lace);
-      float3 foam = float3(0.50,0.70,0.83);
-
-      float opacity = edge*smoothstep(0.0,0.24,t)*surge*(0.14+0.47*lace+0.26*crest);
-      _output.color = float4(mix(glass,foam,0.68*sheen+0.31*crest)*opacity,opacity);
+      float3 glass = mix(float3(0.046,0.091,0.168),float3(0.20,0.30,0.47),lace);
+      // Twenty-four lips rotating clockwise at the mill's 0.17 radians per
+      // second. Catch the sky as each one tips, then let the water break free.
+      float height = 0.92-2.26*(0.42*t+0.58*t*t);
+      float trough = cos(24.0*asin(height/1.344)+beat+0.21*flash);
+      float lip = smoothstep(0.72,0.998,trough)*(1.0-smoothstep(0.44,0.61,t));
+      float freefall = smoothstep(0.42,0.86,t);
+      float filament = smoothstep(0.46,1.0,0.76*strand+0.51*silk+0.22*rib);
+      float shine = min(1.0,0.31*sheen+0.49*filament+0.27*lip+0.64*crest);
+      float weight = 0.053+0.15*lace+0.30*lip+0.20*filament
+                   + freefall*(0.069+0.24*lace)+0.28*crest;
+      float opacity = edge*smoothstep(0.0,0.14,t)*surge*min(0.95,weight);
+      _output.color = float4(mix(glass,foam,shine)*opacity,opacity);
+      }
       """
     ]
     spill = mat
