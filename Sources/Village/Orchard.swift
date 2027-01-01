@@ -417,13 +417,10 @@ extension World {
       go("watering the orchard", tree.place, 10)
       return true
     }
-    if let plan = p.plan, plan != millWork(for: p)?.rawValue,
-      bakery?.menu.contains(where: { $0.request == plan }) != true,
-      !dailyLife().contains(plan), plan != "making a keepsake",
-      plan != "rowing", plan != companionAction(p), plan != acceptanceAction(p),
-      !rooms.contains(plan),
-      Self.places[plan] == nil && !projects.contains(where: { $0.custom == plan })
-    {
+    // A missed feast or a reserved tree can invalidate an orchard request.
+    // Other plans are validated by their own activity when the resident is free.
+    if let plan = p.plan, ["planting a tree", "picking apples", "watering the orchard",
+      "joining the table"].contains(plan) {
       p.plan = nil
     }
     return false

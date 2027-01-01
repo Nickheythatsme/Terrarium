@@ -127,6 +127,7 @@ extension Node {
 final class Landscape {
   private var casements = [Int: [Casement]]()
   let coppiceScene = CoppiceScene()
+  let lilies = Lilies()
   let scene = SCNScene()
   var houseFrames = Array(repeating: matrix_identity_float4x4, count: (Ground.plots + 1) / 2)
   let earth = Node(geometry: Ground.surface())
@@ -149,7 +150,7 @@ final class Landscape {
   var actors = [Node]()
   var rigs = [Villager]()
   var following: Int? { didSet { if following != nil { viewMode = .pond } } }
-  enum ViewMode { case pond, landing, building, bench }
+  enum ViewMode { case pond, landing, building, bench, lilies }
   var viewMode: ViewMode = .pond {
     didSet {
       // At arm’s length the pond-wide occlusion radius darkens whole faces.
@@ -165,7 +166,7 @@ final class Landscape {
     get { viewMode == .building }
     set { viewMode = newValue ? .building : .pond }
   }
-  private var atBench = false
+  private var detailView: ViewMode?
   private var trackedBuild: String?
   private var atLanding = false
   private var tracked: Int?
@@ -296,6 +297,7 @@ final class Landscape {
     for i in houseIndex..<Ground.plots { stampHouse(root, index: i, width: 0, light: 0) }
     root.addChildNode(bankFlowers)
     plantBank()
+    root.addChildNode(lilies.root)
 
     fishingPier()
     spillway()
@@ -314,6 +316,7 @@ final class Landscape {
       )
     }
     foliage(&line)
+    nearBough()
     let shore = line.mesh()
     root.addChildNode(Node(geometry: shore))
     water.setValue(line.contactMap(), forKey: "bankShade")
@@ -337,6 +340,7 @@ final class Landscape {
 
   func draw(_ world: World) {
     let t = world.time
+    lilies.update(world)
     apiary.update(world)
     bakeShop.update(world)
     wheat.update(world)
@@ -522,15 +526,17 @@ final class Landscape {
         desired.x += 0.46
       }
     }
-    if viewMode == .bench {
-      if !atBench {
-        atBench = true
+    if viewMode == .bench || viewMode == .lilies {
+      if detailView != viewMode {
+        detailView = viewMode
         tracked = nil
         atLanding = false
         trackedBuild = nil
         foregroundBranches.isHidden = true
-        let eye = SCNVector3(5.76, 3.37, 2.95)
-        let aim = SCNVector3(World.benchPoint.x, 0.66, World.benchPoint.z)
+        let flowers = viewMode == .lilies
+        let eye = flowers ? SCNVector3(-1.95, 2.69, 10.30) : SCNVector3(5.76, 3.37, 2.95)
+        let aim = flowers ? SCNVector3(3.15, 0.13, 5.41)
+          : SCNVector3(World.benchPoint.x, 0.66, World.benchPoint.z)
         camera.position = eye
         camera.look(at: aim)
         reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
@@ -540,7 +546,7 @@ final class Landscape {
         reflection.nextTime = -1
       }
     } else if watchBuild, let site = world.projects.last {
-      atBench = false
+      detailView = nil
       if trackedBuild != site.name {
         trackedBuild = site.name
         tracked = nil
@@ -562,7 +568,7 @@ final class Landscape {
         reflection.nextTime = -1
       }
     } else if watchLanding, let site = world.projects.first(where: { $0.isBoathouse }) {
-      atBench = false
+      detailView = nil
       trackedBuild = nil
       if !atLanding {
         atLanding = true
@@ -577,8 +583,8 @@ final class Landscape {
         reflection.eye.camera?.fieldOfView = 17.4
         reflection.nextTime = -1
       }
-    } else if following != tracked || atLanding || atBench || trackedBuild != nil {
-      atBench = false
+    } else if following != tracked || atLanding || detailView != nil || trackedBuild != nil {
+      detailView = nil
       trackedBuild = nil
       atLanding = false
       foregroundBranches.isHidden = following != nil

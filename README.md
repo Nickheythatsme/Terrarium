@@ -77,6 +77,14 @@ Gifts queue separately. Seeds wait for the orchard. Blue pigment can colour an e
 
 Run `swift run Terrarium --preview --voyage` for a reproducible local simulation with one gift and no project request. This uses seed 1 and advances to 14 seconds after launch. Add `--follow Kit` for a close view or `--seconds 2330` to see the landing after the first return. As with the other previews this leaves your saved village alone.
 
+### Water lilies
+
+Press Y to look across the lily beds and Y or Esc to return to the pond. Five patches grow at different rates in spring. Their ivory and rose flowers open by daylight, close at dusk and disappear before winter. Passing skiffs rock the pads.
+
+When a boat rounds the inner beds, the log records which colours were open within sight at the turn. Look for the memory in the boathouse history, a conversation between travelling companions or a passenger’s pennant. In fair weather, a resident with rowing experience can choose a trip to see the blooms through the on-device model.
+
+Run `swift run Terrarium --preview --lilies` for an actual trip at the turn, or add `--wide` for the whole pond. Use `--lilies --seconds 1040` to see blooms in rain and `--lilies --seconds 3850` for winter.
+
 ### The bee garden
 
 Press W to send wildflower seeds. In spring and summer a gardener can collect a packet from the hive and sow it along the bank. The four planted beds can be renewed after three seasons. Bees forage in mild weather and visit the orchard during blossom season. A flower counts toward the honey only when the bee returns to a comb that still has room.

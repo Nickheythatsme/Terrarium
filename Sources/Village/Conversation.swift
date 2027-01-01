@@ -79,7 +79,7 @@ extension World {
       Set([trip.rower, trip.guest ?? ""]) == Set([p.name, q.name])
     {
       first = "Remember when we went out to \(trip.turningPoint)?"
-      second = "I could do with another afternoon on the water."
+      second = trip.lilies ?? "I could do with another afternoon on the water."
     } else if encounters % 3 == 0 {
       switch season {
       case .winter:

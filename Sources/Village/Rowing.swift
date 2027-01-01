@@ -7,13 +7,16 @@ public struct Passage: Codable, Equatable {
   public let weather: String
   public var guest: String?
   public var invitation: String?
+  public var lilies: String?
   public var story: String {
+    let sighting = lilies.map { " " + $0 } ?? ""
     if let guest {
       return
         "Day \(day) · \(rower) took \(guest) to \(turningPoint) and back. \(weather) at departure. "
-        + (invitation ?? "")
+        + (invitation ?? "") + sighting
     }
     return "Day \(day) · \(rower) rowed to \(turningPoint) and back. \(weather) at departure."
+      + sighting
   }
 }
 
@@ -107,13 +110,15 @@ extension World {
 
   mutating func bookSkiff(_ p: inout Person) -> Bool {
     let friend = invitationTarget(p)
+    let lilies = p.plan != nil && p.plan == lilyOuting
     let explicit = friend != nil && p.plan == companionAction(p)
     guard canRow(p), let boathouse = projects.first(where: { $0.isBoathouse }),
-      explicit || p.plan == "rowing"
+      explicit || lilies || p.plan == "rowing"
         || (p.plan == nil && random() < (p.job == "fishing" ? 0.28 : 0.14))
     else { return false }
     let jetty = Point(8 - boathouse.width * 0.41, 2.38)
-    crossing = Crossing(rower: p.name, jetty: jetty, farBank: p.love == "fishing" || random() < 0.5)
+    crossing = Crossing(
+      rower: p.name, jetty: jetty, farBank: !lilies && (p.love == "fishing" || random() < 0.5))
     if let friend,
       explicit
         || (p.plan == nil && (p.name != "Alden" || (p.life?.company ?? 0) > 0.55)
@@ -160,7 +165,8 @@ extension World {
     p.position = trip.pose(at: time).seat
     if p.wait <= 0 {
       let passage = Passage(
-        rower: p.name, day: day, turningPoint: trip.stop, weather: trip.conditions ?? "Calm")
+        rower: p.name, day: day, turningPoint: trip.stop, weather: trip.conditions ?? "Calm",
+        lilies: trip.lilySighting)
       recordPassage(passage)
       p.remember(passage.story)
       p.activity = "tying up the skiff"

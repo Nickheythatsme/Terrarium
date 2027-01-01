@@ -37,6 +37,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.acceptanceAction(p) != nil ? (village.crossing?.reason ?? "") : "")
       \(village.pennantTrip(p).map { "You could stitch a landing pennant for this memory: " + $0.story } ?? "")
       \(village.benchContext(p) ?? "")
+      \(village.lilyOuting.map { "The flowers are open now. You can " + $0 + " if the skiff is free and you know the route." } ?? "")
       Mill work: \(village.mill?.status ?? "quiet"). The bakery has flour for \(village.mill?.flour ?? 0) loaves. Help with wheat or flour when stocks run low.
       Your favourite bread is \(p.favouriteBread.rawValue). The bakery has \(village.bakery?.count ?? 0) loaves. If baking, consider what friends would like. Recent bakery news: \(village.bakery?.events.suffix(3) ?? []). Friends have told you: \(p.breadNotes)
       \(village.fishery?.inspiration(for: p.name).map { "A memory from the pier: " + $0.encounter.note } ?? "")

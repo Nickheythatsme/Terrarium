@@ -164,11 +164,8 @@ extension Landscape {
       }
     }
     root.addChildNode(meadow.flattenedClone())
-    for _ in 0..<27 {
-      let x = rand() * 3 + 4
-      let z = rand() * 3 + 4
-      root.ball(x, -0.204, z, 0.16, 0.023, 0.17, "6C8948")
-    }
+    // Advance past the old random pads so saved villages keep their trees.
+    for _ in 0..<54 { _ = rand() }
   }
 }
 

@@ -2,6 +2,7 @@ import Foundation
 import Village
 
 try testBench()
+try testLilies()
 func testCoppice() throws {
   var town = World(seed: 71)
   town.coppice = Coppice()

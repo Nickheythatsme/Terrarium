@@ -24,7 +24,7 @@ extension Landscape {
       float2 uv=0.5+clip.xy/clip.w*0.5;
       float ripple=sin(21*z+1.6*t+1.5*sin(7*x+z+0.5*t)+sin(4*x+t)+sin(3*z))+0.54*sin(43*z+4*x-t)+0.34*sin(72*z-5*x+2*t);
       float choppy=sin(13*x+3*z+t)*sin(26*z-1.7*t)+0.4*sin(83*z+5*x+t);
-      float2 d=float2(0.0017*choppy+0.0015*ripple,0.0052*ripple+0.003*choppy);
+      float2 d=float2(0.0013*choppy+0.00095*ripple,0.0042*ripple+0.0025*choppy);
       constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
       float2 millDelta=w.xz-impact.xz;
       float millRadius=length(millDelta);
@@ -56,15 +56,15 @@ extension Landscape {
       float3 mirror=pool.sample(linearSampler,uv+d).rgb*0.50;
       mirror+=pool.sample(linearSampler,uv+d-sheen).rgb*0.25;
       mirror+=pool.sample(linearSampler,uv+d+sheen).rgb*0.25;
-      float3 col=float3(0.003,0.026,0.046)*(1.0+0.13*ripple+sun*1.8);
+      float3 col=float3(0.003,0.026,0.046)*(1.0+0.10*ripple+sun*1.6);
       float warm=smoothstep(0.07,0.39,mirror.r-mirror.b);
       float3 gleam=pool.sample(linearSampler,uv+d*1.4+float2(0,0.108*choppy)).rgb;
       float lamp=smoothstep(0.13,0.59,gleam.r-gleam.b);
-      col+=mirror*mix(0.24,1.15,warm)*(1.0-0.87*smoothstep(4.0,10.0,z));
+      col+=mirror*mix(0.42,0.96,warm)*(1.0-0.70*smoothstep(4.0,10.0,z));
       col+=gleam*lamp*float3(0.21,0.195,0.10);
       // Small bankside lights stretch down sloping wave faces toward the viewer.
       float3 trail=pool.sample(linearSampler,uv+d*1.12+float2(0.0021*ripple,0.086+0.026*choppy)).rgb;
-      col+=trail*float3(0.48,0.31,0.12)*smoothstep(0.2,0.58,trail.r-trail.b)*smoothstep(0.0,1.0,0.43+0.55*ripple);
+      col+=trail*float3(0.38,0.24,0.08)*smoothstep(0.2,0.58,trail.r-trail.b)*smoothstep(0.0,1.0,0.43+0.55*ripple);
       col+=float3(0.013,0.029,0.042)*smoothstep(1.35,2.4,ripple+0.55*choppy);
       if(millRadius < 1.65) {
         float2 nozzle=float2(dot(millDelta,float2(\(cos(Mill.yaw)),\(-sin(Mill.yaw)))),dot(millDelta,float2(\(sin(Mill.yaw)),\(cos(Mill.yaw)))));
@@ -72,7 +72,7 @@ extension Landscape {
         float foamNoise=sin(69.0*x+2.4*t+choppy)*cos(87.0*z+0.9*t)+0.35*sin(154.0*z-7.8*t);
         float foam=(1.0-smoothstep(0.12,0.61,dist+0.073*ripple+0.09*foamNoise));
         float ring=smoothstep(0.62,0.99,localWave+0.15*foamNoise);
-        col+=float3(0.46,0.70,0.89)*(foam*(0.86+0.38*foamNoise)+0.16*ring);
+        col+=float3(0.25,0.42,0.55)*(foam*(0.86+0.38*foamNoise)+0.16*ring);
       }
       if(strength>0.01) {
         float2 fwd=float2(sin(boat.z),cos(boat.z));
@@ -89,6 +89,8 @@ extension Landscape {
       float2 bankUV=(w.xz+float2(12,4))/float2(24,16);
       float contact=bankShade.sample(linearSampler,bankUV).r;
       col*=1.0-0.62*contact;
+      float2 underPier=abs(w.xz-float2(-4.0,3.20))-float2(0.7,2.50);
+      col*=0.42+0.58*smoothstep(0.0,0.45,length(max(float2(0),underPier)));
       _output.color.rgb=col+rainLight*float3(0.104,0.165,0.20);
       """
     ]

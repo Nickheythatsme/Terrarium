@@ -376,6 +376,9 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "y":
+        land.following = nil
+        land.viewMode = land.viewMode == .lilies ? .pond : .lilies
       case "n":
         if !world.benchGifts.isEmpty {
           land.following = nil
@@ -474,7 +477,8 @@ final class App: NSObject, NSApplicationDelegate {
         world.give("apple seeds")
       }
       let companions = CommandLine.arguments.contains("--companions")
-      let voyage = CommandLine.arguments.contains("--voyage") || companions
+      let lilies = CommandLine.arguments.contains("--lilies")
+      let voyage = CommandLine.arguments.contains("--voyage") || companions || lilies
       let pennants = CommandLine.arguments.contains("--pennants")
       if voyage || pennants {
         world = World(seed: 1)
@@ -564,7 +568,22 @@ final class App: NSObject, NSApplicationDelegate {
           if let meal = world.orchard?.feast, meal.honey != nil, world.time - meal.start >= 5 { break }
         }
       }
-      if voyage && !companions && ticks == 0 {
+      if lilies {
+        if ticks == 0 {
+          var reached = false
+          for _ in 0..<144000 {
+            world.tick(0.2)
+            guard let trip = world.crossing, let start = trip.launch, !trip.farBank,
+              abs(world.time - start - trip.duration / 2) < 0.11, let sighting = trip.lilySighting
+            else { continue }
+            print("At the beds", world.time, trip.rower, sighting)
+            reached = true
+            break
+          }
+          precondition(reached)
+        }
+        if !CommandLine.arguments.contains("--wide") { view.key?("y") }
+      } else if voyage && !companions && ticks == 0 {
         for _ in 0..<60000 {
           world.tick(0.1)
           if let launch = world.crossing?.launch, world.time - launch >= 14 { break }
@@ -776,6 +795,19 @@ final class App: NSObject, NSApplicationDelegate {
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      if lilies {
+        let patches = land.lilies.root.childNodes
+        precondition(patches.count == LilyBed.beds.count)
+        for (i, patch) in patches.enumerated() {
+          let bed = LilyBed.beds[i]
+          let blossom = patch.childNodes.first!
+          precondition(patch.isHidden == (bed.growth(at: world.time) < 0.01))
+          if !patch.isHidden {
+            precondition(blossom.isHidden == (bed.flower(at: world.time) < 0.015))
+            precondition(abs(blossom.scale.x - 0.18 - bed.flower(at: world.time)) < 0.001)
+          }
+        }
+      }
       if CommandLine.arguments.contains("--shutters") {
         let restored = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
         let storm = max(restored.weather.drizzle, restored.weather.snowfall)
@@ -930,6 +962,12 @@ final class App: NSObject, NSApplicationDelegate {
           togglePanel()
         }
         if fishing {
+          for prop in ["Pier lantern", "Fishing creel"] {
+            let fixture = land.root.childNode(withName: prop, recursively: true)!
+            let point = view.projectPoint(fixture.worldPosition)
+            precondition(fixture.parent?.name == "Anglers pier" && !fixture.childNodes.isEmpty)
+            if land.following == nil { precondition(view.bounds.contains(NSPoint(x: point.x, y: point.y))) }
+          }
           // An angler or their raised cane can occlude the centre board.
           for x in [-4.0, -3.61, -4.37] {
             let point = view.projectPoint(SCNVector3(x, 0.133, 3.04))
@@ -1024,8 +1062,14 @@ final class App: NSObject, NSApplicationDelegate {
       }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
-      let focus = land.following.map { world.people[$0].position }
-        ?? (land.viewMode == .bench ? World.benchPoint : land.watchBuild ? world.projects.last?.site : land.watchLanding ? Point(8, 1) : nil)
+      let focus: Point?
+      switch land.viewMode {
+      case .pond: focus = land.following.map { world.people[$0].position }
+      case .bench: focus = World.benchPoint
+      case .lilies: focus = LilyBed.beds[0].centre
+      case .building: focus = world.projects.last?.site
+      case .landing: focus = Point(8, 1)
+      }
       sounds?.update(world, focus: focus, following: land.following, speed: speed,
                      volume: muted ? 0 : Float(soundLevel) / 100, dt: frameTime)
       if speed > 0 { consider() }

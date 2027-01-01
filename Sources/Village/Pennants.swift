@@ -9,6 +9,7 @@ public struct Pennant: Codable, Equatable {
   public var story: String {
     let destination = passage.turningPoint
     var text = "On day \(passage.day), \(passage.rower) took \(maker) to \(destination)."
+    if let lilies = passage.lilies { text += " " + lilies }
     if let invitation = passage.invitation { text += " " + invitation }
     text += " On day \(stitched), \(maker) stitched their two coat colours into a pennant."
     if let raised { text += " It went up on day \(raised)." }

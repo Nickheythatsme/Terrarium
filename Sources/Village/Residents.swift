@@ -119,7 +119,6 @@ extension Person {
 }
 
 extension World {
-  func dailyLife() -> [String] { ["resting", "lunch", "visiting a friend"] }
   public func options(for person: Person) -> [String] {
     guard person.cutting == nil else { return [] }
     var result = options + ["resting", "lunch"]
@@ -132,6 +131,7 @@ extension World {
     if canSow && person.job == "gardening" { result.append("sowing wildflowers") }
     if canRow(person) {
       result.append("rowing")
+      if let trip = lilyOuting { result.append(trip) }
       if let action = companionAction(person) { result.append(action) }
     }
     if let action = acceptanceAction(person) { result.append(action) }
