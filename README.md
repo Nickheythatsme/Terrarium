@@ -141,6 +141,10 @@ Press **5** to follow the pair just above the surface. Press 5 again or Esc for 
 
 Watch what happens when a boat comes close. The ducks move nearer the bank and the rower lifts both blades to glide past. The first close pass goes into the skiff log and the boathouse history. The rower and any passenger remember it. Cinematic mode can also pick out the birds at feeding time.
 
+Every close pass stays with that voyage, including when you quit midway through the trip. A guest who saw the birds with no lilies in bloom will stitch a green-headed mallard if they make a pennant. With both memories, the on-device model can choose the bird. The default is the flowers. Old flags keep their original designs.
+
+Press **T** for the landing book. The first close pass adds two birds to the illustration. Each mallard pennant gets a chapter when its maker raises it. Try `swift run Terrarium --preview --pennants --duck-thread` to see Rose’s lilies beside Elowen’s drake. Add `--story --last-page` to read about the trip.
+
 Run `swift run Terrarium --preview --mallards` for the water view. Add `--dabble` to catch a feeding dip or `--coasting --seed 1` for the first close pass. The simulation tests track a full year of paddling and check the route after reopening mid-voyage.
 
 ### Water lilies

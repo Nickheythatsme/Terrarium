@@ -5,6 +5,8 @@ public struct Pennant: Codable, Equatable {
   public let passage: Passage
   public let maker, field, edging: String
   public let stitched: Int
+  public var duckStitched: Bool?
+  public var duckEmbroidery: Bool { duckStitched == true && passage.mallards != nil }
   public var raised: Int?
   public var offeredYear: Int?
   public var returnTrip: Passage?
@@ -14,7 +16,9 @@ public struct Pennant: Codable, Equatable {
     if let lilies = passage.lilies { text += " " + lilies }
     if let invitation = passage.invitation { text += " " + invitation }
     text += " On day \(stitched), \(maker) stitched their two coat colours into a pennant."
-    if !passage.lilyColours.isEmpty {
+    if duckEmbroidery {
+      text += " The green head recalls the mallards below the bakery, where \(passage.rower) lifted the oars."
+    } else if !passage.lilyColours.isEmpty {
       text += " \(maker) embroidered the lilies they saw that day."
     }
     if let raised { text += " It went up on day \(raised)." }
@@ -35,6 +39,8 @@ public struct PennantWork: Codable {
   public var phase: Phase
   public let trip: Passage
   public var cloth: Pennant?
+  public var stitchDuck: Bool?
+  public static let duckAction = "stitch the mallard from our boat trip"
 }
 
 extension World {
@@ -49,13 +55,18 @@ extension World {
 
   mutating func startPennant(_ p: inout Person) -> Bool {
     let action = PennantWork.Phase.sewing.rawValue
-    guard p.plan == nil || p.plan == action, let trip = pennantTrip(p),
-      p.plan == action
+    let duck = p.plan == PennantWork.duckAction
+    guard p.plan == nil || p.plan == action || duck, let trip = pennantTrip(p),
+      !duck || trip.mallards != nil,
+      duck || p.plan == action
         || (p.life?.energy ?? 0) > 0.43 && (p.life?.appetite ?? 1) < 0.68
           && (p.social || p.closeFriend == trip.rower || (p.life?.lessons ?? 0) >= 2)
     else { return false }
-    p.pennantWork = PennantWork(phase: .sewing, trip: trip)
-    p.life?.intention = "Remembering the trip to " + trip.turningPoint + " with " + trip.rower
+    let stitchDuck = duck || (trip.mallards != nil && trip.lilyColours.isEmpty)
+    p.pennantWork = PennantWork(phase: .sewing, trip: trip, stitchDuck: stitchDuck)
+    p.life?.intention = stitchDuck
+      ? "Finding green thread for the mallard I saw with " + trip.rower
+      : "Remembering the trip to " + trip.turningPoint + " with " + trip.rower
     p.activity = action
     p.plan = nil
     p.destination = Point(-2.64, -0.25)
@@ -70,7 +81,8 @@ extension World {
     switch job.phase {
     case .sewing:
       job.cloth = Pennant(
-        passage: job.trip, maker: p.name, field: p.coat, edging: friend.coat, stitched: day)
+        passage: job.trip, maker: p.name, field: p.coat, edging: friend.coat, stitched: day,
+        duckStitched: job.stitchDuck)
       job.phase = .carrying
       p.load = "pennant"
       p.carrying = true

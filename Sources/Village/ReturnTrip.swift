@@ -5,7 +5,8 @@ extension Pennant {
 
   public var returnReason: String {
     let memory =
-      passage.lilyColours.isEmpty
+      duckEmbroidery ? "The stitched mallard recalls the moment the oars fell quiet."
+      : passage.lilyColours.isEmpty
       ? "They missed the flowers then."
       : "The petals on the pennant recall that trip."
     return

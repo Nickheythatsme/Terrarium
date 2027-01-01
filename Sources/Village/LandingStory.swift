@@ -101,6 +101,17 @@ extension World {
       add(opening, "Reed Boathouse opens", launch)
     }
 
+    if let birds = site.mallards {
+      let company = birds.guest.map { " with " + $0 } ?? ""
+      add(birds.day, "A pause below the bakery",
+        "\(birds.rower) lifted the oars and drifted\(company) past two mallards in the shallows.")
+    }
+    for flag in site.pennants ?? [] where flag.duckEmbroidery {
+      guard let raised = flag.raised, let birds = flag.passage.mallards else { continue }
+      let hem = flag.passage.turningPoint == "the lily beds" ? "forked" : "pointed"
+      add(raised, "\(flag.maker)’s mallard",
+        "On day \(birds.day), \(flag.maker) saw two mallards on a trip to \(flag.passage.turningPoint) with \(birds.rower). Look for green thread on a \(hem) pennant edged in the colour of \(birds.rower)’s coat.")
+    }
     if let first = site.firstPassage {
       let passenger = first.guest.map { " with \($0)" } ?? ""
       var story = "\(first.rower) rowed\(passenger) to \(first.turningPoint) and back."

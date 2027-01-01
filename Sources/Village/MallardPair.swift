@@ -90,9 +90,11 @@ extension World {
 
   mutating func rememberMallards() {
     guard let trip = crossing, trip.launch != nil,
-      let i = projects.firstIndex(where: { $0.isBoathouse }), projects[i].mallards == nil,
+      trip.mallards == nil, let i = projects.firstIndex(where: { $0.isBoathouse }),
       liftedOars == 1 else { return }
     let note = MallardEncounter(day: day, rower: trip.rower, guest: trip.companion)
+    crossing?.mallards = note
+    guard projects[i].mallards == nil else { return }
     projects[i].mallards = note
     let names = [trip.rower, trip.companion].compactMap { $0 }
     for j in people.indices where names.contains(people[j].name) { people[j].remember(note.story) }

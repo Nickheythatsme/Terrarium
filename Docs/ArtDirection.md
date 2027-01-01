@@ -75,3 +75,9 @@ At dusk the arch of the rod should show against the far bank with clear water ar
 For the pair at water level, compare `--mallards --seconds 247` and `--mallards --dabble`. Look for a green head, a white neck ring, blue wing markings, a mottled hen, and a short wake that diminishes at rest. At `--mallards --coasting --seed 1` the camera rises above the boat. Both blades should clear the surface. Verify the paired reflection and the film of light at the waterline in motion with `--mallards --timed`.
 
 SceneKit binds the water shader arguments as separate buffers. Keep time, daylight, rain and oar phase packed together. Check rendered frames after adding any fragment parameters. The fallback magenta can have a green channel near 0.25 after display conversion.
+
+### Remembered wildlife
+
+Use `--pennants --duck-thread` to compare two passengers’ embroidery. Read the green head, white collar and blue wing stripe against Elowen’s coat colour. Preserve the uneven waterline as the pointed cloth folds and the fork in the neighbouring lily pennant. Keep both motifs in the fabric mesh to avoid flickering when the wind moves it. Use `--story` to check the tiny pair and their wakes on the right of the illustrated landing.
+
+The pond-level dusk comparison still shows a gap in the planting along the lower left, the softness of the woodland silhouettes and the weathering on the bakery walls. Keep the water open enough to follow the real pair while improving those surfaces.

@@ -18,6 +18,26 @@ private let lilyStitches = [
   "ppppp...",
 ].map { Array($0) }
 
+// A drake riding low in the water. The pale back and collar frame the
+// green head even when the guest's own coat is green.
+private let mallardStitches = [
+  "............wwww....",
+  "...........wggggw...",
+  "..........wgggggg...",
+  "..........wgggkgg...",
+  "...........gggggyyyy",
+  "...........kggggyyy.",
+  "k...wwww...wkkkw....",
+  "kkwwwwwwwwwrwwwr....",
+  ".kkkbbbbbwwwrrrrr...",
+  "..wkkkkkkkwwwrrrr...",
+  "..wwwwwwwwwwwrrr....",
+  "...wwwwwwwwwwwr.....",
+  "aa..aaaaaaaaaaa..aa.",
+  "......www..ww.......",
+  "..aaa....aaaa..aaa..",
+].map { Array($0) }
+
 extension Node {
   // Pin a miniature pair across the head rope without covering the stitched petals.
   private func pairedOars() {
@@ -94,18 +114,21 @@ extension Node {
       let h = w * 1.22
       let fork = flag.passage.turningPoint == "the lily beds"
       let colours = flag.passage.lilyColours
-      let embroidery = !colours.isEmpty
+      let duck = flag.duckEmbroidery
+      let embroidery = duck || !colours.isEmpty
       let scale = embroidery ? 2 : 1
       let count = 12 * scale
       var threads = [flag.field, flag.edging, "FFE3A0"]
-      if embroidery {
+      if duck {
+        threads += ["159474", "FFF5D4", "19282C", "FFC33A", "B75231", "5267C9", "96DBE9"]
+      } else if embroidery {
         let ivory = "FFFBE0", rose = "FF91AC"
         threads += [
           colours.contains("ivory") ? ivory : rose,
           colours.contains("rose") ? rose : ivory, "A0CC86", "FFAD27",
         ]
       }
-      // The stitches replace the cloth cells so the bloom follows the folds
+      // The stitches replace the cloth cells so the motif follows the folds
       // without a second surface that could flicker at pond distance.
       func point(_ i: Int, _ j: Int) -> SCNVector3 {
         let u = Double(i) / Double(count)
@@ -120,7 +143,21 @@ extension Node {
           let col = i / scale, row = j / scale
           let edge = col == 0 || col == 11 || row == 0 || row >= 10
           var tint = row == 9 ? 2 : edge ? 1 : 0
-          if embroidery {
+          if duck {
+            let x = i - 2, y = j - 3
+            if mallardStitches.indices.contains(y), mallardStitches[y].indices.contains(x) {
+              switch mallardStitches[y][x] {
+              case "g": tint = 3
+              case "w": tint = 4
+              case "k": tint = 5
+              case "y": tint = 6
+              case "r": tint = 7
+              case "b": tint = 8
+              case "a": tint = 9
+              default: break
+              }
+            }
+          } else if embroidery {
             let x = i < 12 ? 11 - i : i - 12
             let y = j - 3
             if lilyStitches.indices.contains(y), lilyStitches[y].indices.contains(x) {
@@ -151,7 +188,7 @@ extension Node {
             SCNGeometryElement(indices: vertices.indices.map(Int32.init), primitiveType: .triangles)
           ])
         let part = cloth.add(0, 0, 0, geo, threads[i])
-        if i == 3 { part.name = "Lily embroidery" }
+        if i == 3 { part.name = duck ? "Mallard embroidery" : "Lily embroidery" }
         let mat = geo.firstMaterial!
         mat.lightingModel = .constant
         mat.isDoubleSided = true

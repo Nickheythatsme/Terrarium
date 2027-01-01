@@ -10,6 +10,7 @@ public struct Passage: Codable, Equatable {
   // Older journals stored only a sentence. Preserve it across save upgrades.
   private(set) var liliesLegacy: String?
   public var blooms: [String]?
+  public var mallards: MallardEncounter?
   public var lilyColours: [String] {
     if let blooms { return blooms }
     guard let liliesLegacy else { return [] }
@@ -20,11 +21,12 @@ public struct Passage: Codable, Equatable {
     return "The \(blooms.joined(separator: " and ")) water lilies were open by the skiff."
   }
   enum CodingKeys: String, CodingKey {
-    case rower, day, turningPoint, weather, guest, invitation, blooms
+    case rower, day, turningPoint, weather, guest, invitation, blooms, mallards
     case liliesLegacy = "lilies"
   }
   public var story: String {
-    let sighting = lilies.map { " " + $0 } ?? ""
+    let sighting = (mallards == nil ? "" : " \(rower) lifted the oars to coast past two mallards below the bakery.")
+      + (lilies.map { " " + $0 } ?? "")
     if let guest {
       return
         "Day \(day) · \(rower) took \(guest) to \(turningPoint) and back. \(weather) at departure. "
@@ -46,6 +48,7 @@ public struct Crossing: Codable {
   public var askedAt: Double?
   public var reason: String?
   public var returningFavour: Bool?
+  public var mallards: MallardEncounter?
   public var companion: String? { accepted == true ? invited : nil }
   public var guestJetty: Point { Point(jetty.x, jetty.z - 0.85) }
   public func passenger(at time: Double) -> Point {
@@ -182,7 +185,7 @@ extension World {
     if p.wait <= 0 {
       let passage = Passage(
         rower: p.name, day: day, turningPoint: trip.stop, weather: trip.conditions ?? "Calm",
-        blooms: trip.observedBlooms)
+        blooms: trip.observedBlooms, mallards: trip.mallards)
       recordPassage(passage)
       p.remember(passage.story)
       p.activity = "tying up the skiff"

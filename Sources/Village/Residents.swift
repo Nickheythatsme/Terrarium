@@ -146,7 +146,10 @@ extension World {
       if let action = companionAction(person) { result.append(action) }
     }
     if let action = acceptanceAction(person) { result.append(action) }
-    if pennantTrip(person) != nil { result.append(PennantWork.Phase.sewing.rawValue) }
+    if let trip = pennantTrip(person) {
+      result.append(PennantWork.Phase.sewing.rawValue)
+      if trip.mallards != nil && !trip.lilyColours.isEmpty { result.append(PennantWork.duckAction) }
+    }
     if canMake(person), person.craft.material != "timber" || coppice?.stock.isEmpty != true {
       result.append("making a keepsake")
     }
@@ -281,6 +284,8 @@ extension World {
     if season == .winter && startLamp(&p) { return true }
     if inviteBack(&p) { return true }
     if startPennant(&p) { return true }
+    // Another guest may have taken the sewing spot while a plan was pending.
+    if p.plan == PennantWork.duckAction || p.plan == PennantWork.Phase.sewing.rawValue { p.plan = nil }
     if startShelf(&p) { return true }
     if p.plan == NestShelf.action { p.plan = nil }
     if visitFlowers(&p) { return true }

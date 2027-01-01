@@ -168,6 +168,27 @@ func landingPrint(_ site: Project) -> NSImage {
       shine(65, 76, straw)
       shine(102, 79, strake)
     }
+    if site.mallards != nil {
+      // The two birds slip out of the reeds below the far end of the landing.
+      func mallard(_ x: CGFloat, _ y: CGFloat, drake: Bool) {
+        let wake = blue.withAlphaComponent(0.54)
+        pen(wake, 0.8, (x+5, y-1), (x+15, y-2), (x+21, y-4))
+        pen(wake, 0.8, (x+3, y+1), (x+12, y+2), (x+23, y+2.6))
+        pen(oak.withAlphaComponent(0.57), 1, (x-5, y+2), (x+2, y+2))
+        pen(straw.withAlphaComponent(0.35), 0.8, (x-7, y+4), (x-3, y+4))
+        pen(drake ? straw : oak, 0, (x-6, y-5), (x-2, y-4), (x+4, y-4),
+            (x+9, y-6), (x+6, y-1), (x+3, y), (x-5, y), (x-7, y-2))
+        pen(shade, 0, (x-2, y-3), (x+6, y-4), (x+3, y-2))
+        dot(oak, x-5, y-2.5, 2.4)
+        dot(drake ? blue : straw, x-5.5, y-6.5, 2.6)
+        pen(straw, 1.2, (x-10, y-5.5), (x-7, y-6))
+        dot(paper, x-6.5, y-7, 0.74)
+        if drake { pen(straw, 0.95, (x-7, y-4.3), (x-4, y-4.3)) }
+        pen(blue, 0.8, (x-9, y), (x+8, y))
+      }
+      mallard(270, 70, drake: false)
+      mallard(246, 80, drake: true)
+    }
     for side: CGFloat in [-1, 1] {
       for j in 0..<13 {
         let t = CGFloat(j)

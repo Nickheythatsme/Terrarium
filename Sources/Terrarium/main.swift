@@ -46,7 +46,7 @@ final class App: NSObject, NSApplicationDelegate {
     let args = Set(CommandLine.arguments)
     if args.contains("--bench") { return World(seed: 608) }
     if args.contains("--pennants") {
-      return World(seed: args.contains("--paired") ? 37 : args.contains("--embroidery") ? 28 : 1)
+      return World(seed: args.contains("--paired") ? 37 : !args.isDisjoint(with: ["--embroidery", "--duck-thread"]) ? 28 : 1)
     }
     if !args.isDisjoint(with: ["--voyage", "--companions", "--lilies"]) { return World(seed: 1) }
     let inputs = CommandLine.arguments
@@ -727,6 +727,7 @@ final class App: NSObject, NSApplicationDelegate {
       let voyage = CommandLine.arguments.contains("--voyage") || companions || lilies
       let pennants = CommandLine.arguments.contains("--pennants")
       let paired = pennants && CommandLine.arguments.contains("--paired")
+      let duckThread = pennants && CommandLine.arguments.contains("--duck-thread")
       let embroidery = pennants && CommandLine.arguments.contains("--embroidery")
       if voyage || pennants {
         world.give("blue pigment")
@@ -1143,7 +1144,8 @@ final class App: NSObject, NSApplicationDelegate {
               print("Pennant", world.time, world.people[i].activity, world.people[i].name)
               break
             }
-          } else if flags.count >= wanted && (!embroidery || flags.last?.passage.lilies != nil) {
+          } else if flags.count >= wanted && (!duckThread || flags.last?.duckEmbroidery == true)
+            && (!embroidery || flags.last?.passage.lilies != nil) {
             if !CommandLine.arguments.contains("--wide") {
               land.following = world.people.firstIndex(where: { $0.name == flags.last?.maker })
             }
@@ -1580,13 +1582,16 @@ final class App: NSObject, NSApplicationDelegate {
           let flower = cloth.childNode(withName: "Lily embroidery", recursively: false)
           let oars = cloth.childNode(withName: "Paired oars", recursively: false)
           precondition((oars != nil) == (flag.returnTrip != nil))
-          precondition((flower != nil) == !flag.passage.lilyColours.isEmpty)
+          let duck = cloth.childNode(withName: "Mallard embroidery", recursively: false)
+          precondition((duck != nil) == flag.duckEmbroidery)
+          precondition((flower != nil) == (!flag.duckEmbroidery && !flag.passage.lilyColours.isEmpty))
         }
-        if (embroidery || paired) && !CommandLine.arguments.contains("--wide") {
+        if (embroidery || paired || duckThread) && !CommandLine.arguments.contains("--wide") {
           if paired { precondition(flags.first?.returnTrip != nil) }
+          else if duckThread { precondition(flags.last?.duckEmbroidery == true) }
           else { precondition(flags.last?.passage.lilyColours == ["ivory", "rose"]) }
-          let aim = line!.convertPosition(SCNVector3(paired ? -0.57 : -0.85, -0.20, 0), to: nil)
-          land.camera.position = SCNVector3(aim.x + 0.23, aim.y - 0.15, aim.z + (paired ? 2.55 : 1.8))
+          let aim = line!.convertPosition(SCNVector3(paired || duckThread ? -0.57 : -0.85, -0.20, 0), to: nil)
+          land.camera.position = SCNVector3(aim.x + 0.23, aim.y - 0.15, aim.z + (paired || duckThread ? 2.55 : 1.8))
           land.camera.look(at: aim)
           land.camera.camera?.fieldOfView = 30
         }
