@@ -135,7 +135,7 @@ final class App: NSObject, NSApplicationDelegate {
           selectedPier = true
           break
         }
-        if current === land.wheel || current === land.wheat.node || current === land.millHome {
+        if current.name == "Mill machinery" || current === land.wheat.node || current === land.millHome {
           selectedPier = false
           selectedMill = true
           break
@@ -494,6 +494,9 @@ final class App: NSObject, NSApplicationDelegate {
             if panel != nil { land.pinnedBuild = selectedSite }
           }
         }
+      case "d":
+        land.following = nil
+        land.viewMode = land.viewMode == .mill ? .pond : .mill
       case "e":
         if world.projects.contains(where: { $0.shelf != nil }) || world.people.contains(where: { $0.shelfTask?.phase == .fitting }) {
           land.following = nil
@@ -1218,6 +1221,33 @@ final class App: NSObject, NSApplicationDelegate {
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      let grinding = CommandLine.arguments.contains("--grinding")
+      if grinding {
+        for _ in 0..<38000 {
+          if let start = world.mill?.hopper?.received, world.time - start > 4 { break }
+          world.tick(0.1)
+        }
+        precondition(Mill.lift(world) == 1)
+        let data = try! JSONEncoder().encode(world)
+        world = try! JSONDecoder().decode(World.self, from: data)
+        precondition(Mill.lift(world) == 1)
+        let lot = world.mill!.hopper!
+        var finished = world
+        for _ in 0..<400 {
+          finished.tick(0.1)
+          if finished.mill?.hopper == nil { break }
+        }
+        precondition(finished.mill!.sacks.contains { $0.received == lot.received })
+        precondition(Mill.lift(finished) == 0)
+        print("Grinding", lot.reaper, lot.strip + 1, "turn", finished.time - lot.received!)
+      }
+      if grinding || CommandLine.arguments.contains("--wheel") {
+        view.key?("d")
+        land.draw(world)
+        precondition(land.viewMode == .mill)
+        precondition(abs(land.millGate.position.y - Mill.closed - Mill.travel * Mill.lift(world)) < 0.001)
+        precondition(abs(land.camera.position.y + land.reflection.eye.position.y + 0.46) < 0.001)
+      }
       if CommandLine.arguments.contains("--navigate") {
         let original = land.camera.position
         let angle = land.camera.camera!.fieldOfView
@@ -1572,6 +1602,13 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(panel?.string.contains(note.story) == true)
           togglePanel()
         }
+        if land.viewMode == .mill {
+          view.key?("d")
+          land.draw(world)
+          precondition(land.viewMode == .pond && !land.foregroundBranches.isHidden)
+          precondition(land.navigation.zoom == 1)
+          print("Returned to the pond from the mill")
+        }
         if upstream {
           view.key?("u")
           land.draw(world)
@@ -1602,6 +1639,7 @@ final class App: NSObject, NSApplicationDelegate {
       let focus: Point?
       switch land.viewMode {
       case .pond: focus = land.following.map { world.people[$0].position }
+      case .mill: focus = Point(Mill.x, Mill.z)
       case .brook: focus = Point(Ground.channel(-4.64), -4.64)
       case .bench: focus = World.benchPoint
       case .lilies: focus = LilyBed.beds[0].centre

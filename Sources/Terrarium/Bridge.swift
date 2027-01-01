@@ -194,3 +194,35 @@ extension Landscape {
     root.addChildNode(crossing)
   }
 }
+
+extension Landscape {
+  // The split rail ends at the west abutment. Leave the east bank clear
+  // where the path turns towards the landing.
+  func bridgeRail() {
+    let rail = Node()
+    let z = 0.83
+    let end = Bridge.centre - Bridge.reach + 0.10
+    let posts = [(end - 1.57, 0.68), (end - 0.82, 0.71), (end, 0.55)]
+    for (i, post) in posts.enumerated() {
+      let (x, top) = post
+      let foot = min(-0.11, Ground.height(x, z) - 0.09)
+      let wood = i == 2 ? "704532" : "825437"
+      let upright = rail.box(x, (foot + top) / 2, z, 0.12, top - foot, 0.13, wood)
+      upright.eulerAngles.z = [0.034, -0.056, 0.0][i]
+      let cap = x - (top - foot) * 0.5 * sin(upright.eulerAngles.z)
+      rail.box(cap, top - 0.008, z, 0.119, 0.018, 0.128, "BC9269")
+      rail.box(cap, top - 0.099, z, 0.134, 0.043, 0.144, "4B3B31")
+      if i < 2 {
+        let next = posts[i + 1]
+        let rise = (next.1 - top) * 0.4
+        let dx = next.0 - x
+        let joint = 0.48 + (top - 0.68) * 0.4
+        rail.box(x + dx / 2, joint + rise / 2, z - 0.046, hypot(dx, rise), 0.083, 0.081, "93603D")
+          .eulerAngles.z = atan2(rise, dx)
+      }
+      rail.ball(cap, 0.48 + (top - 0.68) * 0.4, z + 0.066, 0.023, 0.023, 0.012, "C99558")
+    }
+    root.addChildNode(rail.flattenedClone())
+    lantern(end, posts[2].1 + 0.19, z, reflectionKey: "bridgeLamp")
+  }
+}

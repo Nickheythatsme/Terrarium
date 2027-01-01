@@ -111,7 +111,7 @@ extension Landscape {
   }
 }
 
-private struct EdgeLeaves {
+struct EdgeLeaves {
   var vertices = [SCNVector3]()
   var normals = [SCNVector3]()
   var uv = [CGPoint]()

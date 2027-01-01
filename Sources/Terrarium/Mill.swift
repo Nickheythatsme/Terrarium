@@ -12,7 +12,9 @@ enum Mill {
 extension Landscape {
   func installWheel() {
     let axle = root.add(Mill.x, Mill.y, Mill.z)
+    axle.name = "Mill machinery"
     axle.eulerAngles.y = Mill.yaw
+    axle.headrace(gate: millGate)
     var rim = WheelMesh()
     let oak = ["815236", "86573B", "784A32", "86543A"]
     let iron = "443C39"
@@ -42,28 +44,38 @@ extension Landscape {
       axle.box(side * 0.36, -0.325, -1.18, 0.148, 0.148, 1.06, "744933").eulerAngles.x = -0.53
     }
     axle.box(0, -0.19, -0.74, 1.05, 0.18, 0.22, "724A2B")
-    rim.pin(0, 0, 0.268, 0.886, "744C34")
-    rim.pin(0, 0.45, 0.21, 0.064, iron)
-    rim.pin(0, 0.51, 0.153, 0.091, "90603D")
-    rim.pin(0, 0.568, 0.079, 0.044, "433631")
+    rim.pin(0, 0, 0.266, 0.886, "644634")
+    rim.pin(0, 0.45, 0.251, 0.064, iron)
+    rim.pin(0, 0.481, 0.231, 0.036, "98694B")
+    rim.pin(0, 0.54, 0.138, 0.098, "6B462F")
+    rim.pin(0, 0.591, 0.111, 0.014, "996B4B")
+    rim.pin(0, 0.603, 0.051, 0.025, "514B48")
+    let felloes = ["946949", "976E4E", "895E44", "946448"]
     for i in 0..<24 {
       rim.angle = Double(i) * Double.pi / 12
       let timber = oak[i % 4]
-      rim.board(1.199, 0, 0.081, 0.275, 0.754, timber, lean: 0.19)
-      rim.board(1.329, 0, 0.091, 0.032, 0.767, "AA7A50")
-      for s in [-1.0, 1] {
-        rim.board(1.162, s * 0.353, 0.304, 0.205, 0.094, oak[(i + 1) % 4])
-        rim.board(1.248, s * 0.395, 0.329, 0.024, 0.037, "B08056")
-        rim.board(1.069, s * 0.397, 0.282, 0.029, 0.036, "4F301E")
-        if i % 3 == 0 {
-          rim.board(0.66, s * 0.248, 0.141, 0.936, 0.123, timber)
-          rim.board(0.677, s * 0.311, 0.018, 0.763, 0.014, "A26E4C", offset: -0.042)
-          rim.board(1.152, s * 0.413, 0.094, 0.183, 0.024, iron)
+      rim.board(1.170, 0, 0.078, 0.302, 0.704, timber, lean: 0.19)
+      rim.board(1.315, 0, 0.092, 0.028, 0.708, "A37D58", offset: -0.027)
+      if i % 3 == 0 {
+        for s in [-1.0, 1] {
+          rim.felloe(s * 0.369, tint: s > 0 ? felloes[(i / 3) % 4] : "5B402E")
+          rim.board(0.651, s * 0.246, 0.155, 0.918, 0.131, s > 0 ? "916648" : "503729")
         }
+        rim.board(0.619, 0.313, 0.015, 0.764, 0.012, "BA8D68", offset: -0.061)
+        // Oak splice plates over the spoke ends with blackened, peened iron bolts.
+        rim.board(1.103, 0.435, 0.161, 0.313, 0.044, "513827")
+        rim.board(1.110, 0.456, 0.148, 0.302, 0.041, "A27755")
+        for h in [1.056, 1.171] {
+          rim.pin(h, 0.480, 0.032, 0.014, "372E29")
+          rim.pin(h, 0.494, 0.022, 0.021, "535860")
+          rim.pin(h, 0.506, 0.013, 0.005, "88929B")
+        }
+        rim.pin(0.194, 0.499, 0.012, 0.013, iron)
+      } else {
+        rim.pin(1.148, 0.436, 0.014, 0.012, iron)
       }
-      for h in [1.118, 1.205] { rim.pin(h, 0.433, 0.021, 0.026, "B09A7B") }
     }
-    let geometry = rim.geometry()
+    let geometry = rim.geometry(rotating: true)
     if preview {
       precondition(geometry.elements.count == 1 && geometry.boundingSphere.radius > 1.32)
       print("Wheel triangles", geometry.elements[0].primitiveCount)
@@ -336,6 +348,39 @@ extension Landscape {
         }
       }
     }
+    // Carry the water down the trough, let it fall onto the crown, then
+    // fan it out over the advancing buckets until it meets the spill.
+    for j in 0...40 {
+      let d = Double(j - 18)
+      for i in 0...columns {
+        let u = Double(i) / Double(columns)
+        let across = u - 0.5
+        let x, y, z: Double
+        if d <= 0 {
+          z = -0.27 + d * 0.17
+          x = Mill.channelX(0.33 + across * 0.54, z)
+          y = 1.60 - d * 0.003
+        } else if d <= 8 {
+          let t = d / 8
+          x = 0.33 + across * 0.54
+          y = 1.60 - 0.286 * t * t
+          z = -0.27 + 0.34 * t
+        } else {
+          let t = (d - 8) / 14
+          let a = 0.25 + 0.74 * t + 0.20 * across * (1 - t)
+          x = 1.353 * sin(a)
+          y = 1.353 * cos(a)
+          z = 0.07 * (1 - t) - across * 0.544 * min(1, 3 * t)
+        }
+        let k = Int32(points.count)
+        points.append(SCNVector3(x, y + 0.012 * sin(22 * u + 0.86 * d), z))
+        uv.append(CGPoint(x: u, y: 6 + Double(j) / 40))
+        if j > 0 && i > 0 {
+          let prev = k - Int32(columns + 1)
+          triangles += [prev - 1, k - 1, prev, prev, k - 1, k]
+        }
+      }
+    }
     let sheets = SCNGeometry(
       sources: [.init(vertices: points), .init(textureCoordinates: uv)],
       elements: [SCNGeometryElement(indices: triangles, primitiveType: .triangles)])
@@ -351,18 +396,29 @@ extension Landscape {
       .fragment: """
       #pragma arguments
       float clockTime;
+      float sluice;
       #pragma transparent
       #pragma body
       float2 path = _surface.diffuseTexcoord;
       float3 foam = float3(0.59,0.74,0.96);
-      if (path.y > 3.5) {
+      if (path.y > 5.5) {
+        float travel = path.y - 6.0;
+        float phase = travel * 36.0 - clockTime * 7.1;
+        float eddy = sin(phase + 1.4*sin(17.0*path.x + phase*0.21));
+        float strand = cos(61.0*path.x + 1.9*eddy) * cos(phase*2.0);
+        float glint = smoothstep(0.28,1.3,0.56*eddy + strand);
+        float fall = smoothstep(0.42,0.54,travel);
+        float alpha = (0.67-0.44*fall+0.42*glint)*(1.0-smoothstep(0.88,1.0,travel));
+        alpha *= smoothstep(0.0,0.09,min(path.x,1.0-path.x));
+        _output.color = float4(mix(float3(0.032,0.09,0.15),foam,0.16*fall+0.72*glint+0.11*sluice)*alpha,alpha);
+      } else if (path.y > 3.5) {
         float f = path.y - 4.0;
         float a = 6.2831853*path.x;
         float phase = 13.0*f - 8.2*clockTime;
         float froth = sin(19.0*a + 0.75*sin(phase)) * cos(7.0*a + phase);
         float speckle = sin(41.0*a-1.3*phase) * sin(3.1*phase+7.0*a);
         float wash = 0.49 + 0.32*froth + 0.23*speckle + 0.09*cos(2.0*phase);
-        float density = 1.0-smoothstep(0.16,0.96,f-0.27*froth-0.13*speckle);
+        float density = 1.0-smoothstep(0.16,0.96,f-0.21*sluice-0.27*froth-0.13*speckle);
         float alpha = density*(0.39+0.55*smoothstep(0.15,0.8,wash));
         _output.color = float4(foam*alpha*(0.53+0.49*wash),alpha);
       } else {
@@ -388,10 +444,10 @@ extension Landscape {
       float lip = smoothstep(0.72,0.998,trough)*(1.0-smoothstep(0.44,0.61,t));
       float freefall = smoothstep(0.42,0.86,t);
       float filament = smoothstep(0.46,1.0,0.76*strand+0.51*silk+0.22*rib);
-      float shine = min(1.0,0.31*sheen+0.49*filament+0.27*lip+0.64*crest);
+      float shine = min(1.0,0.31*sheen+0.49*filament+0.27*lip+0.64*crest+0.16*sluice);
       float weight = 0.053+0.15*lace+0.30*lip+0.20*filament
                    + freefall*(0.069+0.24*lace)+0.28*crest;
-      float opacity = edge*smoothstep(0.0,0.14,t)*surge*min(0.95,weight);
+      float opacity = edge*smoothstep(0.0,0.14,t)*surge*min(0.95,weight*(1.0+0.64*sluice)+0.08*sluice);
       _output.color = float4(mix(glass,foam,shine)*opacity,opacity);
       }
       """

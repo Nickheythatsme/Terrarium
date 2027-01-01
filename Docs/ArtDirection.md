@@ -19,3 +19,5 @@ Use `--preview --fishing --rise` for a close view of the pier. Check that the tr
 Repeat with `--preview --voyage --wide` to check the same shoreline after the camera moves east. Both oars need room to read against open water. Use `--preview --navigate` to check the bakery up close and verify pan, zoom and reset. The curved canvas should cast a continuous shadow over the shelves.
 
 The water combines a reflected camera image with scattered light from the front panes and lanterns. When moving a source, keep the glint tied to its position in the scene. Keep the foreground planting clear of the five living lily beds.
+
+Check the mill at two scales. In the fishing view the grain loft window should sit to the left of the rim, with a clear line of water between the oak buckets and the pier. In `--preview --grinding`, keep the raised gate handle and splash in frame. Compare with `--preview --wheel` to see the change in flow. The water in the wooden channel and its outlet must stay aligned in both views.

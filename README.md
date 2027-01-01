@@ -47,6 +47,8 @@ Use `swift run Terrarium --preview --eaves flowering` to inspect a specific desi
 
 Watch the brook side of the cottages as weather rolls in. The shutters close at different times as the rain or snow thickens. For new buildings, the stone delivery lays the foundation, the timber trusses carry the attic vents and the glass delivery brings matching casements. The design brief determines the painted shutters, carvings, lights or flower boxes.
 
+Press D to watch the waterwheel. The gate lifts when a sheaf reaches the hopper. Watch for a heavier fall of water while the stones grind, then a lighter flow through the lower slot as the wheel finishes its turn. D or Esc returns to the pond. Use `swift run Terrarium --preview --wheel` for the idle mill or `--preview --grinding` to follow an autumn delivery through a save and reload.
+
 Press U to look upstream from the bridge. U or Esc returns to the pond. Drag or zoom to see the falls, the marsh marigolds and two dragonflies. Each dragonfly returns to its own rush in heavy rain. Flight depends on the village seed, season and clock, so it pauses with the world and resumes after reopening. The water sound shifts toward the falls as you move upstream.
 
 From the second spring, once all four projects are open, villagers can take a break by the falls in mild spring or summer weather. Follow a visitor with C to see them track the blue dragonfly. They must spend time at the pool and see it in flight before they can tell a neighbour. The neighbour may go looking later. The chronicle credits the friend who shared the tip.

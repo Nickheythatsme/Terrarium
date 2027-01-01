@@ -1,6 +1,6 @@
 # Listening to Millpond
 
-Start at the pond, then press **C** to follow a villager. Listen for the change underfoot as they cross a wooden deck. **J** takes you to construction, **L** to the landing and **Esc** back to the wide view.
+Start at the pond, then press **C** to follow a villager. Listen for the change underfoot as they cross a wooden deck. **D** takes you to the wheel, where the water swells as the gate opens. **J** takes you to construction, **L** to the landing and **Esc** back to the wide view.
 
 **V** toggles mute. **−** and **+** adjust the village volume in five-point steps. Press **I** to see the level. The first launch starts at 45%. Terrarium remembers the volume and mute settings between launches. **Space** pauses the world and fades it to silence.
 

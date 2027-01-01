@@ -152,7 +152,8 @@ final class Soundscape {
     let falls = Point(Ground.channel(-4.64), -4.64)
     let river = close && listener.distance(falls) < listener.distance(mill) ? falls : mill
     let distance = listener.distance(river)
-    let flow = close ? 0.25 + 0.66 / (1 + 0.21 * distance) : 0.57
+    let sluice = river == mill ? Mill.lift(world) : 0
+    let flow = 0.085 * sluice + (close ? 0.25 + 0.66 / (1 + 0.21 * distance) : 0.57)
     let swell = 0.5 + 0.26 * sin(elapsed * 0.29) + 0.23 * sin(elapsed * 0.077)
     func mix(_ key: String, _ gain: Double, _ pan: Double = 0) {
       guard let bed = beds[key] else { return }

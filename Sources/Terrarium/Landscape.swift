@@ -115,7 +115,7 @@ extension Node {
     }
     if includes(15) { box(-0.55, 0.12, 1.12, 0.92, 0.2, 0.4, "A99985") }
     if step == 16 {
-      if craft == .flowering || (craft == nil && roof == "647847") { windowGarden(width: w) }
+      if craft == .flowering || (craft == nil && roof == "516B80") { windowGarden(width: w) }
       sillGarden(width: w, roof: roof)
     }
   }
@@ -152,7 +152,7 @@ final class Landscape {
   private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
   private var atWorkshop = false
   var following: Int? { didSet { if following != nil { viewMode = .pond } } }
-  enum ViewMode { case pond, landing, building, bench, lilies, brook, nest }
+  enum ViewMode { case pond, landing, building, bench, lilies, brook, nest, mill }
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
@@ -191,6 +191,7 @@ final class Landscape {
   var stream: SCNMaterial?
   var spill: SCNMaterial?
   let wheel = Node()
+  let millGate = Node()
   let bankFlowers = Node()
   let roseBlooms = Node()
   let winterBank = WinterBank()
@@ -268,12 +269,12 @@ final class Landscape {
     var houseIndex = 0
     var roses = Ramblers()
     for (x, z, w, c) in [
-      (-7.58, -1.72, 3.4, "4F6173"), (-0.88, -2.24, 3.1, "A55037"), (2.65, -2.85, 2.34, "647847"),
+      (-7.58, -1.72, 3.4, "4F6173"), (-0.88, -2.24, 3.1, "A55037"), (2.65, -2.85, 2.34, "516B80"),
       (3.36, -5.76, 2.04, "9F5840"), (-3.6, -6.28, 2.58, "596572"),
     ] {
       let home = root.add(x, Ground.height(x, z) - 0.035, z)
       home.eulerAngles.y = rand() * 0.38 - 0.19
-      if x < -6 { home.eulerAngles.y = 0.35 }
+      if x < -6 { home.eulerAngles.y = 0.35; home.scale.y = 1.09 }
       if z < -5 { home.scale.y = 1.14 }
       if x > 2 { home.scale = SCNVector3(0.87, 0.85, 0.91) }
       if x > 3 {
@@ -351,7 +352,7 @@ final class Landscape {
     spillway()
     root.box(-2.85, 0.75, -1.13, 0.08, 1.6, 0.08, "694331")
     lantern(-2.85, 1.32, -1.05, reflectionKey: "pathLamp")
-    lantern(3.06, 0.65, 0.54, reflectionKey: "bridgeLamp")
+    bridgeRail()
     installWheel()
     root.addChildNode(wheat.node)
 
@@ -366,6 +367,7 @@ final class Landscape {
     foliage(&line, plantingSeed: plantingSeed)
     nearBough()
     foregroundBranches.addChildNode(pondEdge(&line))
+    foregroundBranches.forebank(&line, flowers: bankFlowers, leaves: &leaves)
     let shore = line.mesh()
     root.addChildNode(Node(geometry: shore))
     water.setValue(line.contactMap(), forKey: "bankShade")
@@ -380,14 +382,14 @@ final class Landscape {
   private var landingFrame = 0.0
   private func framePond() {
     let u = landingFrame
-    let origin = SCNVector3(0.84 + 2.76 * u, 4.24 + 0.33 * u, 14.58 + 1.33 * u)
-    let aim = SCNVector3(-0.27 + 0.93 * u, 0.4 + 0.18 * u, 0)
+    let origin = SCNVector3(1.66 + 1.94 * u, 4.24 + 0.33 * u, 13.98 + 1.93 * u)
+    let aim = SCNVector3(-0.27 + 0.93 * u, 0.58, 0)
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
     reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
-    camera.camera?.fieldOfView = 41.2 + 0.9 * u
-    reflection.eye.camera?.fieldOfView = 41.2 + 0.9 * u
+    camera.camera?.fieldOfView = 42.5 - 0.4 * u
+    reflection.eye.camera?.fieldOfView = 42.5 - 0.4 * u
   }
 
   func draw(_ world: World) {
@@ -447,6 +449,9 @@ final class Landscape {
     bankFlowers.scale.y = max(growth, 0.01)
     water.setValue(Float(t), forKey: "phase")
     water.setValue(Float(daylight), forKey: "sun")
+    let opening = Mill.lift(world)
+    millGate.position.y = Mill.closed + Mill.travel * opening
+    spill?.setValue(Float(opening), forKey: "sluice")
     wheel.eulerAngles.z = -t * GrainMill.angularSpeed
     stream?.setValue(Float(t), forKey: "flow")
     spill?.setValue(Float(t), forKey: "clockTime")
@@ -680,25 +685,45 @@ final class Landscape {
       if following == nil { framePond() }
       reflection.nextTime = -1
     }
-    if viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest {
+    if viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest || viewMode == .mill {
       if detailView != viewMode {
         detailView = viewMode
         tracked = nil
         atLanding = false
         trackedBuild = nil
         foregroundBranches.isHidden = true
-        let flowers = viewMode == .lilies
-        let upstream = viewMode == .brook
-        let ledge = viewMode == .nest ? house?.shelfPost : nil
-        let eye = ledge.map { house?.shelf == nil ? SCNVector3($0.x + 2.78, 1.48, $0.z + 0.62) : SCNVector3($0.x + 1.47, 1.62, $0.z + 2.16) } ?? (upstream ? SCNVector3(5.8, 2.84, 1.24) : flowers ? SCNVector3(-1.95, 2.69, 10.30) : SCNVector3(5.76, 3.37, 2.95))
-        let aim = ledge.map { SCNVector3($0.x - 0.02, 1.04, $0.z - 0.12) } ?? (upstream ? SCNVector3(5.04, 1.21, -5.24) : flowers ? SCNVector3(3.15, 0.13, 5.41)
-          : SCNVector3(World.benchPoint.x, 0.66, World.benchPoint.z))
+        let eye, aim: SCNVector3
+        let angle: CGFloat
+        switch viewMode {
+        case .mill:
+          eye = SCNVector3(-4.37, 2.47, 8.13)
+          aim = SCNVector3(Mill.x + 0.48, 1.35, Mill.z)
+          angle = 37.5
+        case .brook:
+          eye = SCNVector3(5.8, 2.84, 1.24)
+          aim = SCNVector3(5.04, 1.21, -5.24)
+          angle = 32
+        case .lilies:
+          eye = SCNVector3(-1.95, 2.69, 10.30)
+          aim = SCNVector3(3.15, 0.13, 5.41)
+          angle = 23
+        case .nest where house != nil:
+          let post = house!.shelfPost
+          eye = house?.shelf == nil ? SCNVector3(post.x + 2.78, 1.48, post.z + 0.62)
+            : SCNVector3(post.x + 1.47, 1.62, post.z + 2.16)
+          aim = SCNVector3(post.x - 0.02, 1.04, post.z - 0.12)
+          angle = 23
+        default:
+          eye = SCNVector3(5.76, 3.37, 2.95)
+          aim = SCNVector3(World.benchPoint.x, 0.66, World.benchPoint.z)
+          angle = 23
+        }
         camera.position = eye
-        camera.look(at: aim)
+        camera.look(at: aim, up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
         reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
-        reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
-        camera.camera?.fieldOfView = upstream ? 32 : 23
-        reflection.eye.camera?.fieldOfView = upstream ? 32 : 23
+        reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z), up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
+        camera.camera?.fieldOfView = angle
+        reflection.eye.camera?.fieldOfView = angle
         reflection.nextTime = -1
       }
     } else if watchBuild, let index = buildingIndex(in: world) {
@@ -814,7 +839,7 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : 10
+      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? 25 : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position

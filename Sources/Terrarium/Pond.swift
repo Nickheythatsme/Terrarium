@@ -46,15 +46,19 @@ extension Landscape {
       // Wind comes off the wooded bank in uneven patches. Short cross
       // waves break the long crests up into little moving strokes.
       float gust=0.52*cos(4.6*x-1.61*z+0.39*t)+0.48*sin(6.17*x+2.55*z-0.47*t);
-      float swell=sin(23.0*z+1.45*drift+1.28*t+0.94*gust);
+      // Refraction through a slower cross swell bends successive wave
+      // fronts differently. Keep its speed low enough to read at 30 Hz.
+      float eddy=sin(3.57*x-6.97*z+0.52*t+drift);
+      float packet=cos(4.33*x+10.27*z-0.63*t+gust);
+      float swell=sin(23.0*z+1.45*drift+1.28*t+0.94*gust+1.07*eddy);
       float crossWave=sin(49.8*z+7.2*x-2.1*t+2.0*gust+drift)
           *cos(5.8*x+1.21*z+0.43*t);
-      float ripple=sin(39.0*z+1.6*t+1.4*sin(3.8*x+z+0.5*t)+drift)
+      float ripple=sin(39.0*z+1.6*t+1.4*sin(3.8*x+z+0.5*t)+drift+1.54*packet)
                    +0.46*sin(63*z+3*x-1.71*t+gust)+0.39*crossWave;
       float choppy=sin(7*x+3*z+t)*sin(27*z-1.7*t)+0.41*sin(91*z+4*x+t)*capillary;
-      float roughness=0.72+0.16*drift+0.39*rainfall;
+      float roughness=0.66+0.13*drift+0.15*eddy+0.39*rainfall;
       float slope=roughness*(0.43*swell+0.39*ripple+0.26*choppy+0.34*crossWave);
-      float2 d=float2(0.0024*choppy+0.0016*ripple,0.028*slope+0.003*choppy);
+      float2 d=float2(0.0019*choppy+0.0012*ripple,0.035*slope+0.003*choppy);
       constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
       float2 millDelta=w.xz-impact.xz;
       float millRadius=length(millDelta);
@@ -126,49 +130,51 @@ extension Landscape {
       // A facet sees a vertical strip of the opposite bank. Sample a
       // tight core for the image and a wider fan for reflected lanterns.
       float2 axis=uv+d;
-      float2 sheen=float2(0.0009*choppy,0.008+0.002*ripple);
-      float3 mirror=pool.sample(linearSampler,axis).rgb*0.44;
-      mirror+=pool.sample(linearSampler,axis-sheen).rgb*0.28;
-      mirror+=pool.sample(linearSampler,axis+sheen).rgb*0.28;
+      float2 sheen=float2(0.0009*choppy,0.006+0.002*ripple);
+      float3 mirror=pool.sample(linearSampler,axis).rgb*0.54;
+      mirror+=pool.sample(linearSampler,axis-sheen).rgb*0.23;
+      mirror+=pool.sample(linearSampler,axis+sheen).rgb*0.23;
       float nearWater=smoothstep(3.1,9.5,z);
-      float3 col=mix(float3(0.001,0.014,0.027),float3(0.001,0.021,0.032),nearWater);
+      float3 col=mix(float3(0.001,0.013,0.023),float3(0.001,0.017,0.026),nearWater);
       // The offscreen mirror clears to black beyond the treeline. Reflect
       // open sky there, with a softer horizon in the lee of the banks.
       float openSky=1.0-smoothstep(0.003,0.042,dot(mirror,float3(0.2,0.7,0.1)));
-      float skyLight=0.47+0.14*drift+0.085*swell+0.065*ripple+0.093*crossWave;
-      col+=float3(0.014,0.041,0.084)*openSky*skyLight;
-      col*=1.0+0.028*ripple+sun*0.97;
-      float warm=smoothstep(0.06,0.56,mirror.r-mirror.b);
-      float falloff=1.0-0.71*nearWater;
-      col+=mirror*mix(0.39,0.91,warm)*mix(float3(0.48,0.77,0.97),float3(1.0,0.92,0.63),warm)*falloff;
+      float skyLight=0.4+0.155*drift+0.06*eddy+0.12*slope+0.07*crossWave;
+      col+=float3(0.013,0.053,0.097)*openSky*max(0.05,skyLight);
+      col*=1.0+0.054*packet+sun*0.97;
+      // Red roof tiles stay in the cool mirror. Only luminous panes
+      // with both red and gold in them scatter into long amber trails.
+      float warm=smoothstep(0.085,0.46,mirror.r-mirror.b)*smoothstep(0.065,0.24,mirror.g);
+      float falloff=1.0-0.54*nearWater;
+      col+=mirror*mix(0.43,0.94,warm)*mix(float3(0.33,0.75,1.0),float3(1.0,0.88,0.52),warm)*falloff;
       float3 glow=float3(0.0);
       for(int k=0;k<6;k++) {
         float stretch=(float(k)-1.8)*0.036+0.054*slope+0.012*choppy;
         float2 tap=axis+float2(0.0024*sin(float(k)*2.4+choppy),stretch);
         float3 light=pool.sample(linearSampler,tap).rgb;
-        float amber=smoothstep(0.18,0.62,light.r-light.b);
+        float amber=smoothstep(0.23,0.7,light.r-light.b)*smoothstep(0.105,0.29,light.g);
         glow+=light*amber*(1.0-2.2*abs(stretch));
       }
-      col+=glow*float3(0.18,0.114,0.044)*falloff*(0.78+0.41*swell+0.26*crossWave);
-      col+=float3(0.009,0.026,0.043)*smoothstep(0.48,1.32,slope+0.33*choppy);
+      col+=glow*float3(0.15,0.1,0.037)*falloff*max(0.0,0.61+0.46*swell+0.31*crossWave);
+      col+=float3(0.012,0.038,0.067)*smoothstep(0.47,1.24,slope+0.29*choppy+0.22*packet);
       // Small wave faces spread the low panes over a fan of angles.
       // Trace their half vectors in world space so a pan cannot drag the light.
       float3 viewRay=normalize(scn_frame.inverseViewTransform[3].xyz-w);
       float3 panes[6]={shopDoor,shopWindow,cottageDoor,cottageWindow,pathLamp,bridgeLamp};
-      float energy[6]={0.77,0.84,0.31,0.7,0.58,0.43};
+      float energy[6]={1.06,1.14,0.38,0.91,0.87,0.52};
       float glint=0.0;
       float2 bearing=normalize(viewRay.xz+float2(0.0,0.0001));
       for(int j=0;j<6;j++) {
         float3 toLamp=panes[j]-w;
         float3 halfRay=viewRay+normalize(toLamp);
-        float across=dot(halfRay.xz,float2(bearing.y,-bearing.x))-0.011*ripple-0.017*choppy;
-        float along=dot(halfRay.xz,bearing)+0.039*slope;
-        float width=j==1 ? 0.039 : 0.022;
-        float2 tilt=float2(across/width,along/0.075);
+        float across=dot(halfRay.xz,float2(bearing.y,-bearing.x))-0.009*ripple-0.012*choppy;
+        float along=dot(halfRay.xz,bearing)+0.054*slope;
+        float width=j==1 ? 0.036 : 0.020;
+        float2 tilt=float2(across/width,along/0.088);
         glint+=energy[j]*exp2(-dot(tilt,tilt))*smoothstep(0.0,1.6,-toLamp.z);
       }
-      float facet=0.31+0.47*swell+0.37*ripple+0.19*choppy+0.28*crossWave;
-      col+=float3(0.89,0.328,0.064)*glint*(0.083+max(0.0,facet))*(1.0-0.89*sun)*(1.0-smoothstep(3.7,7.48,z));
+      float facet=0.34+0.43*swell+0.36*ripple+0.19*choppy+0.28*crossWave+0.21*packet;
+      col+=float3(1.0,0.381,0.076)*glint*(0.062+max(0.0,facet))*(1.0-0.89*sun)*(1.0-smoothstep(4.0,8.17,z));
       // A shallow standing wave hugs each end pile. Reflections of the
       // low brass lamp break on these ripples below the end of the dock.
       if(abs(x+4.0)<1.68 && z>4.72 && z<7.62) {
