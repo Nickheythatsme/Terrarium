@@ -13,7 +13,7 @@ final class Raising {
   private var slings: [Node] = []
   private var purchase: Node?
   private var haul: Node?
-  private var ladder: Node?
+  private var roof: RoofWork?
   private var block = SCNVector3Zero
   private var posts: Bool { landing ? (3...4).contains(stage) : (2...4).contains(stage) }
   private var lifting: Bool { posts || (5...(landing ? 7 : 6)).contains(stage) }
@@ -41,18 +41,12 @@ final class Raising {
     if preview { precondition(!parts.isEmpty && job.slot == project.pieces) }
     if lifting { rig(project.width) }
     if !courses.isEmpty {
+      if preview { precondition(courses.count == Shingling.count(project)) }
       let walk = project.width * 0.41 * (stage == 11 ? -1.0 : 1.0)
       let frame = batch.add(landing ? walk : -0.31, landing ? 0.18 : 0, 1.86)
       frame.name = "Roof ladder"
       frame.eulerAngles.x = landing ? -0.265 : -0.186
-      let height = landing ? 1.84 : 1.77
-      for x in [-0.206, 0.206] {
-        frame.box(x, height / 2, 0, 0.057, height + 0.12, 0.065, "80502F")
-      }
-      for k in 1...Int(height / 0.19) {
-        frame.box(0, Double(k) * 0.19, 0, 0.432, 0.041, 0.061, k % 2 == 0 ? "C28D52" : "B37B4A")
-      }
-      ladder = frame
+      roof = RoofWork(frame: frame, landing: landing, count: courses.count)
     }
   }
 
@@ -138,35 +132,24 @@ final class Raising {
         node.position.y = goal.y + (stage == 1 ? 0.43 : 0.14) * (1 - local)
       }
     }
-    for (i, row) in courses.enumerated() {
-      let seat = ease(0.15 + 0.61 * Double(i) / Double(courses.count), 0.19)
-      row.isHidden = seat == 0
-      row.position.y = 0.15 * (1 - seat)
-      row.position.z = 0.21 * (1 - seat)
-    }
-    if let ladder {
+    if let roof {
+      for (i, row) in courses.enumerated() {
+        let seat = roof.seat(i, progress: p)
+        row.isHidden = seat == 0
+        row.position.y = 0.15 * (1 - seat)
+        row.position.z = 0.21 * (1 - seat)
+      }
+      let ladder = roof.ladder
       let approach = ease(0, 0.087) - ease(0.92, 0.08)
       let climb = ease(0.075, 0.26) - ease(0.704, 0.225)
-      let rung = (landing ? 7 : 6) * climb
-      let step = sin(rung * .pi)
+      let rung = roof.top * climb
       let feet = ladder.convertPosition(SCNVector3(0, 0.19 * rung, 0.147), to: actor.root.parent)
       let base = actor.root.position
       actor.root.position = SCNVector3(
         base.x + (feet.x - base.x) * approach,
         base.y + (feet.y - base.y) * approach, base.z + (feet.z - base.z) * approach)
       actor.root.eulerAngles.y = .pi + (batch.parent?.eulerAngles.y ?? 0)
-      actor.head.eulerAngles.x = -0.24
-      actor.body.eulerAngles.x = 0.17
-      let working = climb > 0.98
-      actor.hammer.isHidden = !working
-      for i in 0...1 {
-        let leg = (i == 0 ? step : -step) * approach
-        actor.legs[i].eulerAngles.x = -0.48 * approach + leg * 0.46
-        actor.knees[i].eulerAngles.x = 0.52 * approach - leg * 0.44
-        if i == 0 || !working {
-          actor.arms[i].eulerAngles.x = -2.05 + leg * 0.57
-        }
-      }
+      roof.pose(actor, at: p, rung: rung, approach: approach)
     }
     guard let purchase, let haul else { return }
     let anchor = batch.convertPosition(block, to: actor.root.parent)

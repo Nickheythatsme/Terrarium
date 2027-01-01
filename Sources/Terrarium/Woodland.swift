@@ -195,6 +195,25 @@ extension Landscape {
       }
       crown(x + 0.14, y + 0.23, z + 0.21, 0.33 + 0.24 * rand(), tint * 1.16)
     }
+    // From the ladder we look across the eastern spur instead of up
+    // the valley. Fold the tree line around the pond down to the water.
+    for side in [-1.0, 1.0] {
+      var last: (Int32, Int32)?
+      for i in 0...40 {
+        let z = -16 + Double(i) * 0.57
+        let x = side * (16.4 + 0.53 * sin(z * 0.71))
+        let h = 1.68 + 0.55 * sin(z * 1.15) + rand() * 0.6
+        let moss = RGB(0.014, 0.045, 0.037)
+        let base = forest.vertex(x - side * 5.25, -0.61, z, moss * 0.49)
+        let crest = forest.vertex(x, h, z, moss)
+        if let (a, b) = last { forest.triangles += [a, b, crest, a, crest, base] }
+        last = (base, crest)
+        let canopy = RGB(0.013, 0.046, 0.053) * Float(0.71 + rand() * 0.43)
+        crown(x, h + 0.17, z, 0.89 + 0.53 * rand(), canopy)
+        crown(x - side * 0.93, h * 0.52, z, 0.66 + 0.39 * rand(), canopy * 0.89)
+        if i % 2 == 0 { fir(x + side * 1.48, z, h + 1.4 + rand() * 2.5, 0.93, canopy) }
+      }
+    }
     let geo = forest.geometry()
     let node = root.add(0, 0, 0, geo)
     node.castsShadow = false

@@ -71,6 +71,12 @@ struct SoundTracker {
       }
     }
     if !fast, let site = world.projects.last, let work = site.installation,
+      site.supplies[work.slot] == "shingles",
+      Shingling.strikes(work, count: Shingling.count(site), from: old.time, to: now)
+    {
+      play(.wood, site.site, 0.29)
+    }
+    if !fast, let site = world.projects.last, let work = site.installation,
       crossed(work.started + 0.27 * work.duration),
       site.supplies[work.slot] == "timber"
     {

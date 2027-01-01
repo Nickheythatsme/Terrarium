@@ -667,10 +667,17 @@ final class App: NSObject, NSApplicationDelegate {
         else if CommandLine.arguments.contains("--workshop") { world.proposal = "Lantern Workshop" }
         else if CommandLine.arguments.contains("--lodge") { world.proposal = "Honeysuckle Lodge" }
         else { world.proposal = "Reed Boathouse" }
-        let wanted = CommandLine.arguments.contains("--tiles") ? (cottage ? 11 : 12)
+        let house = cottage || CommandLine.arguments.contains("--workshop") || CommandLine.arguments.contains("--lodge")
+        let tiles = CommandLine.arguments.contains("--tiles")
+        let moment = CommandLine.arguments.contains("--ascending") ? 0.21
+          : CommandLine.arguments.contains("--descending") ? 0.82 : 0.47
+        let wanted = tiles ? (house ? 11 : 12)
           : CommandLine.arguments.contains("--rafters") ? 7
           : CommandLine.arguments.contains("--all-stages") ? 16 : 4
         var visited = Set<Int>()
+        let allStages = CommandLine.arguments.contains("--all-stages")
+        var tracker = SoundTracker()
+        var taps = 0
         for _ in 0..<18000 {
           world.tick(0.05)
           guard let job = world.projects.first?.installation else { continue }
@@ -680,15 +687,43 @@ final class App: NSObject, NSApplicationDelegate {
             precondition(land.raising?.work == job)
             precondition(land.sites[0].childNode(withName: "Builders yard", recursively: false) != nil)
           }
-          if job.slot + 1 == wanted && f >= 0.47 {
+          if allStages && world.projects[0].supplies[job.slot] == "shingles" {
+            land.draw(world)
+            let site = world.projects[0]
+            let cues = tracker.events(world, following: nil, speed: 1)
+            if cues.contains(where: { $0.cue == .wood && $0.point == site.site }) {
+              taps += 1
+            }
+          }
+          if job.slot + 1 == wanted && f >= moment {
             let data = try! JSONEncoder().encode(world)
-            world = try! JSONDecoder().decode(World.self, from: data)
+            let restored = try! JSONDecoder().decode(World.self, from: data)
+            if tiles {
+              let i = world.people.firstIndex { $0.name == job.worker }!
+              func pose(_ state: World) -> [SIMD3<Float>] {
+                land.draw(state)
+                let actor = land.rigs[i]
+                let hammer = land.sites[0].childNode(withName: "Slater's hammer", recursively: true)!
+                precondition(hammer.isHidden == (moment != 0.47))
+                return (actor.boots + actor.palms + [hammer]).map { $0.simdWorldPosition }
+              }
+              let before = pose(world)
+              let after = pose(restored)
+              for (a, b) in zip(before, after) { precondition(simd_distance(a,b) < 0.001) }
+            }
+            world = restored
             break
           }
         }
+        if allStages && wanted == 16 {
+          precondition(taps == 2 * Shingling.count(world.projects[0]))
+          print("Roof hammer strikes", taps)
+        }
         precondition(visited.count == wanted)
         print("On site", world.projects[0].work, world.time, visited.sorted())
-        if !CommandLine.arguments.contains("--wide") { view.key?("j") }
+        if CommandLine.arguments.contains("--worker"), let job = world.projects.first?.installation {
+          land.following = world.people.firstIndex { $0.name == job.worker }
+        } else if !CommandLine.arguments.contains("--wide") { view.key?("j") }
       } else {
         for _ in 0..<ticks { world.tick(0.1) }
       }

@@ -243,6 +243,16 @@ extension Landscape {
     ] {
       oak(x, z, h, w)
     }
+    // Low oak scrub between the workbench and the wooded spur.
+    let scrubSeed = seed
+    for i in 0..<20 {
+      let z = Double(i) * 0.55 - 7.5
+      let x = 12.2 + rand() * 0.74
+      let height = 0.43 + 0.27 * cos(1.62 * z)
+      fan(P(Float(x), Float(height), Float(z)), 0.69 + 0.32 * rand())
+      if i % 3 == 0 { oak(x + 1.24, z, 1.7 + rand() * 1.1, 1.13) }
+    }
+    seed = scrubSeed
     // The camera boughs must never grow across the waterwheel or landing.
     if plantingSeed != nil { seed = canopySeed }
     framing = true

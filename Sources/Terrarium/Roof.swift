@@ -172,7 +172,7 @@ extension Node {
     let module: Double = style == .clay ? 0.268 : style == .moss ? 0.39 : 0.335
     let count = max(3, Int((width / module).rounded()))
     let size = width / Double(count)
-    let rows = max(3, Int((Double(scale.z) * (style == .clay ? 6 : 5)).rounded()))
+    let rows = Shingling.courses(scale: scale.z, style: style)
     let pitch = 1.72 / Double(rows)
     let seed = width * 13.67 + Double(Int(tint, radix: 16)! % 71)
     for r in 0..<rows {
