@@ -19,6 +19,33 @@ private let lilyStitches = [
 ].map { Array($0) }
 
 extension Node {
+  // Pin a miniature pair across the head rope without covering the stitched petals.
+  private func pairedOars() {
+    let pin = add(0, 0.012, 0.028)
+    pin.name = "Paired oars"
+    let outline = NSBezierPath()
+    outline.move(to: NSPoint(x: -0.006, y: 0.045))
+    outline.line(to: NSPoint(x: -0.014, y: 0.058))
+    outline.line(to: NSPoint(x: -0.016, y: 0.098))
+    outline.line(to: NSPoint(x: 0.016, y: 0.098))
+    outline.line(to: NSPoint(x: 0.014, y: 0.058))
+    outline.line(to: NSPoint(x: 0.006, y: 0.045))
+    outline.close()
+    for side in [-1.0, 1] {
+      let oar = pin.add(0, 0, side * 0.006)
+      oar.eulerAngles.z = side * 0.92
+      let blade = SCNShape(path: outline, extrusionDepth: 0.009)
+      blade.chamferRadius = 0.002
+      oar.add(0, 0, 0, blade, "E3A554")
+      oar.box(0, -0.009, 0, 0.012, 0.125, 0.011, "C68744")
+      oar.box(0, 0.046, 0, 0.017, 0.011, 0.014, "FFE296")
+      oar.ball(0, -0.071, 0, 0.010, 0.007, 0.008, "EDBD72")
+    }
+    let rivet = pin.ball(0, 0, 0.007, 0.017, 0.017, 0.017, "F9CD6F")
+    rivet.geometry?.firstMaterial?.specular.contents = color("FFF0C3")
+    rivet.geometry?.firstMaterial?.lightingModel = .blinn
+  }
+
   func foldedPennant(_ field: String, _ edge: String) {
     for j in 0...2 {
       let fold = box(0, Double(j) * 0.051 - 0.05, 0, 0.32, 0.055, 0.202, j == 1 ? edge : field)
@@ -62,6 +89,7 @@ extension Node {
       let x = span * (Double(index) - 2) / 5
       let cloth = rack.add(x, sag(x), 0)
       cloth.name = flag.maker
+      if flag.returnTrip != nil { cloth.pairedOars() }
       let w = span * 0.168
       let h = w * 1.22
       let fork = flag.passage.turningPoint == "the lily beds"

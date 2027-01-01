@@ -131,6 +131,7 @@ extension World {
     if canSow && person.job == "gardening" { result.append("sowing wildflowers") }
     if canRow(person) {
       result.append("rowing")
+      if let visit = returnVisit(person) { result.append(visit.returnAction) }
       if let trip = lilyOuting { result.append(trip) }
       if let action = companionAction(person) { result.append(action) }
     }
@@ -265,6 +266,7 @@ extension World {
       }
       return true
     }
+    if inviteBack(&p) { return true }
     if startPennant(&p) { return true }
     if canMake(p) && (p.plan == "making a keepsake" || random() < 0.28),
       let name = p.nextRecipient, let other = people.first(where: { $0.name == name })

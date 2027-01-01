@@ -6,6 +6,8 @@ public struct Pennant: Codable, Equatable {
   public let maker, field, edging: String
   public let stitched: Int
   public var raised: Int?
+  public var offeredYear: Int?
+  public var returnTrip: Passage?
   public var story: String {
     let destination = passage.turningPoint
     var text = "On day \(passage.day), \(passage.rower) took \(maker) to \(destination)."
@@ -16,6 +18,10 @@ public struct Pennant: Codable, Equatable {
       text += " \(maker) embroidered the lilies they saw that day."
     }
     if let raised { text += " It went up on day \(raised)." }
+    if let trip = returnTrip {
+      text += " The crossed oars mark day \(trip.day), when \(maker) rowed \(passage.rower) back to the lilies."
+      text += " " + (trip.lilies ?? "No flowers were open when they arrived.")
+    }
     return text
   }
 }

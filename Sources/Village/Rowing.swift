@@ -45,6 +45,7 @@ public struct Crossing: Codable {
   public var accepted: Bool?
   public var askedAt: Double?
   public var reason: String?
+  public var returningFavour: Bool?
   public var companion: String? { accepted == true ? invited : nil }
   public var guestJetty: Point { Point(jetty.x, jetty.z - 0.85) }
   public func passenger(at time: Double) -> Point {

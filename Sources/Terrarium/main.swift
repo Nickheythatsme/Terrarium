@@ -480,9 +480,10 @@ final class App: NSObject, NSApplicationDelegate {
       let lilies = CommandLine.arguments.contains("--lilies")
       let voyage = CommandLine.arguments.contains("--voyage") || companions || lilies
       let pennants = CommandLine.arguments.contains("--pennants")
+      let paired = pennants && CommandLine.arguments.contains("--paired")
       let embroidery = pennants && CommandLine.arguments.contains("--embroidery")
       if voyage || pennants {
-        world = World(seed: embroidery ? 2 : 1)
+        world = World(seed: embroidery || paired ? 2 : 1)
         world.give("blue pigment")
       }
       let boat = !voyage && CommandLine.arguments.contains("--landing")
@@ -642,7 +643,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
         precondition(land.following != nil)
       }
-      if pennants {
+      let pairedSave = URL(fileURLWithPath: ".build/paired-preview.json")
+      if paired && CommandLine.arguments.contains("--resume-paired") {
+        world = try! JSONDecoder().decode(World.self, from: Data(contentsOf: pairedSave))
+        print("Reopened landing", world.time)
+      } else if pennants {
         let stitching = CommandLine.arguments.contains("--stitching")
         let carrying = CommandLine.arguments.contains("--worker")
         let raising = CommandLine.arguments.contains("--raising")
@@ -650,6 +655,14 @@ final class App: NSObject, NSApplicationDelegate {
         for _ in 0..<270000 {
           world.tick(0.1)
           let flags = world.projects.first(where: { $0.isBoathouse })?.pennants ?? []
+          if paired {
+            if flags.contains(where: { $0.returnTrip != nil }) {
+              try! JSONEncoder().encode(world).write(to: pairedSave, options: .atomic)
+              print("Crossed oars", flags.compactMap(\.returnTrip).map(\.story))
+              break
+            }
+            continue
+          }
           if (stitching || carrying || raising) && flags.count + 1 >= wanted {
             if let i = world.people.firstIndex(where: { p in
               if stitching { return p.pennantWork?.phase == .sewing && p.wait < 9 }
@@ -842,16 +855,19 @@ final class App: NSObject, NSApplicationDelegate {
           expected.append(person.name)
         }
         precondition(children == expected)
-        let line = land.sites[i].childNode(withName: "Landing line", recursively: false)!
+        let line = land.sites[i].childNode(withName: "Landing line", recursively: false)
         for flag in flags {
-          let cloth = line.childNode(withName: flag.maker, recursively: false)!
+          let cloth = line!.childNode(withName: flag.maker, recursively: false)!
           let flower = cloth.childNode(withName: "Lily embroidery", recursively: false)
+          let oars = cloth.childNode(withName: "Paired oars", recursively: false)
+          precondition((oars != nil) == (flag.returnTrip != nil))
           precondition((flower != nil) == !flag.passage.lilyColours.isEmpty)
         }
-        if embroidery {
-          precondition(flags.last?.passage.lilyColours == ["ivory", "rose"])
-          let aim = line.convertPosition(SCNVector3(-0.85, -0.25, 0), to: nil)
-          land.camera.position = SCNVector3(aim.x + 0.23, aim.y - 0.15, aim.z + 1.8)
+        if embroidery || paired {
+          if paired { precondition(flags.first?.returnTrip != nil) }
+          else { precondition(flags.last?.passage.lilyColours == ["ivory", "rose"]) }
+          let aim = line!.convertPosition(SCNVector3(paired ? -0.57 : -0.85, -0.20, 0), to: nil)
+          land.camera.position = SCNVector3(aim.x + 0.23, aim.y - 0.15, aim.z + (paired ? 2.55 : 1.8))
           land.camera.look(at: aim)
           land.camera.camera?.fieldOfView = 30
         }

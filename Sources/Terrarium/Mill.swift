@@ -82,14 +82,18 @@ extension Landscape {
     var boards = WheelMesh()
     var nails = PetalMesh()
     let flat = simd_quatf(angle: 0, axis: [0, 1, 0])
-    for i in 0..<31 {
+    // The exposed end has been re-decked with wider oak. Eight replacement
+    // boards span the same length as twelve old ones, starting at z = 3.76.
+    for i in 0..<27 {
       let k = Double(i)
-      let x = -4 + 0.022 * sin(k * 1.81)
-      let z = 0.80 + k * 0.16
-      let width = 1.47 + 0.063 * cos(k * 1.97)
-      let y = 0.06 + 0.004 * sin(k * 2.84)
+      let oak = i >= 19
+      let pitch = oak ? 0.24 : 0.16
+      let x = -4 + 0.032 * sin(k * 1.81)
+      let z = oak ? 3.88 + (k - 19) * pitch : 0.80 + k * pitch
+      let width = (oak ? 1.53 : 1.47) + 0.077 * cos(k * 1.97)
+      let y = 0.06 + 0.006 * sin(k * 2.84)
       boards.board(
-        y, -x, 0.151 + 0.004 * cos(k * 2.28), 0.142, width, woods[(i * 3 + i / 7) % 5],
+        y, -x, pitch - 0.012 + 0.005 * cos(k * 2.28), 0.142, width, woods[(i * 3 + i / 7) % 5],
         lean: 0.042 * sin(k * 1.37), offset: z)
       for side in [-1.0, 1] {
         let pos = SIMD3<Float>(Float(x + side * 0.55), Float(y + 0.071), Float(z + 0.019 * sin(k)))
@@ -101,16 +105,17 @@ extension Landscape {
       .surface: """
       #pragma body
       float3 plank=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz;
-      float row=floor(plank.z*6.25+0.5);
+      float board=24.0+(plank.z-3.76)/(plank.z<3.76 ? 0.16 : 0.24);
+      float row=floor(board);
       float warp=sin(5.1*plank.x+row*17.62)+0.31*sin(plank.x*13.3+row);
       float grain=sin(plank.z*173.0+plank.y*146.0+2.1*warp);
       float wear=0.5+0.5*cos(plank.x*6.8+row*6.11+warp);
-      float seam=abs(plank.z*6.25-row);
-      float edge=1.0-0.48*smoothstep(0.32,0.48,seam);
+      float seam=abs(fract(board)-0.5);
+      float edge=1.0-0.52*smoothstep(0.35,0.48,seam);
       float2 lampOffset=plank.xz-float2(-4.627,5.00);
       float pool=exp(-2.7*dot(lampOffset,lampOffset))*smoothstep(0.013,0.116,plank.y);
       float foot=smoothstep(0.10,0.246,length(lampOffset));
-      float creel=smoothstep(0.106,0.224,length(plank.xz-float2(-4.519,4.54)));
+      float creel=smoothstep(0.116,0.237,length(plank.xz-float2(-4.12,5.16)));
       float tone=(0.86+0.135*grain+0.21*wear)*edge*(0.43+0.57*min(foot,creel));
       _surface.diffuse.rgb*=tone;
       _surface.emission.rgb=_surface.diffuse.rgb*0.069+tone*pool*float3(0.49,0.157,0.033);
@@ -183,20 +188,24 @@ extension Landscape {
     light.attenuationEndDistance = 2.5
     pier.add(-4.627, 0.546, 5.14).light = light
     lamps.append(light)
-    let basket = pier.add(-4.519, 0.135, 4.54)
+    // Keep the creel in front of the walker’s stopping point, clear of
+    // both the lantern silhouette and the reflection of the millrace.
+    let basket = pier.add(-4.12, 0.135, 5.16)
     basket.name = "Fishing creel"
-    basket.eulerAngles.y = 0.47
-    basket.add(0, 0.036, 0, SCNCylinder(radius: 0.118, height: 0.062), "35231B")
+    basket.eulerAngles.y = 0.94
+    basket.add(0, 0.036, 0, SCNCylinder(radius: 0.138, height: 0.062), "35231B")
     for i in 0..<14 {
       let a = Double(i) * Double.pi / 7
-      let slat = basket.box(0.127 * sin(a), 0.126, 0.127 * cos(a), 0.054, 0.25, 0.026, woods[i % 5])
+      let slat = basket.box(0.154 * sin(a), 0.151, 0.154 * cos(a), 0.068, 0.302, 0.027, woods[i % 5])
+      slat.eulerAngles.x = 0.092
       slat.eulerAngles.y = a
     }
-    for h in [0.034, 0.202, 0.25] {
-      basket.add(0, h, 0, binding(0.136, 0.012), h == 0.25 ? "DEB37E" : "4E3930")
+    for h in [0.041, 0.233, 0.302] {
+      basket.add(0, h, 0, binding(0.151 + 0.092 * h, 0.015), h == 0.302 ? "DEB37E" : "4E3930")
     }
-    basket.add(0, 0.246, 0, binding(0.132, 0.011), "815433").eulerAngles
-      .x = 1.47
+    let bail = basket.add(0, 0.278, 0, binding(0.177, 0.012), "B58048")
+    bail.eulerAngles.x = 1.47
+    bail.scale.z = 1.22
     // A coiled mooring line tucked against the mill side of the walk.
     for i in 0..<5 {
       let k = Double(i)

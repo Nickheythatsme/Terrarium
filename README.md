@@ -145,6 +145,10 @@ Use `swift run Terrarium --preview --chat` and `swift run Terrarium --preview --
 
 A passenger who remembers a shared voyage can stitch a pennant at the green, take the folded cloth over the bridge and rig it at the boathouse. Each passenger gets one place on the line. The field matches their coat and the border matches the rower's. A forked tail marks the lily beds and a point marks the mill pool. When the pair saw open flowers, the guest embroiders their ivory or rose petals into the cloth. Click a pennant to read about the trip, the invitation and any saved pigment on the hull. These stories survive after the voyage falls out of the recent log.
 
+In a later year, a passenger who learned to row may invite their original rower back when the lilies reopen. They can ask once each year until the pair makes it back together. The guest can turn them down. A pair of crossed oars above the original pennant records a completed return, whether or not the flowers were still open.
+
+Run `swift run Terrarium --preview --pennants --paired` to watch for the first return in a village given blue pigment. This writes a separate preview save to `.build/paired-preview.json`. Repeat with `--resume-paired` to inspect the same landing in a fresh process.
+
 Run `swift run Terrarium --preview --pennants` for a seeded village given blue pigment and no building suggestion. Add `--stitching`, `--worker` or `--raising` to see the three stages. Use `--embroidery` for a close view of a second village where Alden remembers the flowers. Use `--collection` to wait for three passengers' pennants, with `--wide` for the view from across the pond.
 
 ### Roof construction

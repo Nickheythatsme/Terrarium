@@ -406,9 +406,10 @@ final class Landscape {
       let rigger =
         b.isBoathouse ? world.people.first(where: { $0.pennantWork?.phase == .rigging }) : nil
       let flags = (b.pennants?.count ?? 0) * 2 + (rigger == nil ? 0 : 1)
+      let tokens = b.pennants?.reduce(0) { $0 + ($1.returnTrip == nil ? 0 : 1) } ?? 0
       let detail = b.changes?.count ?? 0
       let signature =
-        flags * 16384 + 1024 * (b.addition.map { $0.loads.count + 1 } ?? 0) + b.pieces + detail + 32
+        tokens * 1048576 + flags * 16384 + 1024 * (b.addition.map { $0.loads.count + 1 } ?? 0) + b.pieces + detail + 32
         * (b.deliveries?.count ?? 0)
       if stages[i] != signature {
         sites[i].childNodes.forEach { $0.removeFromParentNode() }

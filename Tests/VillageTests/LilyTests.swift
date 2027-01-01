@@ -8,7 +8,8 @@ func testLilies() throws {
     precondition(bed.growth(at: 3700) == 0 && bed.flower(at: 3700) == 0)
     precondition(bed.growth(at: 200) == bed.growth(at: 5000))
   }
-  let old = #"{"rower":"Kit","day":6,"turningPoint":"the lily beds","weather":"Clear","lilies":"The rose water lilies were open by the skiff."}"#
+  let old =
+    #"{"rower":"Kit","day":6,"turningPoint":"the lily beds","weather":"Clear","lilies":"The rose water lilies were open by the skiff."}"#
   let saved = try JSONDecoder().decode(Passage.self, from: Data(old.utf8))
   precondition(saved.lilyColours == ["rose"])
   var town = World(seed: 1)
@@ -61,4 +62,54 @@ func testLilies() throws {
   }
   precondition(sawFlowers && passedBuds && choseRoute)
   print("Skiff log distinguishes buds from open water lilies")
+}
+
+func testReturnTrip() throws {
+  var town = World(seed: 2)
+  town.give("blue pigment")
+  var refused = false
+  var resumed = false
+  func bram(_ w: World) -> Pennant? {
+    w.projects.first(where: { $0.isBoathouse })?.pennants?.first(where: { $0.maker == "Bram" })
+  }
+  for _ in 0..<150000 {
+    let prior = town
+    town.tick(0.1)
+    if let trip = town.crossing, trip.returningFavour == true, trip.rower == "Bram" {
+      if !refused && trip.invited != nil && trip.accepted == nil {
+        let flag = bram(town)!
+        let rower = prior.people.first { $0.name == flag.maker }!
+        precondition(prior.options(for: rower).contains(flag.returnAction))
+        precondition(flag.passage.rower == trip.invited && flag.returnTrip == nil)
+        precondition(flag.passage.lilies == nil && flag.offeredYear == town.year)
+        var declined = town
+        let guest = declined.people.firstIndex { $0.name == trip.invited }!
+        declined.people[guest].plan = "resting"
+        declined.people[guest].position = declined.people[guest].destination
+        declined.people[guest].route = nil
+        declined.people[guest].wait = 0
+        declined.tick(0.1)
+        precondition(declined.crossing?.invited == nil)
+        for _ in 0..<1000 { declined.tick(0.1) }
+        precondition(bram(declined)?.returnTrip == nil)
+        refused = true
+      }
+      if !resumed, trip.launch != nil && trip.companion != nil {
+        town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+        precondition(town.crossing?.returningFavour == true && bram(town)?.returnTrip == nil)
+        resumed = true
+      }
+    }
+    if prior.crossing != nil, town.crossing == nil, let flag = bram(town),
+      let back = flag.returnTrip
+    {
+      precondition(refused && resumed && back.rower == "Bram" && back.guest == "Kit")
+      precondition(back.lilyColours == ["ivory", "rose"] && flag.passage.lilies == nil)
+      let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+      precondition(bram(saved) == flag && flag.story.contains("crossed oars"))
+      print("Return voyage", flag.story)
+      return
+    }
+  }
+  preconditionFailure("No return voyage")
 }

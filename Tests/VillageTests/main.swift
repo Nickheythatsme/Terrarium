@@ -3,6 +3,7 @@ import Village
 
 try testBench()
 try testLilies()
+try testReturnTrip()
 func testCoppice() throws {
   var town = World(seed: 71)
   town.coppice = Coppice()
@@ -880,6 +881,23 @@ func testPennants() throws {
         precondition(
           restored.trip == task.trip && restored.phase == task.phase && restored.cloth == task.cloth
         )
+      }
+    }
+    if let flags = house.pennants {
+      for i in completed.indices where flags[i] != completed[i] {
+        // Only an actual invitation or a completed crossing can alter an existing flag.
+        if flags[i].offeredYear != completed[i].offeredYear {
+          precondition(town.crossing?.returningFavour == true && town.crossing?.rower == flags[i].maker)
+          precondition(town.crossing?.invited == flags[i].passage.rower && flags[i].offeredYear == town.year)
+          completed[i].offeredYear = town.year
+        }
+        if let back = flags[i].returnTrip, completed[i].returnTrip == nil {
+          precondition(trip?.returningFavour == true && trip?.companion == back.guest)
+          precondition(town.crossing == nil && back == trips.last && back.rower == flags[i].maker)
+          precondition(back.guest == flags[i].passage.rower && back.turningPoint == "the lily beds")
+          completed[i].returnTrip = back
+        }
+        precondition(flags[i] == completed[i])
       }
     }
     if let flags = house.pennants, flags.count > completed.count {
