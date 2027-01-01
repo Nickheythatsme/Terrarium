@@ -123,3 +123,7 @@ Always inspect `--fishing --rise` as well as the wide shot. The simulated dorsal
 ### A protected bank
 
 When the gardeners win the last vote, keep the bridge opening and its reflection clear. Break up the far waterline with uneven groups of cattails, pale seed heads and low stones. Reserve violet and gold for irises planted by a resident. Blades and stems rise from the waterline before the flowers open. Check the bare bank, carried roots, new shoots, bloom and winter from L, then judge the silhouette from the pond. The illustrated history should show the same stage as the live bank.
+
+### A contested landing
+
+Compare `--preview --bank-vote --cuttings` with `--preview --bank-vote`. The carrier's bundle should stand clear of the bridge parapet, with live shoots above the coil. The same cuttings go into two oak boxes at the slip. Keep the blue hull, windows and planters visually separate. Check `--preview --reeds` alongside it for the other outcome. Broken glints should follow rock and root edges without outlining the entire shore.

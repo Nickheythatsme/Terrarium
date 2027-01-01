@@ -48,6 +48,7 @@ public struct Person: Codable {
 }
 public struct Project: Codable {
   public var firstSkim, lastSkim: LeafRun?
+  public internal(set) var bankDebate: BankDebate?
   public var netPact: NetPact?
   public var loftGlass: LoftGlass?
   public var mallards: MallardEncounter?
@@ -206,7 +207,12 @@ public struct World: Codable {
       Design(eaves: owner.name == "Kit" ? .lanterns : .carved, roof: .clay, span: .generous),
       Design(eaves: owner.name == "Rose" ? .flowering : .lanterns, roof: .clay, span: .generous),
     ]
-    let design = (proposal == title ? proposedDesign : nil) ?? defaults[index]
+    let debate = title == "Reed Boathouse" ? bankPetition.map {
+      BankDebate(petition: $0, local: proposal == nil, trim: proposal == title ? proposedDesign?.eaves : nil)
+    } : nil
+    let design = debate?.paintDecisive == true
+      ? Design(eaves: .flowering, roof: .slate, span: .compact)
+      : (proposal == title ? proposedDesign : nil) ?? defaults[index]
     var pact: NetPact?
     if title == "Reed Boathouse" {
       pact = pendingNet
@@ -229,13 +235,20 @@ public struct World: Codable {
     let front = index == 0 ? nil : FrontPlan(owner: owner, record: record, design: design, people: people)
     projects.append(
       Project(
-        netPact: pact, name: title,
+        bankDebate: debate, netPact: pact, name: title,
         reason: reason,
         roof: color, site: site, commission: record,
         flowerRope: title == "Reed Boathouse" && design.eaves == .flowering ? true : nil,
         design: design,
         hearth: front.map { Hearth(title, record, design, $0) }, frontPlan: front,
         width: width))
+    if let debate {
+      for i in people.indices where debate.petition.gardeners.contains(people[i].name) {
+        people[i].remember(debate.flowerBoxes
+          ? "We lost the reed bed, but the builders made room for our cuttings above the slip."
+          : "We asked for reeds beside the bridge. The council chose a landing for the fishing boats.")
+      }
+    }
     if let patron = people.firstIndex(where: { $0.name == record.sponsor }) {
       people[patron].remember(
         "The council chose " + title + " after " + String(record.sessions) + " of my "

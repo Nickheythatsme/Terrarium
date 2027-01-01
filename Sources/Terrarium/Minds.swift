@@ -13,11 +13,35 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   let lights = person == nil && !village.lightAgenda.isEmpty
   let harvest = person == nil && !village.harvestAgenda.isEmpty
   let brief = person.flatMap { p in village.petition.flatMap { $0.author == p.name ? $0 : nil } }
-  let choices =
+  var choices =
     brief?.choices.map(\.rawValue)
     ?? (lights ? village.lightAgenda : harvest
       ? village.harvestAgenda : (person.map { village.options(for: $0) } ?? village.councilOptions))
   guard !choices.isEmpty else { return nil }
+  func field(_ name: String, _ options: [String]) -> DynamicGenerationSchema.Property {
+    .init(name: name, schema: .init(name: name.capitalized, anyOf: options))
+  }
+  // Settle the future of the bank before asking for any building details.
+  if person == nil, !lights, !harvest, let bank = village.bankPetition {
+    let ballot = try GenerationSchema(
+      root: .init(name: "EastBank", properties: [field("petitioners", ["gardeners", "anglers"])]), dependencies: [])
+    let question = """
+      You are the Millpond council. Award the last stretch of shore to one pair of neighbours. Both groups will keep their current gardens and fishing pier.
+      Gardeners \(bank.gardeners.joined(separator: " and ")) seek a reed bed for irises. They gardened \(bank.gardenVisits) times, with \(bank.gardenTies) shared moments between friends. Gift commitment: \(bank.seeds.map { "sown " + $0.label } ?? "none").
+      Anglers \(bank.anglers.joined(separator: " and ")) seek a boathouse for a skiff. They fished \(bank.casts) times, with \(bank.fishingTies) shared moments between friends. Gift commitment: \(bank.pigment.map { "saved " + $0.label + " for the skiff" } ?? "none").
+      Give special weight to a group that has already made a commitment with a visitor's gift. Also weigh their friendship. Choose the group whose plan you support.
+      """
+    let vote = try await LanguageModelSession().respond(to: question, schema: ballot).content
+    let result: String
+    switch try vote.value(String.self, forProperty: "petitioners") {
+    case "gardeners": result = ReedReserve.action
+    case "anglers": result = "Reed Boathouse"
+    default: return nil
+    }
+    guard choices.contains(result) else { return nil }
+    if result == ReedReserve.action { return Choice(resident: nil, action: result, design: nil) }
+    choices = [result]
+  }
   let context: String
   if let p = person, let brief {
     context = """
@@ -79,12 +103,12 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.people.map{"\($0.name): \($0.job), likes \($0.love), prefers \($0.taste), friends \($0.friends)"}.joined(separator:"\n"))
       Here is what residents actually did. Prefer meeting a demonstrated need.
       \(village.available.map { $0+" — "+village.evidence($0) }.joined(separator:"\n"))
-      \(village.bankPetition.map { $0.evidence + " You can protect the east bank permanently instead of building a boathouse. This preserves the shallows and gives up the skiff. Ignore building details if protecting the bank." } ?? "")
+      \(village.bankPetition.map { "The council chose the boathouse. " + $0.gardeners.joined(separator: " and ") + " wanted irises. Flowering trim could keep some of their planting by the water." } ?? "")
       Gift available: \(village.inventory). Suggestion: \(village.proposal ?? "none").
       """
   }
   let chooseDoor = brief == nil && person == nil && !harvest && !lights
-    && choices.contains { $0 != "Reed Boathouse" && $0 != ReedReserve.action }
+    && choices.contains { $0 != "Reed Boathouse" }
   let request = """
     \(context)
     \(chooseDoor ? "Choose a door to suit the residents. A stable door opens halfway to pass produce, a round arch welcomes guests, and panelled doors show off the joiner’s craft. Choose a chimney too. A beehive pot keeps out birds, a cowl shields against rain, and twin pots need a generous footprint for two fires. The boathouse has its own slip and no chimney." : "")
@@ -94,9 +118,6 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
     Village events: \(village.journal.suffix(5)).
     \(brief != nil ? "Choose an upstairs room, its trim, roof and footprint." : lights ? "Choose a lantern theme." : harvest ? "Choose a harvest gathering." : person==nil ? "Choose a project and a design that suits its users." : "Choose your next activity.")
     """
-  func field(_ name: String, _ options: [String]) -> DynamicGenerationSchema.Property {
-    .init(name: name, schema: .init(name: name.capitalized, anyOf: options))
-  }
   var fields = [field("action", choices)]
   if brief != nil || (person == nil && !harvest && !lights) {
     fields.append(field("trim", ["carved", "flowering", "lanterns"]))
@@ -112,7 +133,6 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   let output = try await LanguageModelSession().respond(to: request, schema: schema).content
   let action = try output.value(String.self, forProperty: "action")
   guard choices.contains(action) else { return nil }
-  if action == ReedReserve.action { return Choice(resident: nil, action: action, design: nil) }
   var design: Design?
   if brief != nil || (person == nil && !harvest && !lights) {
     design = Design(
@@ -215,7 +235,7 @@ extension App {
           world.chooseOccasion(choice.action)
         } else if world.councilOptions.contains(choice.action),
           world.nextCouncil == snapshot.nextCouncil,
-          snapshot.bankPetition?.seeds == world.bankPetition?.seeds,
+          snapshot.bankPetition == world.bankPetition,
           snapshot.waitingParcels == world.waitingParcels,
           snapshot.pendingNet == world.pendingNet,
           snapshot.proposal == world.proposal, world.projects.count == snapshot.projects.count

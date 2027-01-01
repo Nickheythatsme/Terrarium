@@ -98,6 +98,14 @@ final class ReedHaven {
       }
     }
 
+    // Low sedges fill the gaps behind the shelf. Keep the path behind them open.
+    for (x, z) in [(7.57, 1.33), (7.91, 1.26), (8.17, 1.28), (8.50, 1.32), (9.05, 1.45)] {
+      for i in 0..<18 {
+        let a = unit() * 6.28
+        blades[i % 3].blade(x + 0.13 * cos(a), -0.09, z + 0.09 * sin(a),
+          a, 0.17 + 0.21 * unit(), 0.009 + 0.012 * unit(), i % 4 == 0)
+      }
+    }
     for (batch, tint) in zip(blades, ["496C44", "8EA649", "ADAF57"]) {
       let geometry = batch.geometry(tint)
       wind.append(geometry.firstMaterial!)
@@ -117,6 +125,14 @@ final class ReedHaven {
         float3 p = _geometry.position.xyz;
         float h = max(0.0, p.y + 0.23);
         _geometry.position.x += 0.034*h*h*sin(1.31*breeze + p.x*1.6 + p.z*0.64);
+        """,
+        .surface: """
+        #pragma body
+        float3 p = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
+        float openSky = smoothstep(-0.23, 0.18, p.y);
+        float grain = sin(132.0*p.y + 3.1*sin(93.0*p.x)) * sin(174.0*p.z + 35.0*p.x);
+        _surface.diffuse.rgb *= (0.42 + 0.58*openSky) * (1.0 + 0.16*grain);
+        _surface.emission.rgb *= openSky;
         """
       ]
       wind.append(mat)
@@ -132,7 +148,60 @@ final class ReedHaven {
     plant(iris, falls, "9680E3")
     plant(iris, standards, "E9DEFF")
     plant(iris, gold, "FFB632")
+    shallows(line)
     root.enumerateChildNodes { node, _ in node.castsShadow = false }
+  }
+
+  // One batch of shallow-water marks for the actual rocks and two exposed
+  // root fans. Distance in the local UVs follows each footprint. The reflected
+  // camera skips the layer, just as it skips the surface of the pond.
+  private func shallows(_ line: Waterline) {
+    var vertices = [SCNVector3](), uv = [CGPoint](), indices = [Int32]()
+    func pool(_ x: Double, _ z: Double, _ radius: Double) {
+      let start = Int32(vertices.count)
+      for v in [-2.0, 2.0] {
+        for u in [-2.0, 2.0] {
+          vertices.append(SCNVector3(x + radius * u, -0.226, z + 0.85 * radius * v))
+          uv.append(CGPoint(x: u, y: v))
+        }
+      }
+      indices += [start, start + 2, start + 1, start + 1, start + 2, start + 3]
+    }
+    for stone in line.rocks {
+      pool(Double(stone.center.x), Double(stone.center.z), Double(stone.radius))
+    }
+    pool(7.73, 1.96, 0.15)
+    pool(8.81, 1.97, 0.15)
+    let surface = SCNGeometry(
+      sources: [.init(vertices: vertices), .init(textureCoordinates: uv)],
+      elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+    let layer = root.add(0, 0, 0, surface, "FFFFFF")
+    layer.categoryBitMask = 2
+    layer.renderingOrder = 1
+    let mat = surface.firstMaterial!
+    mat.lightingModel = .constant
+    mat.blendMode = .alpha
+    mat.writesToDepthBuffer = false
+    mat.shaderModifiers = [
+      .fragment: """
+      #pragma arguments
+      float breeze;
+      #pragma transparent
+      #pragma body
+      float2 p = (scn_frame.inverseViewTransform * float4(_surface.position,1.0)).xz;
+      float d = length(_surface.diffuseTexcoord);
+      float w = max(0.024, fwidth(d));
+      float drift = sin(20.0*p.x + 8.0*p.y + breeze*1.3) + 0.46*sin(41.0*p.y - breeze*2.2);
+      float r = d + 0.055*drift;
+      float shade = 0.51*(1.0-smoothstep(0.68, 1.75, r));
+      float wave = abs(r - 1.18 - 0.09*sin(6.0*p.x-breeze*1.6));
+      float rim = 1.0-smoothstep(0.0, 0.04+w, wave);
+      float sparkle = rim*smoothstep(-0.34, 0.98, drift)*(1.0-smoothstep(0.06,0.29,w));
+      float alpha = shade + 0.22*sparkle;
+      _output.color = float4(float3(0.008,0.023,0.025)*shade + float3(0.10,0.15,0.15)*sparkle,alpha);
+      """
+    ]
+    wind.append(mat)
   }
 
   func update(time: Double, growth: Double, spread: Double, frost: Double) {

@@ -25,6 +25,10 @@ Protection lasts for the life of that village. The old pier stays open for fishi
 
 Try `swift run Terrarium --preview --reeds`. Add `--roots`, `--sprouting` or `--dormant` to catch another stage. Add `--wildflowers --seed 4 --story` to read the record of a planted gift.
 
+When the anglers win a contested bank, the **T** book keeps both plans. The on-device model first chooses between the two groups. If it chooses the anglers, it then designs their boathouse and can give the gardeners flower boxes. The local council promises the boxes when leftover pigment tips a close vote. The book only credits paint with changing the outcome when the same local vote would have protected the bank without it.
+
+Try `swift run Terrarium --preview --bank-vote` for a village that received a single tin of pigment and no building suggestion. Add `--cuttings` to follow the delivery across the bridge or `--story` to read the vote after reopening. The boxes wait for the actual delivery before they bloom.
+
 ### The skiff
 
 Once the skiff is launched, press **X** to follow the bow. Drag or zoom to see the lantern and the brass leaves. Press X again or Esc to return to the pond. Click the skiff to read its logbook, including the current outing, the last completed trip and the origin of the boards. Press I to close it.

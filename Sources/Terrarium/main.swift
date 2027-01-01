@@ -1638,6 +1638,7 @@ final class App: NSObject, NSApplicationDelegate {
       let hearthCard = CommandLine.arguments.contains("--hearth-card")
       if hearthCard || CommandLine.arguments.contains("--hearth") { previewHearth() }
       if CommandLine.arguments.contains("--reeds") { previewReeds() }
+      if CommandLine.arguments.contains("--bank-vote") { previewBankVote() }
       let netCard = CommandLine.arguments.contains("--net-card")
       if netCard || CommandLine.arguments.contains("--net-pact") || CommandLine.arguments.contains("--skim") { previewNet() }
       let lintel = CommandLine.arguments.contains("--lintel")

@@ -26,8 +26,14 @@ func testReedReserve() throws {
   // The council may choose either outcome from precisely the same evidence.
   var built = town
   built.proposal = "Reed Boathouse"
-  advance(&built) { $0.projects.count == 4 }
+  var ballot = built.bankPetition
+  advance(&built) { state in
+    if let evidence = state.bankPetition { ballot = evidence }
+    return state.projects.count == 4
+  }
   precondition(built.projects.last?.isBoathouse == true && built.reedReserve == nil)
+  precondition(built.projects.last?.bankDebate?.petition == ballot)
+  precondition(built.projects.last?.bankDebate?.paintDecisive == false)
   var voted = town
   voted.proposal = ReedReserve.action
   advance(&voted) { $0.reedReserve != nil }
@@ -61,9 +67,42 @@ func testReedReserve() throws {
   // Paint offered before the vote changes this village's future.
   var painted = World(seed: 1)
   painted.give("blue pigment")
+  advance(&painted) { $0.bankPetition != nil }
+  var twice = painted
+  twice.give("blue pigment")
+  precondition(twice.bankPetition != nil && twice.bankPetition?.pigment == nil)
+  var flowering = painted
+  flowering.proposal = "Reed Boathouse"
+  flowering.proposedDesign = Design(eaves: .flowering, roof: .clay, span: .generous)
+  advance(&flowering) { $0.projects.count == 4 }
+  precondition(flowering.projects.last?.bankDebate?.paintDecisive == false)
+  precondition(flowering.projects.last?.bankDebate?.flowerBoxes == true)
+  precondition(flowering.projects.last?.design?.span == .generous)
+  var directed = painted
+  directed.proposal = "Reed Boathouse"
+  directed.proposedDesign = Design(eaves: .carved, roof: .clay, span: .generous)
+  advance(&directed) { $0.projects.count == 4 }
+  precondition(directed.projects.last?.bankDebate?.paintDecisive == false)
+  precondition(directed.projects.last?.design?.eaves == .carved)
   advance(&painted) { $0.projects.count == 4 }
   precondition(painted.projects.last?.isBoathouse == true && painted.reedReserve == nil)
   precondition(painted.projects.last?.commission?.savedPaint?.serial == 1)
+
+  let debate = painted.projects.last!.bankDebate!
+  precondition(debate.paintDecisive && debate.flowerBoxes)
+  precondition(debate.petition.pigment == painted.projects.last?.commission?.savedPaint)
+  precondition(painted.projects.last!.history.contains(debate.story))
+  precondition(painted.landingStory.filter { $0.text == debate.story }.count == 1)
+  precondition(!painted.landingStory.contains { $0.title == "A garden above the slip" })
+  painted = try reopen(painted)
+  advance(&painted) { $0.projects.last?.completed != nil }
+  let delivery = painted.projects.last!.deliveries!.first { $0.slot == 14 }!
+  precondition(delivery.material == "rope and cuttings" && delivery.installedAt != nil)
+  let gardenStory = painted.landingStory.first { $0.title == "A garden above the slip" }!
+  precondition(gardenStory.text.contains(delivery.worker) && gardenStory.text.contains(delivery.installedBy!))
+  painted.give("wildflower seeds")
+  painted = try reopen(painted)
+  precondition(painted.projects.last?.bankDebate == debate)
 
   // The growers' evidence must trace to a real planting, including the parcel.
   var garden = World(seed: 15)

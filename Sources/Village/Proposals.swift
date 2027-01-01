@@ -44,6 +44,7 @@ extension Project {
   }
   public var history: String {
     var lines = [name, work, reason]
+    if let bankDebate { lines.append(bankDebate.story) }
     if let netStory { lines.append(netStory) }
     if let rose { lines.append(rose.story) }
     if let hearthStory { lines.append(hearthStory) }

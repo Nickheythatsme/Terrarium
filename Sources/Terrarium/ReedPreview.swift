@@ -61,3 +61,36 @@ extension App {
     preconditionFailure("No protected bank in this village")
   }
 }
+
+extension App {
+  func previewBankVote() {
+    let carrying = CommandLine.arguments.contains("--cuttings")
+    world = World(seed: 1)
+    world.give("blue pigment")
+    for _ in 0..<36000 {
+      world.tick(0.1)
+      guard let site = world.projects.last, let debate = site.bankDebate else { continue }
+      precondition(debate.paintDecisive && site.isBoathouse && site.design?.eaves == .flowering)
+      if carrying {
+        guard let i = world.people.firstIndex(where: {
+          $0.load == "rope and cuttings" && $0.carrying && abs($0.position.x - Bridge.centre) < 0.05
+        }) else { continue }
+        land.following = i
+        land.draw(world)
+        precondition(land.rigs[i].load.childNode(withName: "Rooted cuttings", recursively: true) != nil)
+      } else {
+        guard site.completed != nil else { continue }
+        world = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        world.resumeVisit()
+        precondition(world.landingStory.contains { $0.text == debate.story })
+        view.key?("l")
+        land.draw(world)
+        let blooms = land.sites[3].childNode(withName: "Eave blossoms", recursively: true)
+        precondition(blooms != nil && blooms?.isHidden == false)
+      }
+      print(world.time, debate.story)
+      return
+    }
+    preconditionFailure("No gardener compromise at the landing")
+  }
+}

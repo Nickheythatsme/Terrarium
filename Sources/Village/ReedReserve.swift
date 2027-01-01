@@ -24,10 +24,15 @@ public struct ReedReserve: Codable, Equatable {
     if let pigment { text += " The builders have some of your \(pigment.label) for a skiff." }
     return text
   }
+  private var gardenSupport: Int { gardenTies + (seeds == nil ? 0 : 4) }
   var favoured: Bool {
     // A planted bed demonstrates care. Saved boat paint offsets that
     // advantage. A bare majority cannot close the shore to construction.
-    gardenTies + (seeds == nil ? 0 : 4) >= fishingTies + 4 + (pigment == nil ? 0 : 4)
+    gardenSupport >= fishingTies + 4 + (pigment == nil ? 0 : 4)
+  }
+  // Compare both results with identical evidence, changing only the paint.
+  var paintSwingsVote: Bool {
+    pigment != nil && !favoured && gardenSupport >= fishingTies + 4
   }
   public var decision: String {
     evidence + " The council kept the shallows free of pilings. The old fishing pier will stay in use."
@@ -51,7 +56,10 @@ extension World {
       gardeners.allSatisfy({ ($0.outings?["gardening"] ?? 0) > 0 }),
       let ties = gardeners[0].friends[gardeners[1].name], ties > 0 else { return nil }
     let bed = meadow?.beds.first { $0.seeds != nil && $0.gardener != nil }
-    let paint = projects.compactMap { $0.commission?.parcel }.first { $0.item == "blue pigment" }
+    // A fresh tin goes on the new roof. In that case the commission
+    // does not assign an earlier roof's leftovers to the hull.
+    let paint = waitingParcels.contains { $0.item == "blue pigment" } ? nil
+      : projects.compactMap { $0.commission?.parcel }.first { $0.item == "blue pigment" }
     return ReedReserve(day: day, gardeners: gardeners.map(\.name), anglers: anglers.map(\.name),
       gardenVisits: gardeners.reduce(0) { $0 + ($1.outings?["gardening"] ?? 0) },
       casts: anglers.reduce(0) { $0 + ($1.outings?["fishing"] ?? 0) },
@@ -124,5 +132,32 @@ extension World {
     reedReserve?.flowered = now
     record("Pond", "Water irises", "The irises \(planter) planted have opened beside the bridge.", [planter])
     log("The first irises opened among the reeds.")
+  }
+}
+
+/// Keep the losing petition with the building. Only the deterministic
+/// council can tell whether removing one parcel would change its choice.
+public struct BankDebate: Codable, Equatable {
+  public let petition: ReedReserve
+  public let paintDecisive: Bool
+  public let flowerBoxes: Bool
+
+  init(petition: ReedReserve, local: Bool, trim: Design.Eaves?) {
+    self.petition = petition
+    paintDecisive = local && petition.paintSwingsVote
+    flowerBoxes = paintDecisive || trim == .flowering
+  }
+
+  public var story: String {
+    var text = "\(petition.gardeners.joined(separator: " and ")) asked to keep the shallows for reeds."
+    if let seeds = petition.seeds, let sower = petition.sower, let variety = petition.variety {
+      text += " \(sower) had already grown \(variety) from your \(seeds.label)."
+    }
+    text += " The council chose a sheltered landing for \(petition.anglers.joined(separator: " and "))."
+    if paintDecisive, let paint = petition.pigment {
+      text += " The little bit left from your \(paint.label) tipped the vote. Without it the bank would have stayed wild."
+    }
+    if flowerBoxes { text += " The builders promised the gardeners two oak boxes above the slip." }
+    return text
   }
 }

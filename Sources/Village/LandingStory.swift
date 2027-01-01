@@ -26,6 +26,9 @@ extension World {
       chapters.append(LandingChapter(day: day, title: title, text: text))
     }
 
+    if let vote = site.bankDebate {
+      add(vote.petition.day, "Two plans for the bank", vote.story)
+    }
     if let pact = site.netPact {
       add(pact.day, "Two voices at the pier", pact.exchange)
       if let plan = site.commission, pact.displaced != nil || !pact.deferred.isEmpty {
