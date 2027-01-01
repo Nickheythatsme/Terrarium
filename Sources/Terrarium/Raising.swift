@@ -27,7 +27,9 @@ final class Raising {
     if landing {
       batch.boatHouse(project, assembling: true)
     } else {
-      batch.house(project.width, project.roof, stage, style: project.design?.roof, assembling: true)
+      batch.house(
+        project.width, project.roof, stage, style: project.design?.roof,
+        craft: project.design?.eaves, assembling: true)
     }
     for node in batch.childNodes {
       parts.append((node, node.position))
@@ -88,12 +90,13 @@ final class Raising {
     for _ in 0..<min(2, parts.count) { slings.append(rope()) }
   }
 
-  func pose(_ actor: Villager, time: Double) {
+  func pose(_ actor: Villager, time: Double, precipitation: Double) {
     let p = work.progress(at: time)
     func ease(_ start: Double, _ span: Double) -> Double { Ground.fade((p - start) / span) }
     let f = ease(0, 0.88)
     for (i, pair) in parts.enumerated() {
       let (node, goal) = pair
+      if let window = node as? Casement { window.respond(to: precipitation) }
       let order = Double(i) / Double(max(1, parts.count - 1))
       if posts {
         // Hinge around the mortise. Paired landing uprights lie along the

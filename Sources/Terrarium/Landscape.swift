@@ -48,8 +48,9 @@ extension Node {
     n.scale = SCNVector3(w, h, d)
     return n
   }
-  func house(_ w: Double, _ roof: String, _ step: Int = 16, style: Design.Roof? = nil,
-    assembling: Bool = false
+  func house(
+    _ w: Double, _ roof: String, _ step: Int = 16, style: Design.Roof? = nil,
+    craft: Design.Eaves? = nil, assembling: Bool = false
   ) {
     // The moving batch and the fixed frame share one architectural grammar.
     func includes(_ stage: Int) -> Bool { assembling ? step == stage : step >= stage }
@@ -58,7 +59,10 @@ extension Node {
       for a in [-1.0, 1] { box(a * w / 2, 0.2, 0.9, 0.06, 0.4, 0.06, wood) }
       return
     }
-    if includes(1) { box(0, 0.1, 0, w + 0.12, 0.25, 2, "817571") }
+    if includes(1) {
+      box(0, 0.1, 0, w + 0.12, 0.25, 2, "817571")
+      footings(width: w, roof: roof)
+    }
     for (i, x) in [-w / 2, 0, w / 2].enumerated() where step > i + 1 {
       if includes(i + 2) {
         for z in [-0.9, 0.9] { box(x, 0.95, z, 0.13, 1.7, 0.13, wood) }
@@ -70,14 +74,13 @@ extension Node {
       for z in [-0.91, 0.91] { box(0, 1.75, z, w + 0.14, 0.14, 0.14, wood) }
     }
     for a in [-1.0, 1] {
-      if includes(7) { box(a * w / 2, 0.94, 0, 0.08, 1.5, 1.8, "EAC698") }
-      if includes(8) { box(a * w / 4, 0.94, 0, w / 2 - 0.09, 1.5, 1.77, "F4D6A2") }
-      if includes(9) {
-        for k in 0..<10 {
-          let t = Double(k) / 10
-          box(a * w / 2, 1.8 + t, 0, 0.11, 0.11, 1.88 * (1 - t), "D6B48E")
-        }
+      if includes(7) {
+        let plaster = box(a * w / 2, 0.94, 0, 0.08, 1.5, 1.8, "EAC698")
+        plaster.geometry?.firstMaterial?.limewash()
+        plaster.geometry?.firstMaterial?.emission.contents = color("554032")
+        shadeEndWall(plaster, glazed: step >= 14)
       }
+      if includes(8) { box(a * w / 4, 0.94, 0, w / 2 - 0.09, 1.5, 1.77, "F4D6A2") }
       if includes(a < 0 ? 10 : 11) {
         let side = add(0, 2.23, a * 0.56)
         side.eulerAngles.x = 0.78
@@ -91,6 +94,7 @@ extension Node {
         side.tiles(width: w + 0.61, tint: roof, style: style, courses: assembling)
       }
     }
+    if includes(9) { gableEnds(width: w, roof: roof) }
     if includes(11) { ridge(w + 0.64, 2.894, roof) }
     if includes(12) { chimney(-w * 0.29) }
     if includes(13) {
@@ -98,6 +102,12 @@ extension Node {
       ball(-0.35, 0.8, 1, 0.05, 0.05, 0.05, "FFD487")
     }
     if includes(14) {
+      for side in [-1.0, 1] {
+        let window = Casement(roof: roof, craft: craft, side: side)
+        window.eulerAngles.y = side * .pi / 2
+        window.position = SCNVector3(side * (w / 2 + 0.04), 1.054, 0)
+        addChildNode(window)
+      }
       box(0.62, 1.05, 0.94, 0.82, 0.86, 0.09, wood)
       for a in [-0.17, 0.17] {
         for b in [-0.17, 0.17] { box(0.62 + a, 1.05 + b, 1, 0.29, 0.3, 0.03, "FFD487") }
@@ -105,6 +115,7 @@ extension Node {
     }
     if includes(15) { box(-0.55, 0.12, 1.12, 0.92, 0.2, 0.4, "A99985") }
     if step == 16 {
+      if craft == .flowering || (craft == nil && roof == "647847") { windowGarden(width: w) }
       box(0.62, 0.6, 1.1, 1, 0.16, 0.25, wood)
       for i in 0..<8 {
         ball(
@@ -114,6 +125,7 @@ extension Node {
   }
 }
 final class Landscape {
+  private var casements = [Int: [Casement]]()
   let coppiceScene = CoppiceScene()
   let scene = SCNScene()
   var houseFrames = Array(repeating: matrix_identity_float4x4, count: (Ground.plots + 1) / 2)
@@ -171,8 +183,8 @@ final class Landscape {
     camera.camera?.bloomIntensity = 1.05
     camera.camera?.bloomThreshold = 0.61
     camera.camera?.bloomBlurRadius = 14
-    camera.camera?.screenSpaceAmbientOcclusionIntensity = 2.2
-    camera.camera?.screenSpaceAmbientOcclusionRadius = 0.44
+    camera.camera?.screenSpaceAmbientOcclusionIntensity = 1.26
+    camera.camera?.screenSpaceAmbientOcclusionRadius = 0.32
     camera.camera?.screenSpaceAmbientOcclusionBias = 0.012
     camera.camera?.zNear = 1
     camera.camera?.zFar = 85
@@ -231,6 +243,7 @@ final class Landscape {
       stampHouse(home, index: houseIndex, width: w, light: w == 3.1 ? 1.0 : 0.49)
       houseIndex += 1
       home.house(w, c)
+      casements[-houseIndex] = home.childNodes.compactMap { $0 as? Casement }
       home.box(0, -0.21, 0, w, 0.54, 1.95, "787368")
       let lamp = w == 3.1 ? home.add(0.29, 1.54, 2.0) : home.add(0.55, 1, 1.55)
       lamp.light = SCNLight()
@@ -297,14 +310,14 @@ final class Landscape {
   }
   // The water plane is at -0.23. Mirror the entire composition about it.
   private func framePond() {
-    let origin = SCNVector3(0.95, 4.35, 18.98)
-    let aim = SCNVector3(-0.19, 0.35, 0)
+    let origin = SCNVector3(0.63, 4.61, 16.57)
+    let aim = SCNVector3(-0.02, 0.68, 0)
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
     reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
-    camera.camera?.fieldOfView = 31.8
-    reflection.eye.camera?.fieldOfView = 31.8
+    camera.camera?.fieldOfView = 36.4
+    reflection.eye.camera?.fieldOfView = 36.4
   }
 
   func draw(_ world: World) {
@@ -386,7 +399,7 @@ final class Landscape {
           sites[i].boatHouse(b)
           sites[i].landingLine(b, raising: rigger?.pennantWork?.cloth)
         } else {
-          sites[i].house(b.width, b.roof, b.pieces, style: b.design?.roof)
+          sites[i].house(b.width, b.roof, b.pieces, style: b.design?.roof, craft: b.design?.eaves)
           if b.name == "Orchard Cottage" && b.pieces >= 11 {
             sites[i].dormer(b.roof, at: b.width * 0.076, glazed: b.pieces >= 14, round: true)
           }
@@ -398,7 +411,9 @@ final class Landscape {
         }
         let site = sites[i]
         site.buildersYard(b)
-        let waiting = (b.deliveries ?? []).filter { $0.slot >= b.pieces && $0.slot != b.installation?.slot }
+        let waiting = (b.deliveries ?? []).filter {
+          $0.slot >= b.pieces && $0.slot != b.installation?.slot
+        }
         for (k, d) in waiting.enumerated() {
           let stacked = site.add(-0.79, 0.29 + Double(k) * 0.26, 1.28)
           stacked.name = "Waiting for stage " + String(d.slot + 1)
@@ -429,6 +444,14 @@ final class Landscape {
               0.05, "FFD487")
           }
         }
+        if preview && !b.isBoathouse {
+          let gables = site.childNodes.filter { $0.name == "Louvered gable" }
+          precondition(gables.count == (b.pieces < 9 ? 0 : 2))
+        }
+        casements[i] = site.childNodes.compactMap { $0 as? Casement }
+        if preview {
+          precondition(casements[i]?.count == (b.isBoathouse || b.pieces < 14 ? 0 : 2))
+        }
         stages[i] = signature
       }
       if b.isBoathouse, let boat = sites[i].childNode(withName: "skiff", recursively: false) {
@@ -436,6 +459,10 @@ final class Landscape {
         boat.floatSkiff(world, site: b.site)
         skiff = boat
       }
+    }
+    let precipitation = max(weather.drizzle, weather.snowfall)
+    for pair in casements.values {
+      for window in pair { window.respond(to: precipitation) }
     }
     for (i, p) in world.people.enumerated() {
       if rigs.count <= i {
@@ -463,8 +490,9 @@ final class Landscape {
           NSValue(scnVector3: actors[i].position), forKey: "resident" + String(i))
       }
     }
-    if let raising, let worker = world.people.firstIndex(where: { $0.name == raising.work.worker }) {
-      raising.pose(rigs[worker], time: t)
+    if let raising, let worker = world.people.firstIndex(where: { $0.name == raising.work.worker })
+    {
+      raising.pose(rigs[worker], time: t, precipitation: precipitation)
     }
     var desired = following.map { actors[$0].position } ?? SCNVector3Zero
     if let following {

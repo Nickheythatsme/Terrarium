@@ -728,6 +728,28 @@ final class App: NSObject, NSApplicationDelegate {
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      if CommandLine.arguments.contains("--shutters") {
+        let restored = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        let storm = max(restored.weather.drizzle, restored.weather.snowfall)
+        precondition(storm == max(world.weather.drizzle, world.weather.snowfall))
+        var pairs = 0
+        land.root.enumerateChildNodes { node, _ in
+          guard let sash = node as? Casement else { return }
+          sash.verifyWeather(storm)
+          pairs += 1
+        }
+        precondition(pairs >= 10)
+        print(world.weather.description, storm, pairs, "casements")
+        land.foregroundBranches.isHidden = true
+        let eye = SCNVector3(7.36, 3.67, 0.45)
+        let aim = SCNVector3(2.76, 1.39, -2.85)
+        land.camera.position = eye
+        land.camera.look(at: aim)
+        land.camera.camera?.fieldOfView = 34
+        land.reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+        land.reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
+        land.reflection.eye.camera?.fieldOfView = 34
+      }
       if pennants {
         let i = world.projects.firstIndex(where: { $0.isBoathouse })!
         let flags = world.projects[i].pennants ?? []

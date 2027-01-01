@@ -209,3 +209,18 @@ extension Node {
     material.setValue(Float(span), forKey: "trimSpan")
   }
 }
+
+extension Node {
+  func shadeEndWall(_ wall: Node, glazed: Bool) {
+    shade(
+      wall, span: glazed ? 1 : 0,
+      mask: """
+        float2 d=abs(face3.zy-float2(0.0,1.054));
+        float shadow=length(max(d-float2(0.425,0.465),float2(0.0)));
+        float corners=smoothstep(0.68,0.87,d.x);
+        float occlusion=0.22*corners+0.25*smoothstep(1.39,1.72,face.y)
+          +0.25*(1.0-smoothstep(0.18,0.5,face.y))
+          +trimSpan*0.28*(1.0-smoothstep(0.0,0.135,shadow));
+        """)
+  }
+}
