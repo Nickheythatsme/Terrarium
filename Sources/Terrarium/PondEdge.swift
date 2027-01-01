@@ -67,8 +67,9 @@ extension Landscape {
     for (x, z, h, bend) in [
       (-6.24, 5.65, 0.83, 0.34), (-5.8, 6.41, 0.86, 0.45),
       (-5.08, 7.55, 1.28, 0.46), (-4.53, 8.17, 1.02, 0.25),
-      (-4.13, 8.36, 0.82, -0.32), (4.14, 9.01, 0.84, -0.48),
-      (4.27, 8.73, 0.96, -0.08), (4.02, 8.94, 0.76, -0.57)
+      (-4.13, 8.36, 0.82, -0.32), (4.14, 9.01, 0.96, -0.48),
+      (4.58, 8.97, 1.31, 0.06), (4.02, 8.94, 0.92, -0.57),
+      (4.62, 8.78, 1.18, -0.12), (4.51, 8.85, 0.96, -0.44)
     ] {
       let green = z < 7 ? 0 : 2
       sprays[green].shoot(x, z, h, bend, phase: rand() * 6.28)
@@ -82,32 +83,46 @@ extension Landscape {
       (-3.69, 0.05, 9.44, 0.69), (-3.14, 0.14, 9.98, 0.68),
       (-2.49, 0.08, 10.09, 0.75), (-1.83, 0.08, 9.92, 0.59),
       (-1.33, 0.02, 9.70, 0.51), (-0.83, 0.09, 9.53, 0.47),
-      (-0.43, 0.01, 9.40, 0.36), (-0.06, -0.06, 9.46, 0.27),
+      (-0.43, 0.12, 9.40, 0.40), (-0.06, -0.06, 9.46, 0.27),
       (-1.73, 0.17, 10.36, 0.71), (-1.08, 0.13, 10.14, 0.66),
       (-0.53, 0.03, 9.91, 0.44)
     ] {
-      let rise = 0.19 + 0.32 * Ground.fade(-x / 1.54)
-      line.add(x, y - 0.16, z, radius * 1.1, moss: false, random: rand)
-      line.add(x, y + rise, z, radius, moss: true, random: rand)
+      let rise = 0.39 + 0.47 * Ground.fade(-x / 1.54)
+      // Build up from the waterline in overlapping courses.
+      let jut = 0.14 * sin(7 * x)
+      line.add(x + jut, y + rise * 0.42, z - 0.13, radius * 1.11, moss: true, random: rand)
+      line.add(x, y - 0.16, z - 0.24, radius * 1.19, moss: false, random: rand)
+      line.add(x, y + rise, z, radius, moss: x < -1.3 || z > 9.8, random: rand)
     }
     // Leave patches of exposed stone between fans. Rim the tips with
     // straw-coloured blades and let wider leaves lean across the corners.
     for (x, z, h) in [
-      (-2.90, 9.78, 0.97), (-2.31, 9.96, 0.85), (-1.70, 9.67, 0.78),
-      (-1.13, 9.72, 0.96), (-0.63, 9.79, 0.62), (-0.31, 9.33, 0.73),
-      (-0.05, 9.53, 0.55)
+      (-2.90, 9.78, 0.97), (-2.31, 9.96, 0.85), (-1.70, 9.67, 0.58),
+      (-1.13, 9.72, 0.60), (-0.63, 9.79, 0.62), (-0.31, 9.33, 0.61),
+      (-0.05, 9.53, 0.49)
     ] {
       for j in 0..<16 {
         let a = Double(j) * 2.4 + rand() * 0.52
         let height = h * (0.57 + rand() * 0.63)
         let width = 0.012 + rand() * 0.015
-        sprays[j % 3 == 0 ? 1 : 0].blade(x + 0.14 * cos(a), 0.31 + 0.34 * Ground.fade(-x / 1.54), z + 0.12 * sin(a),
+        sprays[j % 3 == 0 ? 1 : 0].blade(x + 0.14 * cos(a), 0.57 + 0.51 * Ground.fade(-x / 1.54), z + 0.12 * sin(a),
                                          a, height, width, false)
       }
     }
+    // Low saxifrage leaves wrap the ridge where the stone faces meet.
+    for (x, z, y) in [(-1.29, 8.98, 0.36), (-0.86, 8.93, 0.28), (-0.58, 8.86, 0.18),
+                      (-0.19, 8.90, 0.08), (-1.62, 9.32, 1.17), (-1.30, 9.51, 1.12), (-0.91, 9.24, 0.72),
+                      (-0.52, 9.09, 0.58), (-0.24, 9.13, 0.41), (0.04, 9.35, 0.09)] {
+      for j in 0..<24 {
+        let a = 2.4 * Double(j)
+        let r = 0.16 * rand()
+        sprays[j % 5 == 0 ? 1 : 0].blade(x + r * cos(a), y, z + r * sin(a), a,
+          0.14 + rand() * 0.21, 0.022 + rand() * 0.035, true)
+      }
+    }
     sprays[2].shoot(-2.75, 9.77, 1.85, 0.42, phase: 1.7)
-    sprays[3].shoot(-2.30, 9.96, 1.53, 0.16, phase: 3.3)
-    sprays[2].shoot(-1.71, 10.18, 1.33, -0.27, phase: 4.1)
+    sprays[3].shoot(-2.30, 9.96, 1.94, 0.34, phase: 3.3)
+    sprays[2].shoot(-1.71, 10.18, 1.63, -0.27, phase: 4.1)
     seed = oldSeed
 
     for (spray, tint) in zip(sprays, ["617433", "9E9C4C", "1C3B37", "294C43"]) {
@@ -122,7 +137,7 @@ extension Landscape {
     typealias V = SIMD3<Float>
     var flowers = Array(repeating: PetalMesh(), count: 3)
     for (x, z, height) in [(-6.24, 5.32, 0.98), (-5.95, 5.77, 0.86), (-4.68, 7.61, 0.75), (-3.66, 8.08, 0.61), (-3.26, 8.31, 0.51),
-                            (-2.20, 9.80, 1.49), (-1.82, 9.87, 1.28)] {
+                            (-1.91, 9.65, 1.84), (-1.60, 9.72, 1.76), (-1.32, 9.72, 1.56)] {
       for j in 0..<8 {
         let base = V(Float(x + 0.24 * (rand() - 0.5)), 0, Float(z + 0.2 * (rand() - 0.5)))
         let d = V(Float(0.21 * sin(Double(j) * 2.4)), Float(height * (0.61 + 0.43 * rand())), 0)
@@ -258,7 +273,9 @@ struct EdgeLeaves {
       #pragma body
       float2 uv = _surface.diffuseTexcoord;
       float rib = 1.0-smoothstep(0.0,0.10,abs(uv.x));
-      _surface.diffuse.rgb *= 0.48 + 0.57*uv.y + 0.19*rib;
+      float glint = smoothstep(0.72,0.99,abs(uv.x));
+      _surface.diffuse.rgb *= 0.48 + 0.57*uv.y + 0.23*rib;
+      _surface.emission.rgb = _surface.diffuse.rgb * (0.13 + uv.y*(0.11 + 0.23*glint));
       """
     ]
     g.materials = [m]

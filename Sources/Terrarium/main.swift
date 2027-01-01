@@ -113,6 +113,7 @@ final class App: NSObject, NSApplicationDelegate {
     case .skiff: land.viewMode = .skiff
     case .mallards: land.viewMode = .mallards
     case .brook: land.viewMode = .brook
+    case .bakery: land.viewMode = .bakery
     case .mill: land.viewMode = .mill
     case .nest: land.viewMode = .nest
     case .bench: land.viewMode = .bench
@@ -165,7 +166,10 @@ final class App: NSObject, NSApplicationDelegate {
   var selectedHive = false
   var selectedPier = false
   var selectedMill = false
-  var selectedBakery = false
+  private var selectedLoaf: (slot: Int, bread: Loaf)?
+  var selectedBakery = false {
+    didSet { selectedLoaf = nil }
+  }
   var selectedPennant: String?
   var selectedBench = false
   var selectedSkiff = false
@@ -206,6 +210,12 @@ final class App: NSObject, NSApplicationDelegate {
         if current.name == "Mill machinery" || current === land.wheat.node || current === land.millHome {
           selectedPier = false
           selectedMill = true
+          break
+        }
+        if current.parent === land.bakeShop.shelf, let i = land.bakeShop.slot(of: current),
+          let bread = world.bakery?.shelves[i] {
+          selectedBakery = true
+          selectedLoaf = (i, bread)
           break
         }
         if current === land.bakeShop.home {
@@ -321,9 +331,18 @@ final class App: NSObject, NSApplicationDelegate {
       return
     }
     if selectedBakery, let shop = world.bakery {
+      var picked = ""
+      if let (i, bread) = selectedLoaf {
+        let status = shop.shelves[i] == bread ? (bread.steam(at: world.time) > 0 ? "Still warm" : "On display") : "Served"
+        picked = bread.kind.rawValue.capitalized + " · " + status + "\n"
+          + bread.label + (bread.label.hasSuffix(".") ? "" : ".") + "\n\n"
+      }
+      let warm = shop.shelves.compactMap { $0 }.filter { $0.steam(at: world.time) > 0 }
+      let fresh = warm.map { ($0.baker ?? "Millpond") + "’s " + $0.kind.rawValue }
+      let oven = fresh.isEmpty ? "" : "Fresh from the oven · " + fresh.joined(separator: ", ") + "\n\n"
       let text =
-        "MILLPOND    /    The bakery\n\n"
-        + "Flour for \(world.mill?.flour ?? 0) loaves · M  Mill book\n\n" + shop.ledger
+        "MILLPOND    /    The bakery\n\n" + picked
+        + "Flour for \(world.mill?.flour ?? 0) loaves · M  Mill book\n\n" + oven + shop.ledger
         + "\n\nR  Send sourdough starter    I  Close"
       panel.displayRecord(text)
       return
@@ -498,7 +517,7 @@ final class App: NSObject, NSApplicationDelegate {
       guard let self else { return }
       if key == "z" || key == "Z" { toggleCinema(); return }
       if ["0", "t", "T", "k", "K", "i", "p", "m", "h", "c", "u", "y", "n", "g", "j",
-          "d", "e", "x", "l", "\u{1b}", "1", "2", "3", "4", "5", "o"].contains(key) {
+          "d", "e", "x", "l", "\u{1b}", "1", "2", "3", "4", "5", "6", "o"].contains(key) {
         takeControl()
       }
       let before = world.parcelNumber
@@ -583,6 +602,9 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "6":
+        land.following = nil
+        land.viewMode = land.viewMode == .bakery ? .pond : .bakery
       case "5":
         land.following = nil
         land.viewMode = land.viewMode == .mallards ? .pond : .mallards
@@ -1239,7 +1261,13 @@ final class App: NSObject, NSApplicationDelegate {
         }
         print("Mill frame", world.time, world.mill!.history)
       }
-      if starter && !CommandLine.arguments.contains("--seconds") {
+      let traceLoaf = starter && CommandLine.arguments.contains("--trace-loaf")
+      if traceLoaf {
+        for _ in 0..<170000 {
+          if world.bakery!.shelves.contains(where: { $0?.flour?.sower != nil && $0?.starter != nil }) { break }
+          world.tick(0.1)
+        }
+      } else if starter && !CommandLine.arguments.contains("--seconds") {
         for _ in 0..<60000 {
           if world.bakery?.firstSourdough != nil { break }
           world.tick(0.1)
@@ -1543,6 +1571,24 @@ final class App: NSObject, NSApplicationDelegate {
           }
         }
       }
+      if starter && (traceLoaf || CommandLine.arguments.contains("--counter")) {
+        world = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+        view.key?("6")
+        land.draw(world)
+        precondition(land.viewMode == .bakery)
+        let counter = land.camera.position
+        let field = land.camera.camera!.fieldOfView
+        view.zoom?(0.43)
+        view.drag?(0.08, 0.03)
+        land.draw(world)
+        precondition(land.camera.camera!.fieldOfView < field && land.camera.position.x != counter.x)
+        view.key?("0")
+        land.draw(world)
+        precondition(abs(land.camera.position.x - counter.x) < 0.001 && land.camera.camera!.fieldOfView == field)
+        if !CommandLine.arguments.contains("--seconds") {
+          precondition(world.bakery!.shelves.contains { ($0?.steam(at: world.time) ?? 0) > 0 })
+        }
+      }
       if CommandLine.arguments.contains("--shutters") {
         let restored = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
         let storm = max(restored.weather.drizzle, restored.weather.snowfall)
@@ -1743,6 +1789,9 @@ final class App: NSObject, NSApplicationDelegate {
         view.drag?(0.01, 0)
         precondition(director == nil && land.navigation.x > 0)
         view.key?("z")
+        view.key?("6")
+        precondition(director == nil && land.viewMode == .bakery)
+        view.key?("z")
         view.key?("u")
         precondition(director == nil && land.viewMode == .brook)
         view.key?("z")
@@ -1803,7 +1852,14 @@ final class App: NSObject, NSApplicationDelegate {
           }
           if !showSkiff { togglePanel() }
         }
-        let overlay: NSView? = showSkiff ? scroll : (subtitle.isHidden ? nil : subtitle)
+        if traceLoaf {
+          let slot = world.bakery!.shelves.firstIndex { $0?.flour?.sower != nil && $0?.starter != nil }!
+          let pixel = view.projectPoint(land.bakeShop.loafCentre(slot))
+          inspect(NSPoint(x: pixel.x, y: pixel.y))
+          precondition(selectedLoaf?.slot == slot && panel?.string.contains(selectedLoaf!.bread.label) == true)
+          print("Traced loaf", selectedLoaf!.bread.label)
+        }
+        let overlay: NSView? = (showSkiff || traceLoaf) ? scroll : (subtitle.isHidden ? nil : subtitle)
         if let book = reading ? (chronicle as NSView?) : overlay {
           book.layoutSubtreeIfNeeded()
           let rep = book.bitmapImageRepForCachingDisplay(in: book.bounds)!
@@ -1908,13 +1964,39 @@ final class App: NSObject, NSApplicationDelegate {
           togglePanel()
         }
         if starter, let shop = world.bakery, land.following == nil {
-          land.bakeShop.checkDisplay(shop)
+          land.bakeShop.checkDisplay(shop, time: world.time)
+          if traceLoaf, let (slot, original) = selectedLoaf {
+            let snapshot = world
+            for _ in 0..<30000 {
+              world.tick(0.2)
+              if world.bakery!.shelves[slot] != original && world.bakery!.shelves[slot] != nil { break }
+            }
+            updatePanel()
+            precondition(world.bakery!.shelves[slot] != nil && world.bakery!.shelves[slot] != original)
+            precondition(panel?.string.contains("· Served") == true && panel?.string.contains(original.label) == true)
+            print("Kept the original story after serving and restocking")
+            world = snapshot
+          }
           let spot = view.projectPoint(
-            land.bakeShop.shelf.convertPosition(SCNVector3(0.49, 2.46, 1.47), to: nil))
+            land.bakeShop.shelf.convertPosition(SCNVector3(0.49, land.viewMode == .bakery ? 1.08 : 2.46, 1.47), to: nil))
           inspect(NSPoint(x: spot.x, y: spot.y))
           precondition(
             selectedBakery && panel?.string.contains("sourdough starter from day 1") == true)
+          let fresh = shop.shelves.contains { ($0?.steam(at: world.time) ?? 0) > 0 }
+          precondition(panel?.string.contains("Fresh from the oven") == fresh)
           print("Picked bakery", world.time, shop.ledger)
+          if land.viewMode == .bakery {
+            togglePanel()
+            for i in shop.shelves.indices {
+              guard let bread = shop.shelves[i] else { continue }
+              let pixel = view.projectPoint(land.bakeShop.loafCentre(i))
+              inspect(NSPoint(x: pixel.x, y: pixel.y))
+              precondition(selectedLoaf?.slot == i && panel?.string.contains(bread.label) == true)
+              togglePanel()
+            }
+            view.key?("6")
+            precondition(land.viewMode == .pond)
+          }
         }
         if !timed, CommandLine.arguments.contains("--chat") || CommandLine.arguments.contains("--swallow-talk"),
           let i = land.following, let talk = world.conversation(with: world.people[i]) {
@@ -2014,6 +2096,7 @@ final class App: NSObject, NSApplicationDelegate {
       let focus: Point?
       switch land.viewMode {
       case .pond: focus = land.following.map { world.people[$0].position }
+      case .bakery: focus = Point(-0.88, -2.24)
       case .mill: focus = Point(Mill.x, Mill.z)
       case .brook: focus = Point(Ground.channel(-4.64), -4.64)
       case .bench: focus = World.benchPoint

@@ -81,3 +81,9 @@ SceneKit binds the water shader arguments as separate buffers. Keep time, daylig
 Use `--pennants --duck-thread` to compare two passengers’ embroidery. Read the green head, white collar and blue wing stripe against Elowen’s coat colour. Preserve the uneven waterline as the pointed cloth folds and the fork in the neighbouring lily pennant. Keep both motifs in the fabric mesh to avoid flickering when the wind moves it. Use `--story` to check the tiny pair and their wakes on the right of the illustrated landing.
 
 The pond-level dusk comparison still shows a gap in the planting along the lower left, the softness of the woodland silhouettes and the weathering on the bakery walls. Keep the water open enough to follow the real pair while improving those surfaces.
+
+### Counter and cove
+
+Compare `--fishing --waiting --wide` against the dusk painting at window size. Keep the mill chimney visible under the alder, a narrow blue gap between the two fir ridges, and the bakery flue clear of the slate roof. Check the rock shoulder at `--voyage --wide` and in snow at `--seconds 3750`. Near pads should peek out between clumps of sedge. Leave enough clear water to follow the oars. The right foreground shoots should stay below the far lily flowers.
+
+Press 6 to inspect the counter. Preserve the shadow under each crust, the thin scored cuts, the stamped jar and the lit recess behind the bread. In `--bakery --counter`, compare steam above warm bread with still air above opening stock. In `--bakery --trace-loaf` check that the inspector sits opposite the clicked loaf. From pond level the awning and warm stone should still separate the shop from adjacent houses.

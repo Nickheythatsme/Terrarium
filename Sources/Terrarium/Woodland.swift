@@ -7,7 +7,7 @@ private struct WoodedValley {
   var points = [SCNVector3]()
   var colours = [SIMD4<Float>]()
   var triangles = [Int32]()
-  let mist = RGB(0.059, 0.173, 0.325)
+  let mist = RGB(0.047, 0.152, 0.304)
 
   @discardableResult
   mutating func vertex(_ x: Double, _ y: Double, _ z: Double, _ pigment: RGB) -> Int32 {
@@ -16,7 +16,10 @@ private struct WoodedValley {
     let air = Ground.fade((-z - 9.6) / 10.1)
     let ceiling = 2.24 + 0.38 * cos(x * 1.39 + z) + 3.18 * air
     let pooled = Ground.fade((ceiling + 1.8 - y) / 3.3)
-    let haze = Float(air * 0.31 + (0.057 + valley * 0.34) * pooled)
+    // Stagger the tree line in depth. Keep the closest crowns dark
+    // against a veil that rises through the feet of the taller firs.
+    let shoulder = Ground.fade((-z - 10.7) / 2.85)
+    let haze = Float(air * 0.22 + shoulder * 0.14 + (0.035 + valley * 0.29) * pooled)
     colours.append(SIMD4<Float>(pigment + (mist - pigment) * haze, 1))
     points.append(SCNVector3(x, y, z))
     return Int32(points.count - 1)
@@ -57,6 +60,29 @@ extension Landscape {
         let next = i == 8 ? base + 1 : u + 2
         forest.triangles += [top, u, next, u, next, v, v, next, next + 1, v, next + 1, base]
       }
+
+      // Roughen the large, near crowns with small overlapping lobes.
+      // Anchor the pattern to the tree, preserving the forest random stream.
+      guard z > -10, abs(x) < 13, r > 0.36 else { return }
+      let phase = x * 4.8 + z * 7.7
+      for i in 0..<9 {
+        let a = Double(i) * 0.47 - 0.31 + 0.13 * cos(phase)
+        let scallop = sin(phase + 9.3 * a)
+        let size = r * (0.23 + 0.07 * scallop)
+        let cx = x + cos(a) * r * (0.82 + 0.09 * scallop)
+        let cy = y + sin(a) * r * (0.69 - 0.07 * scallop)
+        let cz = z + r * (0.46 + 0.17 * sin(phase * 2 + a * 7))
+        let light = tint * Float(1.02 + 0.18 * sin(a) - 0.11 * cos(a) + 0.17 * scallop)
+        let cap = forest.vertex(cx, cy + size * 0.88, cz, light * 1.18)
+        let underside = forest.vertex(cx, cy - size, cz, light * 0.56)
+        for j in 0..<6 {
+          let b = Double(j) * .pi / 3 + phase
+          let v = forest.vertex(cx + cos(b) * size, cy + size * 0.17 * sin(4 * b),
+            cz + size * sin(b), light * Float(0.91 - 0.18 * cos(b)))
+          let next = j == 5 ? underside + 1 : v + 1
+          forest.triangles += [cap, v, next, underside, next, v]
+        }
+      }
     }
     // Small trees straddle the lip of each ridge. The uneven whorls break
     // up the skyline even where the tops are only a few pixels across.
@@ -87,9 +113,9 @@ extension Landscape {
         let x = Double(i) * 0.3
         let gap = exp(-pow((x - (far ? 5.7 : 7.2)) / (far ? 4.8 : 3.1), 2))
         let z = (far ? -18.4 : -15.2) + 0.54 * cos(x * 0.66)
-        let shoulder = far ? 7.36 + 0.56 * sin(x * 0.54) : 6.62 + 0.69 * cos(x * 0.74)
+        let shoulder = far ? 7.32 + 0.46 * sin(x * 0.54) : 6.62 + 0.54 * cos(x * 0.74)
         let y = shoulder - gap * (far ? 0.92 : 1.94) + 0.16 * sin(x * 2.18)
-          + 0.18 * sin(x * 4.13 + z) + 0.13 * cos(x * 6.6)
+          + 0.12 * sin(x * 4.13 + z) + 0.09 * cos(x * 6.6)
         let lip = forest.vertex(x, y - 0.21, z, tone)
         let foot = forest.vertex(x, -1.4, z, tone * 0.67)
         if i > -74 {
@@ -146,12 +172,12 @@ extension Landscape {
               y - sag + dy * width, z + dz * distance + dx * width * side, hue * light)
           }
           let ridge = sprig(0.55, 0, 0.54, 1.18)
-          let tip = sprig(1.02, 0, 0.37, 1.1)
+          let tip = sprig(1.04, 0, 0.56, 1.1)
           for side in [-1.0, 1.0] {
             let inner = sprig(0.41, side * 0.94, -0.61, 0.66)
             let fork = sprig(0.57 + rand() * 0.16, side * 1.22, 0.12, 1.09)
             let fringe = sprig(0.76, side * 0.85, -0.46 - rand() * 0.53, 0.67)
-            let outer = sprig(0.96, side * 0.58, -0.31, 0.92)
+            let outer = sprig(0.89, side * 0.47, -0.11, 0.92)
             forest.triangles += [start, ridge, inner, start, inner, under,
               ridge, inner, fork, ridge, fork, fringe, ridge, fringe, outer, ridge, outer, tip]
             // Short sprays hang off the lower side of each leader. Vary the
@@ -251,10 +277,12 @@ extension Landscape {
       #pragma body
       float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
       float2 q=p.xy+float2(0.32,0.47)*p.z;
-      float2 wash=18.0*q+2.8*sin(9.0*q.yx);
-      float stipple=sin(wash.x)*cos(wash.y)+0.6*sin(wash.y*1.8+q.x*41.1);
-      float contrast=(1.0-smoothstep(9.0,16.1,-p.z));
-      _output.color.rgb*=1.0+contrast*(0.137*stipple+0.055*sin(34.0*q.x-11.0*q.y));
+      // Break the wash into small dabs instead of striping the crowns.
+      float2 wash=float2(29.0,34.0)*q+1.83*sin(14.2*q.yx+3.1*p.z);
+      float stipple=sin(wash.x)*cos(wash.y)+0.57*sin(wash.y*1.8+q.x*47.1);
+      float contrast=1.0-smoothstep(8.4,14.2,-p.z);
+      float dab=smoothstep(0.48,1.39,stipple);
+      _output.color.rgb*=1.0+contrast*(0.07*stipple+0.27*dab-0.045);
       """
     ]
   }

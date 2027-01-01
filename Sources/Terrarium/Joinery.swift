@@ -220,6 +220,21 @@ extension Node {
   }
 
   func shadeBakeryGable() {
+    // Trowel sweeps and flaked edges on the two panels of the old bakehouse.
+    // Apply them to the reflected oven light too, keeping the warm pool intact.
+    let chalk = """
+      float2 coatXY=face+0.013*float2(patches,sin(face.x*21.0));
+      float sweep=sin(16.0*coatXY.y+2.1*sin(6.5*coatXY.x))
+        *cos(13.0*coatXY.x-0.7*sin(17.0*coatXY.y));
+      float fleck=sin(46.0*coatXY.y+cos(54.0*coatXY.x))*sin(51.0*coatXY.x);
+      float wear=0.54*sweep+0.33*patches+0.22*fleck+0.09*(speckle-0.5);
+      float exposed=smoothstep(0.44,0.62,wear+0.29*min(1.0,occlusion*2.1));
+      float3 washColor=mix(float3(1.09,1.13,1.21),float3(0.75,0.63,0.52),exposed)
+        *(1.0+0.112*sweep+0.062*fleck);
+      _surface.diffuse.rgb*=washColor;
+      _surface.emission.rgb*=washColor;
+      """
+
     for part in childNodes {
       if let plaster = part.childNodes.first(where: {
         guard let panel = $0.geometry as? SCNShape else { return false }
@@ -240,6 +255,10 @@ extension Node {
           float center=(1.0-smoothstep(0.035,0.132,u))*smoothstep(0.40,0.53,face.y);
           float occlusion=(0.41*rake+0.35*max(max(upright,joint),max(sill,center))+0.38*sash)
             *smoothstep(0.51,0.55,face3.z);
+          // Two thin rain tracks descend from the ends of the wooden sill.
+          float drip=abs(u-0.367+0.006*sin(37.0*face.y));
+          occlusion+=0.19*(1.0-smoothstep(0.005,0.031,drip))*(1.0-smoothstep(-0.27,-0.20,face.y));
+          \(chalk)
           """)
       }
       guard let box = part.geometry as? SCNBox else { continue }
@@ -261,6 +280,7 @@ extension Node {
           _surface.emission.rgb+=patina*float3(0.53,0.238,0.054)*pool*hood;
           float occlusion=0.28*(1.0-smoothstep(0.0,0.135,jamb))+0.42*smoothstep(1.25,1.69,face.y);
           occlusion+=0.33*(1.0-smoothstep(0.19,0.46,face.y+0.05*patches));
+          \(chalk)
           """)
       }
     }

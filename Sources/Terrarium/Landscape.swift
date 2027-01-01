@@ -162,6 +162,7 @@ final class Landscape {
   var leaves = [SCNMaterial]()
   var spray = [Node](), fireflies = [Node]()
   var smoke = [Node]()
+  private var ovenStack = -1
   var water: SCNMaterial!
   let reflection = Reflection()
   var aspect = 16.0 / 9
@@ -173,15 +174,15 @@ final class Landscape {
   private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
   private var atWorkshop = false
   var following: Int? { didSet { if following != nil { viewMode = .pond } } }
-  enum ViewMode { case pond, landing, building, bench, lilies, brook, nest, mill, skiff, mallards }
+  enum ViewMode { case pond, bakery, landing, building, bench, lilies, brook, nest, mill, skiff, mallards }
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
       doorstep = false
       if viewMode != .building { pinnedBuild = nil }
       // At arm’s length the pond-wide occlusion radius darkens whole faces.
-      camera.camera?.screenSpaceAmbientOcclusionRadius = (viewMode == .bench || viewMode == .nest) ? 0.095 : 0.32
-      camera.camera?.screenSpaceAmbientOcclusionIntensity = (viewMode == .bench || viewMode == .nest) ? 0.76 : 1.26
+      camera.camera?.screenSpaceAmbientOcclusionRadius = (viewMode == .bench || viewMode == .nest || viewMode == .bakery) ? 0.095 : 0.32
+      camera.camera?.screenSpaceAmbientOcclusionIntensity = (viewMode == .bench || viewMode == .nest || viewMode == .bakery) ? 0.76 : 1.26
     }
   }
   var watchLanding: Bool {
@@ -352,6 +353,12 @@ final class Landscape {
         roses.train(on: home, at: x < -6 ? 1.53 : -w * 0.5, phase: x)
       }
       let stack = home.childNode(withName: "Chimney", recursively: false)!
+      if w == 3.1 {
+        // Clear the neighbouring slate roof and put the flue over the oven.
+        stack.position.x = 0.88
+        stack.scale.y = 1.29
+        ovenStack = smoke.count / 14
+      }
       let vent = stack.add(0, 1.193, 0)
       for _ in 0..<14 {
         let cloud = vent.haze(0, 0, 0, 1, "CCDAEB", 0.16)
@@ -451,8 +458,13 @@ final class Landscape {
       let drift = 0.59 + 0.38 * sin(t * 0.061)
       n.position.x = f * f * drift + sin(f * 12 - t * 1.17 + stack) * 0.17 * sqrt(f)
       n.position.z = 0.13 * f * cos(f * 11 - t * 1.27 + stack)
-      n.opacity = (0.138 + 0.037 * sin(f * 14 - t * 1.9)) * (1 - f)
-      n.scale = SCNVector3(0.26 + f * 0.83, 0.49 + f * 0.78, 1)
+      // A wisp carries the heat it had on leaving the chimney, so that
+      // a fresh batch thickens the smoke from the pot upwards.
+      let oven = i / 14 == ovenStack
+      let heat = oven ? world.bakery?.ovenHeat(at: t - f * 6) ?? 0 : 0
+      let density = oven ? 0.092 + 0.182 * heat : 0.164
+      n.opacity = (density + 0.036 * sin(f * 14 - t * 1.9)) * (1 - f) * Ground.fade(f * 16)
+      n.scale = SCNVector3(0.28 + f * (0.89 + heat * 0.56), 0.49 + f * 0.78, 1)
     }
     if let pose = world.boatPose {
       water.setValue(
@@ -837,7 +849,7 @@ final class Landscape {
       reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z), up: up, localFront: front)
       camera.camera?.fieldOfView = 25
       reflection.eye.camera?.fieldOfView = 25
-    } else if viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest || viewMode == .mill {
+    } else if viewMode == .bakery || viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest || viewMode == .mill {
       if detailView != viewMode {
         detailView = viewMode
         tracked = nil
@@ -847,6 +859,10 @@ final class Landscape {
         let eye, aim: SCNVector3
         let angle: CGFloat
         switch viewMode {
+        case .bakery:
+          eye = bakeShop.shelf.convertPosition(SCNVector3(0.96, 1.45, 4.96), to: nil)
+          aim = bakeShop.shelf.convertPosition(SCNVector3(0.19, 1.14, 1.36), to: nil)
+          angle = 31
         case .mill:
           eye = SCNVector3(-4.37, 2.47, 8.13)
           aim = SCNVector3(Mill.x + 0.48, 1.35, Mill.z)
@@ -1036,7 +1052,23 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? trackingDistance : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : (viewMode == .skiff || viewMode == .mallards) ? 3 : doorstep && trackedBuild != "Reed Boathouse" ? 4.7 : 10
+      let distance: CGFloat
+      if fishingPair { distance = 3.51 }
+      else if roofing { distance = 3.24 }
+      else if watching { distance = 2.1 }
+      else if crafting { distance = 4 }
+      else if following != nil { distance = trackingDistance }
+      else {
+        switch viewMode {
+        case .pond: distance = 15.4 + landingFrame
+        case .bakery: distance = 3.7
+        case .brook: distance = 6.7
+        case .nest: distance = 2.7
+        case .mill: distance = 6.4
+        case .skiff, .mallards: distance = 3
+        default: distance = doorstep && trackedBuild != "Reed Boathouse" ? 4.7 : 10
+        }
+      }
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position

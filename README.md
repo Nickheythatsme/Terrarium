@@ -198,11 +198,17 @@ Try `swift run Terrarium --preview --companions` for a voyage reached through lo
 
 ### The bakery
 
+Press **6** to come up to the bakery counter. Scroll or pinch to zoom, drag to pan, and press 6 again or Esc to return to the pond. Click a loaf to follow it back to its baker, the intended recipient, a starter gift or a row of wheat when those details are known. The card keeps that loaf’s story if a neighbour takes it while you read.
+
 Click the bakery to see what is on its twelve shelves and who has stopped by. An established village starts with a full display. Residents choose a loaf when they reach lunch, favouring bread baked with them in mind. When the shelves are empty they have soup. Completed baking sessions fill the gaps, up to four loaves for Bram and two for neighbours.
+
+For 18 seconds of village time each new loaf gives off steam. A fresh batch sends a thicker plume up the chimney that thins over 84 seconds. Cinematic mode may visit the counter just as a batch comes out. Older saves show existing loaves cool.
 
 Press R to give the bakery a jar of sourdough starter. A culture lasts across seasons. Each sourdough loaf records the parcel it came from. Residents can also choose poppy rolls, oat loaves and braids. The on-device model can suggest a recipe when there is shelf space.
 
 Run `swift run Terrarium --preview --bakery` to send a starter through the keyboard handler and watch the simulation advance to the first sourdough. The preview checks each rendered loaf against the ledger and clicks the bakery window. Add `--seconds 203` to see the earlier dusk view.
+
+Add `--counter` to the bakery preview to reopen the village after the first sourdough, try camera controls and check the displayed bread against every occupied slot. Add `--trace-loaf` to the bakery preview for a later sourdough made with flour from a villager’s own sowing.
 
 Use `swift run Terrarium --preview --bakery --seconds 5010` to check the window click while the harvest lanterns hang in front of the shop.
 

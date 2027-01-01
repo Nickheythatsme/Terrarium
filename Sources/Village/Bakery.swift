@@ -19,6 +19,11 @@ public struct Loaf: Codable, Equatable {
   public let forFriend: String?
   public var inspiration: BreadMemory?
   public var flour: FlourLot?
+  public var bakedAt: Double?
+  public func steam(at time: Double) -> Double {
+    guard let bakedAt, time >= bakedAt else { return 0 }
+    return min(1, max(0, (18 - (time - bakedAt)) / 5))
+  }
   public var label: String {
     guard let baker, let day else { return kind.rawValue + " from the opening stock" }
     var story = "Day \(day) · \(baker) baked " + kind.portion
@@ -38,6 +43,12 @@ public struct Bakehouse: Codable {
   }
   public var starters = [Parcel]()
   public var baked = 0
+  public var lastBake: Double?
+  public func ovenHeat(at time: Double) -> Double {
+    guard let lastBake, time >= lastBake else { return 0 }
+    let u = min(1, (time - lastBake) / 84)
+    return 1 - u * u * (3 - 2 * u)
+  }
   public var served = 0
   public var sourdoughs = 0
   public var firstSourdough: Loaf?
@@ -156,7 +167,7 @@ extension World {
       guard mill?.stores.isEmpty == false else { break }
       let loaf = Loaf(
         kind: recipe, baker: p.name, day: day, starter: starter, forFriend: friend?.name,
-        inspiration: inspiration, flour: mill!.takePortion())
+        inspiration: inspiration, flour: mill!.takePortion(), bakedAt: time)
       if loaf.flour != nil && mill?.firstLoaf == nil {
         mill?.firstLoaf = loaf
         log(loaf.label)
@@ -173,6 +184,7 @@ extension World {
       made.append(loaf)
     }
     if let first = made.first {
+      shop.lastBake = time
       shop.note(first.label + (first.inspiration == nil ? "." : ""))
       p.remember(
         "Baked " + String(made.count) + " for the shop"

@@ -106,7 +106,10 @@ struct Waterline {
       float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
       float3 n=(scn_frame.inverseViewTransform*float4(_surface.normal,0)).xyz;
       float2 attr=_surface.diffuseTexcoord;
+      // Vary the wash across the tops too. A front-only projection
+      // stretches the moss into long lines on a horizontal shelf.
       float2 q=p.xy+p.z*float2(0.58,-0.73);
+      q+=0.023*sin(18.0*p.zx+1.35*sin(29.0*p.yz));
       float2 veins=q*21.0+1.9*sin(14.0*q.yx)+0.47*sin(53.0*q);
       float strata=sin(veins.x)*cos(veins.y);
       float grain=fract(sin(dot(floor(p*162.0),float3(17.53,8.95,11.23)))*8531.2);
@@ -115,6 +118,8 @@ struct Waterline {
       float wet=smoothstep(-0.211,-0.117,p.y+0.017*strata+0.009*grit);
       float cover=smoothstep(0.68,0.94,attr.y+0.48*n.y+0.21*strata+0.21*grit+0.24*(grain-0.5));
       float3 peat=mix(float3(0.055,0.083,0.014),float3(0.24,0.296,0.048),0.54+0.36*grit+0.21*strata);
+      float bloom=smoothstep(0.72,1.0,n.y)*cover*(0.76+0.33*grain);
+      peat+=float3(0.056,0.051,0.004)*bloom;
       float3 pigment=mix(stone,peat,cover*wet);
       float snow=smoothstep(0.44,0.82,n.y+0.12*strata+0.1*grit)*wet*frost;
       pigment=mix(pigment,float3(0.78,0.83,0.96),snow);

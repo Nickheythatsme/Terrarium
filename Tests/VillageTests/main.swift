@@ -293,6 +293,8 @@ for seed in [2, 403, 777, 821] {
           case .building(let i): precondition(night.projects.indices.contains(i))
           case .skiff: precondition(night.crossing?.launch != nil)
           case .bench: precondition(!night.benchGifts.isEmpty)
+          case .bakery:
+            precondition(night.bakery!.shelves.contains { $0?.steam(at: night.time) == 1 })
           default: break
           }
         } else {
@@ -325,6 +327,7 @@ for seed in [2, 403, 777, 821] {
     }
   }
   print("Cinematic subjects", seed, shown.count, "pond seconds", pondSeconds)
+  precondition(shown[.bakery] != nil)
   precondition(shown.count >= 8 && pondSeconds > 14400 && pondSeconds < 26000)
   let entries = night.chronicleEntries
   precondition(entries.count <= 96 && entries.filter { $0.title.hasSuffix(" opens") }.count == 4)
@@ -722,6 +725,8 @@ func testBakehouse() throws {
   }
   var town = World(seed: 403)
   precondition(!town.bakery!.menu.contains(.sour))
+  precondition(town.bakery!.ovenHeat(at: town.time) == 0)
+  precondition(town.bakery!.shelves.allSatisfy { $0?.steam(at: town.time) == 0 })
   town.give("sourdough starter")
   town.give("blue pigment")
   precondition(
@@ -759,6 +764,13 @@ func testBakehouse() throws {
     shop.sourdoughs > 6 && shop.firstSourdough?.starter == shop.starters.first
       && shop.firstShare != nil)
   precondition(shop.ledger.contains("parcel 1"))
+  let warm = shop.firstSourdough!
+  let time = warm.bakedAt!
+  precondition(warm.steam(at: time - 1) == 0 && warm.steam(at: time) == 1)
+  precondition(warm.steam(at: time + 16) > 0 && warm.steam(at: time + 18) == 0)
+  let fired = shop.lastBake!
+  precondition(shop.ovenHeat(at: fired - 1) == 0 && shop.ovenHeat(at: fired) == 1)
+  precondition(shop.ovenHeat(at: fired + 42) == 0.5 && shop.ovenHeat(at: fired + 84) == 0)
   print(
     "Bakery", shop.baked, "baked", shop.served, "served", shop.sourdoughs, "sourdough loaves",
     shop.firstShare!)

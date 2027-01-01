@@ -311,26 +311,26 @@ extension Landscape {
     for side in [-1.0, 1] {
       let base = P(side < 0 ? -8.96 : 10.62, -0.63, 3.72)
       let bend = base + P(Float(-side) * 0.52, 3.36, 0.16)
-      let crown = bend + P(Float(-side) * 1.26, 1.36, 0.22)
+      let crown = bend + P(Float(-side) * (side < 0 ? 2.10 : 1.26), side < 0 ? 1.61 : 1.36, 0.22)
       // The carved alder already supports the western canopy.
       if side > 0 {
         branch(base, bend, 0.63, 0.35)
         branch(bend, crown, 0.37, 0.19)
       } else {
-        branch(P(-6.39, 3.53, 4.18), crown, 0.21, 0.15)
+        branch(P(-6.39, 3.87, 4.18), crown, 0.16, 0.11)
       }
       for i in 0..<7 {
-        let span = side < 0 ? 3.62 : 1.16
+        let span = side < 0 ? 2.78 : 1.16
         let tip =
           crown
           + P(
-            Float(-side * (0.32 + span * rand())), Float(0.06 + rand() * 1.36),
+            Float(-side * (0.32 + span * rand())), Float((side < 0 ? 0.42 : 0.06) + rand() * 1.36),
             Float(rand() * 2 - 1))
         branch(crown, tip, 0.14, 0.047)
         for j in 0..<8 {
           fan(
             tip + P(Float(rand() - 0.5), Float(rand() * 0.66), Float(rand() - 0.5)),
-            0.36 + Double((i + j) % 4) * 0.108, near: true)
+            (side < 0 ? 0.31 : 0.36) + Double((i + j) % 4) * 0.108, near: true)
         }
       }
     }
