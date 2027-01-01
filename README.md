@@ -35,13 +35,19 @@ Press C to follow the selected villager or start with Alden. Press C again to cy
 
 Residents work, seek company, eat and rest. Friends remember time spent together when both linger. With practice and a completed place to work, a resident can choose a friend, collect supplies and install a personal gift. Look for the bench, cart, arch, beacon and planter. Over successive years the recipients' coat colours appear on these shared objects. Click one to meet its maker.
 
+### The hazel coppice
+
+Watch the rack beside the timber yard empty as villagers reserve wood for buildings, upper rooms and gifts. When four lengths remain, Alden or Kit cuts a mature hazel and carries four fresh lengths home. The four stools take ten simulation minutes each to regrow. If the rack runs dry, work that needs timber waits. Inspect a building to find out who cut its wood. Older saves retain deliveries made before record keeping began.
+
+Run `swift run Terrarium --preview --coppice` to follow a cutter on the walk back to the yard.
+
 ### A voyage across Millpond
 
 After the boathouse opens, experienced fishers can take the skiff out in fair weather. The boat has one berth and one rower. Its location and passenger persist when the app closes. Click the boat or boathouse for the project record, first crossing and recent voyages.
 
 Gifts queue separately. Seeds wait for the orchard. Blue pigment can colour an earlier roof and leave enough at the timber yard for a later delivery of blue skiff planks. Each new building keeps a record of its leading supporter, their activities and friendships at the time of the decision, and any parcel used.
 
-Run `swift run Terrarium --preview --voyage` for a reproducible local simulation with one gift and no project request. This uses seed 1 and advances to 2,284 seconds. Add `--follow Kit` for a close view or `--seconds 2330` to see the landing after the first return. As with the other previews this leaves your saved village alone.
+Run `swift run Terrarium --preview --voyage` for a reproducible local simulation with one gift and no project request. This uses seed 1 and advances to 14 seconds after launch. Add `--follow Kit` for a close view or `--seconds 2330` to see the landing after the first return. As with the other previews this leaves your saved village alone.
 
 ### The bee garden
 

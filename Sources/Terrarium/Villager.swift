@@ -4,6 +4,7 @@ import Village
 /// A miniature jointed doll. All animation runs on village time, including pauses.
 final class Villager {
   let root = Node()
+  let hatchet = Node()
   let body = Node(), head = Node(), load = Node(), rod = Node(), hammer = Node(), bread = Node()
   var boots = [Node]()
   var legs = [Node](), knees = [Node](), arms = [Node](), eyes = [Node]()
@@ -150,6 +151,10 @@ final class Villager {
     }
     body.addChildNode(load)
     load.position = SCNVector3(0, 0.191, 0.283)
+    arms[1].addChildNode(hatchet)
+    hatchet.box(0, -0.225, 0.09, 0.031, 0.03, 0.36, "AA6D3E")
+    hatchet.box(0, -0.24, 0.24, 0.052, 0.115, 0.06, "494745")
+    hatchet.box(0, -0.307, 0.24, 0.025, 0.031, 0.093, "A4A8A6")
     arms[1].addChildNode(hammer)
     hammer.box(0, -0.225, 0.08, 0.024, 0.024, 0.31, "A77847")
     hammer.box(0, -0.22, 0.21, 0.065, 0.146, 0.058, "504A49")
@@ -213,7 +218,7 @@ final class Villager {
     let across: Bool
     let forward: Double
     switch material {
-    case "timber", "blue hull planks":
+    case "timber", "blue hull planks", "hazel":
       let stack = material == "blue hull planks"
       body.eulerAngles.z += 0.06
       head.eulerAngles.z = -0.18
@@ -326,7 +331,7 @@ final class Villager {
     let working =
       !walking
       && (p.additionTask?.phase == .installing || p.activity.hasPrefix("making a ")
-        || ["woodworking", "building"].contains(p.activity))
+        || ["woodworking", "building", "cutting hazel"].contains(p.activity))
     let tending =
       !walking
       && [
@@ -352,7 +357,7 @@ final class Villager {
     } else if tending {
       turn = 1.35
     } else if working {
-      turn = p.additionTask == nil ? -0.64 : Double.pi
+      turn = p.cutting != nil ? -.pi / 2 : p.additionTask == nil ? -0.64 : Double.pi
     } else if !walking && !resting,
       let peer = world.people.filter({
         $0.name != p.name && $0.position.distance(a) < 1
@@ -371,18 +376,23 @@ final class Villager {
     for eye in eyes { eye.scale.y = blink ? 0.08 : 1 }
     let present =
       p.activity == "bringing honey" ? "honey" : p.activity == "sowing wildflowers" ? "seeds" : nil
-    let cargo = p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
+    let cargo = p.cutting != nil && p.carrying ? "hazel" : p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
     if let material = cargo, load.name != material {
       load.childNodes.forEach { $0.removeFromParentNode() }
       if material == "pennant", let flag = p.pennantWork?.cloth {
         load.foldedPennant(flag.field, flag.edging)
       } else {
-        load.cargo(material)
+        if material == "hazel" {
+          load.hazelBundle()
+        } else {
+          load.cargo(material)
+        }
       }
       load.name = material
     }
     load.isHidden = present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil
-    hammer.isHidden = !working
+    hammer.isHidden = !working || p.cutting != nil
+    hatchet.isHidden = !working || p.cutting == nil
     if eating {
       let food = p.activity == "lunch" ? p.lunchLoaf?.kind.rawValue ?? "soup" : "pie"
       if bread.name != food {

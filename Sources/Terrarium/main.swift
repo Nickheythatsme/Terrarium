@@ -229,7 +229,11 @@ final class App: NSObject, NSApplicationDelegate {
       world.petition.map { [$0.caseForChange] } ?? world.renovation?.addition.map {
         [$0.room.rawValue.capitalized + " · " + $0.progress]
       } ?? []
-    let stock = world.waitingParcels.isEmpty ? [] : ["In store · " + world.inventory]
+    var stock = world.waitingParcels.isEmpty ? [] : ["In store · " + world.inventory]
+    if let yard = world.coppice {
+      let mature = yard.stools.filter { $0.growth(at: world.time) >= 1 }.count
+      stock.append("Timber yard · \(yard.stock.count) lengths available · \(mature) mature hazels")
+    }
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
       "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
@@ -398,7 +402,7 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(selectedBakery && world.bakery?.starters.first?.serial == 1)
         togglePanel()
       }
-      var ticks = voyage ? 22840 : boat ? 4800 : bees ? 25280 : 2000
+      var ticks = voyage ? 0 : boat ? 4800 : bees ? 25280 : 2000
       if let i = CommandLine.arguments.firstIndex(of: "--seconds"),
         i + 1 < CommandLine.arguments.count,
         let seconds = Int(CommandLine.arguments[i + 1]), (0...86400).contains(seconds)
@@ -406,6 +410,27 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       for _ in 0..<ticks { world.tick(0.1) }
+      if voyage && !companions && ticks == 0 {
+        for _ in 0..<60000 {
+          world.tick(0.1)
+          if let launch = world.crossing?.launch, world.time - launch >= 14 { break }
+        }
+      }
+      if CommandLine.arguments.contains("--coppice") {
+        for _ in 0..<24000 {
+          world.tick(0.1)
+          if let actor = world.people.firstIndex(where: {
+            $0.cutting != nil && $0.carrying && $0.position.x < -9
+          }) {
+            land.following = actor
+            let index = world.people[actor].cutting!
+            precondition(world.coppice!.stools[index].growth(at: world.time) < 0.02)
+            print("Hazel", index + 1, world.people[actor].name, world.time)
+            break
+          }
+        }
+        precondition(land.following != nil)
+      }
       if pennants {
         let stitching = CommandLine.arguments.contains("--stitching")
         let carrying = CommandLine.arguments.contains("--worker")
@@ -611,7 +636,7 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(abs(gap - 0.85) < 0.01)
         print("Separate benches", gap)
       }
-      if voyage && !companions && ticks == 22840 {
+      if voyage && !companions && ticks == 0 {
         let slot = world.projects.firstIndex { $0.isBoathouse }!
         let hull = land.sites[slot].childNode(withName: "skiff", recursively: false)!
         precondition(

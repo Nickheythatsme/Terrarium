@@ -89,7 +89,11 @@ public struct Addition: Codable {
         + " trim.",
     ]
     if let firstUse { lines.append(firstUse) }
-    lines += loads.map { "Day \($0.day) · \($0.worker) brought \($0.material) · " + steps[$0.slot] }
+    lines += loads.map { load in
+      let source = load.timber.map { " from " + $0.origin } ?? ""
+      return "Day \(load.day) · \(load.worker) brought \(load.material)\(source) · "
+        + steps[load.slot]
+    }
     return lines.joined(separator: "\n")
   }
 }
@@ -205,13 +209,14 @@ extension World {
   }
 
   mutating func helpBuild(_ p: inout Person) -> Bool {
-    guard let project = renovation, let job = project.addition,
+    guard p.cutting == nil, let project = renovation, let job = project.addition,
       !people.contains(where: { $0.additionTask != nil }), p.plan == nil,
       p.name == job.petition.author || p.name == job.petition.friend || p.job == "woodworking"
         || p.love == "woodworking"
     else { return false }
     let n = job.loads.count
     let material = job.supplies[n]
+    guard material != "timber" || reserveTimber(&p) else { return false }
     p.additionTask = AdditionTask(site: project.name, slot: n, phase: .fetching)
     p.destination = Self.depot[material] ?? Self.timber
     p.wait = 4
@@ -226,6 +231,7 @@ extension World {
     guard let task = p.additionTask, let i = projects.firstIndex(where: { $0.name == task.site }),
       var job = projects[i].addition, job.finished == nil, job.loads.count == task.slot
     else {
+      returnTimber(&p)
       p.additionTask = nil
       p.carrying = false
       p.load = nil
@@ -247,7 +253,9 @@ extension World {
       p.activity = job.steps[task.slot].lowercased()
       p.wait = 13
     case .installing:
-      job.loads.append(Delivery(worker: p.name, day: day, slot: task.slot, material: material))
+      job.loads.append(
+        Delivery(worker: p.name, day: day, slot: task.slot, material: material, timber: p.timber))
+      p.timber = nil
       p.remember(
         "Helped with " + job.room.rawValue + " · " + job.steps[task.slot].lowercased() + ".")
       if job.loads.count == job.supplies.count {
@@ -264,6 +272,7 @@ extension World {
   }
 
   mutating func visitRoom(_ p: inout Person) -> Bool {
+    guard p.cutting == nil else { return false }
     let open = projects.filter { site in
       site.addition?.finished != nil && !people.contains { $0.upstairs?.site == site.name }
     }

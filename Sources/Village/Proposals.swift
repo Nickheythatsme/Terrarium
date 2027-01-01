@@ -5,6 +5,7 @@ public struct Delivery: Codable {
   public let day: Int
   public let slot: Int
   public let material: String
+  public var timber: Timber? = nil
 }
 
 extension Project {
@@ -65,6 +66,8 @@ extension Project {
     if let addition { lines.insert(addition.history, at: min(2, lines.count)) }
     let loads = deliveries ?? []
     if !loads.isEmpty {
+      let wood = Dictionary(grouping: loads.compactMap { $0.timber }, by: { $0.origin })
+      for origin in wood.keys.sorted() { lines.append("\(origin) · \(wood[origin]!.count) lengths") }
       let grouped = Dictionary(grouping: loads, by: { $0.worker })
       for person in grouped.keys.sorted() {
         let counts = Dictionary(grouping: grouped[person]!, by: { $0.material })

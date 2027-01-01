@@ -5,8 +5,10 @@ import Foundation
 public struct Keepsake: Codable, Equatable {
   public let maker, recipient, material, item, place, color: String
   public let day, encounters: Int
+  public var timber: Timber?
   public var story: String {
-    "Day \(day) · After \(encounters) shared moments with \(recipient), \(maker) made a \(item) for them at \(place) using \(material)."
+    "Day \(day) · After \(encounters) shared moments with \(recipient), \(maker) made a \(item) for them at \(place) using \(material)"
+      + (timber.map { " from " + $0.origin } ?? "") + "."
   }
 }
 
@@ -117,6 +119,7 @@ extension Person {
 extension World {
   func dailyLife() -> [String] { ["resting", "lunch", "visiting a friend"] }
   public func options(for person: Person) -> [String] {
+    guard person.cutting == nil else { return [] }
     var result = options + ["resting", "lunch"]
     if let task = millWork(for: person) { result.append(task.rawValue) }
     if let bakery, mill?.stores.isEmpty == false, bakery.count < Bakehouse.capacity {
@@ -130,7 +133,9 @@ extension World {
     }
     if let action = acceptanceAction(person) { result.append(action) }
     if pennantTrip(person) != nil { result.append(PennantWork.Phase.sewing.rawValue) }
-    if canMake(person) { result.append("making a keepsake") }
+    if canMake(person), person.craft.material != "timber" || coppice?.stock.isEmpty != true {
+      result.append("making a keepsake")
+    }
     return result
   }
 
@@ -143,7 +148,8 @@ extension World {
     let here = people.indices.filter { i in
       let p = people[i]
       return (p.life?.settled ?? 0) >= 4 && p.position.distance(p.destination) < 0.01 && p.wait > 0
-        && p.pennantWork == nil && p.upstairs == nil && p.additionTask == nil && p.slot == nil
+        && p.cutting == nil && p.pennantWork == nil && p.upstairs == nil && p.additionTask == nil
+        && p.slot == nil
         && p.activity != "rowing"
         && p.activity != "resting" && p.activity != "riding in the skiff"
         && p.activity != "eating pie" && p.basket == nil
@@ -171,7 +177,7 @@ extension World {
   }
 
   func canMake(_ p: Person) -> Bool {
-    guard let life = p.life, life.stage == 0, life.practice >= 3,
+    guard p.cutting == nil, let life = p.life, life.stage == 0, life.practice >= 3,
       let friend = p.nextRecipient, p.friends[friend, default: 0] >= 2,
       projects.contains(where: { $0.name == p.craft.place && $0.completed != nil })
     else { return false }
@@ -208,7 +214,9 @@ extension World {
     default:
       let done = Keepsake(
         maker: p.name, recipient: promise.recipient, material: promise.material, item: promise.item,
-        place: promise.place, color: promise.color, day: day, encounters: promise.encounters)
+        place: promise.place, color: promise.color, day: day, encounters: promise.encounters,
+        timber: p.timber)
+      p.timber = nil
       p.life!.made = Array((p.life!.made + [done]).suffix(12))
       p.life!.promise = nil
       p.life!.stage = 0
@@ -227,7 +235,7 @@ extension World {
     return true
   }
   mutating func personalChoice(_ p: inout Person) -> Bool {
-    guard let life = p.life else { return false }
+    guard p.cutting == nil, let life = p.life else { return false }
     let rest = p.plan == "resting" || life.energy < 0.19
     let meal = p.plan == "lunch" || life.appetite > 0.84
     if answerInvitation(&p, unavailable: rest || meal) { return true }
@@ -257,6 +265,10 @@ extension World {
       let name = p.nextRecipient, let other = people.first(where: { $0.name == name })
     {
       let craft = p.craft
+      guard craft.material != "timber" || reserveTimber(&p) else {
+        if p.plan == "making a keepsake" { p.plan = nil }
+        return false
+      }
       let title = p.name == "Bram" ? "bakery" : p.name == "Rose" ? "village green" : craft.place
       let promise = Keepsake(
         maker: p.name, recipient: name, material: craft.material, item: craft.item, place: title,
@@ -276,7 +288,8 @@ extension World {
         let dist = p.position.distance(other.destination)
         return other.name != p.name && other.activity != "resting"
           && other.position.distance(other.destination) < 0.01 && other.wait > dist / 0.92 + 6
-          && other.upstairs == nil && other.additionTask == nil && other.slot == nil
+          && other.cutting == nil && other.upstairs == nil && other.additionTask == nil
+          && other.slot == nil
           && abs(other.position.z) < 0.95
       }
       if let friend = candidates.max(by: {

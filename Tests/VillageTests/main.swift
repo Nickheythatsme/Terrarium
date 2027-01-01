@@ -1,6 +1,61 @@
 import Foundation
 import Village
 
+func testCoppice() throws {
+  var town = World(seed: 71)
+  town.coppice = Coppice()
+  precondition(town.coppice!.stock.count == 8)
+  town.coppice!.stock.removeLast(7)
+  var first = town.people[0]
+  var second = town.people[1]
+  precondition(town.reserveTimber(&first))
+  precondition(first.timber != nil && town.coppice!.stock.isEmpty)
+  precondition(!town.reserveTimber(&second) && second.timber == nil)
+  town.returnTimber(&first)
+  town.returnTimber(&first)
+  precondition(first.timber == nil && town.coppice!.stock.count == 1)
+  precondition(town.reserveTimber(&second))
+
+  // Start the landing with an empty rack. Every beam must come from a real cut.
+  town.proposal = "Reed Boathouse"
+  var resumed: (worker: String, tree: Int)?
+  var recovered = false
+  for _ in 0..<18000 {
+    town.tick(0.2)
+    precondition(town.coppice!.stock.count <= 12)
+    let jobs = town.people.compactMap(\.cutting)
+    precondition(Set(jobs).count == jobs.count)
+    if resumed == nil, let worker = town.people.first(where: { $0.cutting != nil }),
+      let tree = worker.cutting
+    {
+      resumed = (worker.name, tree)
+      town = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+      let restored = town.people.first { $0.name == worker.name }!
+      precondition(restored.cutting == tree && restored.destination == worker.destination)
+    }
+    if !recovered, let task = resumed {
+      let stool = town.coppice!.stools[task.tree]
+      if stool.growth(at: town.time) < 0.01 {
+        let shoots = stool.growth(at: town.time + 300)
+        precondition(shoots > 0 && shoots < 1)
+        precondition(stool.growth(at: town.time + 601) == 1)
+        recovered = true
+      }
+    }
+    if town.projects.first?.completed != nil { break }
+  }
+  guard let task = resumed, recovered, let house = town.projects.first,
+    house.isBoathouse, house.completed != nil
+  else { preconditionFailure("An empty rack should trigger harvest and sustain construction") }
+  let saved = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(town))
+  let beams = saved.projects[0].deliveries!.filter { $0.material == "timber" }
+  let cutters = beams.compactMap { $0.timber?.cutter }
+  precondition(cutters.count == beams.count && cutters.contains(task.worker))
+  precondition(Set(cutters).isSubset(of: Set(saved.people.map(\.name))))
+  print("Coppice resumed, regrew and supplied", beams.count, "landing timbers")
+}
+try testCoppice()
+
 var w = World(seed: 2)
 w.give("blue pigment")
 for _ in 0..<72000 { w.tick(0.1) }

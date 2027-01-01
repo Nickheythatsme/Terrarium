@@ -15,7 +15,7 @@ extension World {
       return min(12, encounters) + (gift ? 7 : 0) + (novice ? 5 : 0) - (repeatGuest ? 14 : 0)
     }
     return people.filter { p in
-      p.name != host.name && host.friends[p.name, default: 0] >= 2 && p.slot == nil && !p.carrying
+      p.name != host.name && host.friends[p.name, default: 0] >= 2 && p.cutting == nil && p.slot == nil && !p.carrying
         && p.basket == nil && p.packet == nil && p.honey == nil && p.life?.promise == nil
         && p.pennantWork == nil && p.additionTask == nil && p.upstairs == nil && p.wait < 29
     }.max { weight($0) < weight($1) }

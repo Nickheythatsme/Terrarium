@@ -25,6 +25,8 @@ public struct Person: Codable {
   public var lunchStarted: Bool?
   public var lunchLoaf: Loaf?
   public var recipe: Bread?
+  public var cutting: Int?
+  public var timber: Timber?
   public var slot: Int?
   public var additionTask: AdditionTask?
   public var upstairs: Upstairs?
@@ -72,6 +74,7 @@ public struct Project: Codable {
   }
 }
 public struct World: Codable {
+  public var coppice: Coppice? = Coppice()
   public var mill: GrainMill? = GrainMill()
   public var bakery: Bakehouse? = Bakehouse()
   public var petition: Petition?
@@ -187,6 +190,7 @@ public struct World: Codable {
   }
   // Fixed time steps keep travel and construction independent of the frame rate.
   public mutating func tick(_ dt: Double) {
+    if coppice == nil { coppice = Coppice() }
     if bakery == nil { bakery = Bakehouse() }
     if mill == nil { mill = GrainMill(year: year) }
     let previousSecond = Int(time)
@@ -242,6 +246,10 @@ public struct World: Codable {
       p.wait -= dt
       if p.wait > 0 { continue }
       if sail(&p) { continue }
+      if let index = p.cutting {
+        advanceCut(&p, index: index)
+        continue
+      }
       if mill?.worker == p.name {
         advanceMillWork(&p)
         continue
@@ -271,6 +279,7 @@ public struct World: Codable {
       if p.slot == nil && !p.carrying && tendMeadow(&p) { continue }
       if p.slot == nil && !p.carrying && gardenTask(&p) { continue }
       if p.slot == nil && !p.carrying && beginMillWork(&p) { continue }
+      if p.slot == nil && !p.carrying && startCut(&p) { continue }
       if p.slot == nil && !p.carrying && personalChoice(&p) { continue }
       if p.slot == nil && !p.carrying && (helpBuild(&p) || visitRoom(&p)) { continue }
       if let plan = p.plan, rooms.contains(plan) { p.plan = nil }
@@ -294,7 +303,8 @@ public struct World: Codable {
         if p.carrying {
           p.carrying = false
           if let slot = p.slot, let material = p.load {
-            projects[j].receive(Delivery(worker: p.name, day: day, slot: slot, material: material))
+            projects[j].receive(Delivery(worker: p.name, day: day, slot: slot, material: material, timber: p.timber))
+            p.timber = nil
             p.remember("Brought " + material + " to " + projects[j].name)
           }
           p.slot = nil
@@ -311,6 +321,11 @@ public struct World: Codable {
           p.job == "woodworking" || p.love == "woodworking" || random() < 0.14
         {
           let material = projects[j].supplies[slot]
+          if material == "timber" && !reserveTimber(&p) {
+            p.activity = "waiting for timber"
+            p.wait = 4
+            continue
+          }
           p.load = material
           p.slot = slot
           p.activity = "collecting " + material

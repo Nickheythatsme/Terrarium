@@ -106,6 +106,7 @@ extension Node {
   }
 }
 final class Landscape {
+  let coppiceScene = CoppiceScene()
   let scene = SCNScene()
   let earth = Node(geometry: Ground.surface())
   let apiary = Apiary()
@@ -294,6 +295,7 @@ final class Landscape {
     wheat.update(world)
     harvest.update(world)
     workshop.update(world)
+    updateCoppice(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }
     let daylight = max(0, min(1, 0.36 - 0.65 * sin(t * Double.pi / 600)))
     skyLight.intensity = 475 + daylight * 155
