@@ -17,6 +17,7 @@ try testSwallow()
 try testNesting()
 try testLandingStory()
 try testLoftGlass()
+try testLinen()
 try testBow()
 try testEaves()
 try testFrontPlans()
@@ -294,6 +295,7 @@ for seed in [2, 403, 777, 821] {
           case .building(let i): precondition(night.projects.indices.contains(i))
           case .skiff: precondition(night.crossing?.launch != nil)
           case .bench: precondition(!night.benchGifts.isEmpty)
+          case .harvest: precondition(night.orchard?.feast?.guests.isEmpty == false)
           case .bakery:
             precondition(night.bakery!.shelves.contains { $0?.steam(at: night.time) == 1 })
           default: break

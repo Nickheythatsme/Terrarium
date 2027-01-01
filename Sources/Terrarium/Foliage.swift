@@ -166,7 +166,7 @@ extension Landscape {
     let grove = Node()
     var framing = false
     let bark = SCNMaterial()
-    bark.diffuse.contents = color("644538")
+    bark.diffuse.contents = color("40403D")
     bark.lightingModel = .lambert
     bark.grain()
     typealias P = SIMD3<Float>
@@ -249,9 +249,9 @@ extension Landscape {
         }
       }
     }
-    func oak(_ x: Double, _ z: Double, _ h: Double, _ w: Double) {
+    func oak(_ x: Double, _ z: Double, _ h: Double, _ w: Double, lean: Double = 0) {
       let base = P(Float(x), -0.41, Float(z))
-      let top = base + P(Float(rand() * 0.5 - 0.25), Float(h), 0)
+      let top = base + P(Float(rand() * 0.5 - 0.25 + lean), Float(h), 0)
       let fork = base + (top - base) * 0.49 + P(Float(rand() * 0.43 - 0.215), 0, 0)
       branch(base, fork, w * 0.195, w * 0.125)
       branch(fork, top, w * 0.138, w * 0.052)
@@ -285,11 +285,11 @@ extension Landscape {
       let trunk = abs(x - bank) < edge ? bank + (x < bank ? -edge : edge) : x
       oak(trunk, z, h * (1 - 0.58 * valley), (0.97 + rand() * 0.74) * (1 - 0.35 * valley))
     }
-    for (x, z, h, w) in [
-      (-7.1, -5.6, 5.25, 1.67), (-2.1, -9.74, 5.62, 1.88), (12.75, -5.74, 4.45, 1.48),
-    ] {
-      oak(x, z, h, w)
-    }
+    // Stagger the forks above the cottages. The eastern oak reaches back
+    // over the clearing, keeping its roots outside the building plots.
+    oak(-6.74, -6.85, 5.19, 1.33, lean: 0.58)
+    oak(-2.1, -9.74, 5.92, 1.62, lean: 0.73)
+    oak(12.75, -5.74, 4.45, 1.52, lean: -1.55)
     // A young oak fills the opening below the tall branches behind the mill.
     // Isolate its draws so the planting of every existing tree stays stable.
     let millSeed = seed
@@ -309,15 +309,17 @@ extension Landscape {
     if plantingSeed != nil { seed = canopySeed }
     framing = true
     for side in [-1.0, 1] {
-      let base = P(side < 0 ? -8.96 : 10.62, -0.63, 3.72)
-      let bend = base + P(Float(-side) * 0.52, 3.36, 0.16)
-      let crown = bend + P(Float(-side) * (side < 0 ? 2.10 : 1.26), side < 0 ? 1.61 : 1.36, 0.22)
-      // The carved alder already supports the western canopy.
+      let crown: P
       if side > 0 {
+        let base = P(10.62, -0.63, 3.72)
+        let bend = base + P(-0.52, 3.36, 0.16)
+        crown = bend + P(-1.26, 1.36, 0.22)
         branch(base, bend, 0.63, 0.35)
         branch(bend, crown, 0.37, 0.19)
       } else {
-        branch(P(-6.39, 3.87, 4.18), crown, 0.16, 0.11)
+        // Grow from the near alder's upright limb, above the mill flue.
+        crown = P(-7.15, 4.32, 4.1) + Self.alderOffset
+        branch(P(-7.02, 3.73, 4.25) + Self.alderOffset, crown, 0.16, 0.11)
       }
       for i in 0..<7 {
         let span = side < 0 ? 2.78 : 1.16

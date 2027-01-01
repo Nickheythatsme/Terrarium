@@ -174,15 +174,15 @@ final class Landscape {
   private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
   private var atWorkshop = false
   var following: Int? { didSet { if following != nil { viewMode = .pond } } }
-  enum ViewMode { case pond, bakery, landing, building, bench, lilies, brook, nest, mill, skiff, mallards }
+  enum ViewMode { case pond, harvest, bakery, landing, building, bench, lilies, brook, nest, mill, skiff, mallards }
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
       doorstep = false
       if viewMode != .building { pinnedBuild = nil }
       // At arm’s length the pond-wide occlusion radius darkens whole faces.
-      camera.camera?.screenSpaceAmbientOcclusionRadius = (viewMode == .bench || viewMode == .nest || viewMode == .bakery) ? 0.095 : 0.32
-      camera.camera?.screenSpaceAmbientOcclusionIntensity = (viewMode == .bench || viewMode == .nest || viewMode == .bakery) ? 0.76 : 1.26
+      camera.camera?.screenSpaceAmbientOcclusionRadius = (viewMode == .bench || viewMode == .nest || viewMode == .harvest || viewMode == .bakery) ? 0.095 : 0.32
+      camera.camera?.screenSpaceAmbientOcclusionIntensity = (viewMode == .bench || viewMode == .nest || viewMode == .harvest || viewMode == .bakery) ? 0.76 : 1.26
     }
   }
   var watchLanding: Bool {
@@ -447,6 +447,7 @@ final class Landscape {
     winterBank.update(world)
     wheat.update(world)
     harvest.update(world)
+    if viewMode == .harvest && world.orchard?.feast == nil { viewMode = .pond }
     updateCoppice(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }
     let daylight = max(0, min(1, 0.36 - 0.65 * sin(t * Double.pi / 600)))
@@ -857,7 +858,7 @@ final class Landscape {
       reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z), up: up, localFront: front)
       camera.camera?.fieldOfView = 25
       reflection.eye.camera?.fieldOfView = 25
-    } else if viewMode == .bakery || viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest || viewMode == .mill {
+    } else if viewMode == .harvest || viewMode == .bakery || viewMode == .bench || viewMode == .lilies || viewMode == .brook || viewMode == .nest || viewMode == .mill {
       if detailView != viewMode {
         detailView = viewMode
         tracked = nil
@@ -867,6 +868,10 @@ final class Landscape {
         let eye, aim: SCNVector3
         let angle: CGFloat
         switch viewMode {
+        case .harvest:
+          eye = SCNVector3(-0.56, 1.69, 3.71)
+          aim = SCNVector3(-0.84, 0.72, 0.08)
+          angle = 31
         case .bakery:
           eye = bakeShop.shelf.convertPosition(SCNVector3(0.96, 1.45, 4.96), to: nil)
           aim = bakeShop.shelf.convertPosition(SCNVector3(0.19, 1.14, 1.36), to: nil)
@@ -1086,6 +1091,7 @@ final class Landscape {
       else {
         switch viewMode {
         case .pond: distance = 15.4 + landingFrame
+        case .harvest: distance = 3.43
         case .bakery: distance = 3.7
         case .brook: distance = 6.7
         case .nest: distance = 2.7

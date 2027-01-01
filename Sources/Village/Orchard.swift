@@ -41,6 +41,9 @@ public struct Gathering: Codable {
   public let baker: String
   public let sources: [String]
   public let blue: Bool
+  public var cloth: HarvestCloth?
+  public var stitcher: String?
+  public var stitchStart: Double?
   public var honey: Honey?
   public var guests = [String]()
   public var fruit: [AppleBatch]?
@@ -51,6 +54,9 @@ public struct Gathering: Codable {
   public var portions: Int { fruit == nil ? max(5, guests.count) : apples / 3 }
   public var remaining: Int { max(0, portions - guests.count - (lunches?.count ?? 0)) }
   public var recollection: String {
+    mealStory + (blue ? " " + clothStory : "")
+  }
+  public var mealStory: String {
     let names = guests.joined(separator: ", ")
     var harvest = ""
     if let fruit {
@@ -71,7 +77,6 @@ public struct Gathering: Codable {
       + harvest
       + (guests.isEmpty ? "" : " Guests included " + names + ".")
       + (honey.map { " The pies were glazed with local honey. " + $0.note } ?? "")
-      + (blue ? " The cloth was dyed with your blue pigment." : "")
   }
 }
 
@@ -86,6 +91,8 @@ public struct Orchard: Codable {
   public var nextPlanting = 0.0
   public var seedParcels = 0
   public var pigmentParcels = 0
+  public var dyes: [Parcel]?
+  public var linen: [String: HarvestCloth]?
   public var feast: Gathering?
   public var records = [Gathering]()
   public var choice: String?
@@ -203,6 +210,7 @@ extension World {
       }
       distributeParcels()
     }
+    finishHem()
     guard let snapshot = orchard else { return }
     if weather.drizzle > 0.25 && snapshot.rainSlot != Int(time / 300) && !snapshot.trees.isEmpty {
       orchard!.rainSlot = Int(time / 300)
@@ -216,9 +224,13 @@ extension World {
     }
     if let f = snapshot.feast, time - f.start > 142 {
       orchard?.records = Array((snapshot.records + [f]).suffix(12))
+      if let cloth = f.cloth {
+        if orchard!.linen == nil { orchard!.linen = [:] }
+        orchard!.linen![f.occasion] = cloth
+      }
       orchard?.feast = nil
       let company = f.guests.isEmpty ? "" : " At the table sat " + f.guests.formatted(.list(type: .and)) + "."
-      let cloth = f.blue ? " Your blue pigment dyed the tablecloth." : ""
+      let cloth = f.blue ? " " + f.clothStory : ""
       record("Harvest", f.occasion, f.baker + " baked with apples from " + f.sources.joined(separator: " and ") + "." + company + cloth, [f.baker] + f.guests)
       log(f.occasion + " ended with " + String(f.guests.count) + " neighbours at the table.")
     }
@@ -322,15 +334,15 @@ extension World {
       if let choice = orchard!.choice, orchard!.baking {
         let fruit = orchard!.batches
         let sources = Array(Set(orchard!.baskets)).sorted().map { $0 + "'s tree" }
-        let dyed = orchard!.pigmentParcels > 0
-        if dyed { orchard!.pigmentParcels -= 1 }
+        let harvestYear = year
+        let (dyed, cloth) = orchard!.layCloth(for: choice, year: harvestYear)
         orchard!.used += fruit.count
         orchard!.deliveries = []
         orchard!.baskets = []
         orchard!.baking = false
         orchard!.choice = nil
         orchard!.feast = Gathering(
-          occasion: choice, year: year, start: time, baker: p.name, sources: sources, blue: dyed,
+          occasion: choice, year: year, start: time, baker: p.name, sources: sources, blue: dyed, cloth: cloth,
           honey: p.honey, fruit: fruit)
         p.honey = nil
         log(p.name + " opened the " + choice.lowercased() + " with warm apple pies.")
@@ -358,6 +370,16 @@ extension World {
               "Shared pie with " + p.name + " at the " + feast.occasion.lowercased() + ".")
           }
         }
+        if feast.stitcher == nil, p.name != feast.baker, let cloth = feast.cloth, cloth.maker == nil,
+          time - feast.start < 128 {
+          let now = time
+          orchard!.feast!.stitcher = p.name
+          orchard!.feast!.stitchStart = now
+        }
+        if let cloth = feast.cloth, cloth.uses > 1, let maker = cloth.maker {
+          p.remember(maker == p.name ? "They laid out my embroidered cloth again."
+                     : "Recognised " + maker + "'s stitching at the " + feast.occasion.lowercased() + ".")
+        }
         orchard!.feast!.guests.append(p.name)
         p.remember("Joined " + feast.baker + "'s " + feast.occasion.lowercased() + ".")
         go("eating pie", p.position, 52)
@@ -370,7 +392,7 @@ extension World {
     let garden = p.job == "gardening"
     if let feast = o.feast, feast.remaining > 0, !feast.guests.contains(p.name),
       time - feast.start < 100
-        && (p.love == "meeting" || p.plan == "joining the table" || random() < 0.84)
+        && (feast.cloth?.maker == p.name || p.love == "meeting" || p.plan == "joining the table" || random() < 0.84)
     {
       let seat = Double(people.firstIndex(where: { $0.name == p.name }) ?? 0)
       go("joining the table", Point(-1.82 + seat * 0.49, -0.68), 6)

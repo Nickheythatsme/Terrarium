@@ -95,6 +95,12 @@ The calendar advances through four 20-minute seasons. Once Orchard Cottage opens
 
 Click a fruit tree or press O for the orchard ledger once construction starts. S suggests the cottage, then cycles harvest suggestions after opening. A contributes seeds for planting or grafting. B supplies blue pigment for roofs, then table linen once the village has commissioned all four buildings. The inspector shows the current season and weather.
 
+Press **7** during a gathering to sit opposite the guests. Click the tablecloth to trace the gift and the harvest. Between gatherings, 7 opens the orchard book. Cinematic mode can visit once guests arrive.
+
+After all four commissions, each new blue pigment parcel dyes one cloth. The baker leaves the needle for a neighbour. The first other guest with time to sew adds trim in their coat colour. A fisher might remember a particular trout with a wave. A gardener can stitch a bee when pollination brought more apples. An apple honours the growers. When the council chooses the same occasion again without fresh dye, the neighbours bring that cloth back. Its maker is especially keen to attend.
+
+Try `swift run Terrarium --preview --linen --seed 1` and add `--needle` to see the first stitches. Use `--preview --linen-card --seed 1 --reunion` to check the history on a later outing. These previews wait for all four buildings and give two parcels.
+
 Use `swift run Terrarium --preview --seconds 2550` to inspect the first autumn and `--seconds 3850` for winter. The regular simulation tests include four eight-hour runs and a round trip through a save during harvest and supper.
 
 ### Following a resident

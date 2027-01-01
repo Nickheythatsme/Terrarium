@@ -113,6 +113,7 @@ final class App: NSObject, NSApplicationDelegate {
     case .skiff: land.viewMode = .skiff
     case .mallards: land.viewMode = .mallards
     case .brook: land.viewMode = .brook
+    case .harvest: land.viewMode = .harvest
     case .bakery: land.viewMode = .bakery
     case .mill: land.viewMode = .mill
     case .nest: land.viewMode = .nest
@@ -173,10 +174,11 @@ final class App: NSObject, NSApplicationDelegate {
   }
   var selectedPennant: String?
   var selectedBench = false
+  var selectedMeal: Gathering?
   var selectedGlass = false
   var selectedSkiff = false
   var selectedSite: Int? {
-    didSet { selectedGlass = false; selectedPennant = nil; selectedBench = false; selectedSkiff = false }
+    didSet { selectedMeal = nil; selectedGlass = false; selectedPennant = nil; selectedBench = false; selectedSkiff = false }
   }
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
@@ -226,6 +228,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
         if current === land.apiary.node {
           selectedHive = true
+          break
+        }
+        if current.name == "harvest cloth" {
+          selectedSite = world.projects.firstIndex { $0.name == "Orchard Cottage" }
+          selectedMeal = world.orchard?.feast
           break
         }
         if current === land.harvest.node {
@@ -326,6 +333,17 @@ final class App: NSObject, NSApplicationDelegate {
   }
   func updatePanel() {
     guard let panel else { return }
+    if var meal = selectedMeal {
+      if let latest = world.orchard?.feast, latest.start == meal.start {
+        meal = latest
+        selectedMeal = latest
+      }
+      let stitch = meal.hem == nil ? meal.stitcher.map { "\($0) is stitching the hem.\n\n" } ?? "" : ""
+      let origin = meal.cloth.map { $0.story + "\n\n" } ?? ""
+      let story = meal.cloth == nil ? meal.recollection : meal.mealStory
+      panel.displayRecord("MILLPOND    /    At the table\n\n" + stitch + origin + story + "\n\nI  Close")
+      return
+    }
     if selectedPier {
       let book = (world.fishery ?? Fishery()).history
       let text = "MILLPOND    /    Fishing book\n\n" + book + "\n\nI  Close"
@@ -487,7 +505,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nZ  Cinematic    5  Mallards\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
+      "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard book    7  Harvest table\nZ  Cinematic    5  Mallards\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
     let info =
       ([summary, detail, "K  Village chronicle    T  Boathouse story"] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -626,6 +644,13 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "7":
+        if world.orchard?.feast == nil {
+          view.key?("o")
+        } else {
+          land.following = nil
+          land.viewMode = land.viewMode == .harvest ? .pond : .harvest
+        }
       case "6":
         land.following = nil
         land.viewMode = land.viewMode == .bakery ? .pond : .bakery
@@ -1526,6 +1551,8 @@ final class App: NSObject, NSApplicationDelegate {
       let glazing = CommandLine.arguments.contains("--loft-glass")
       let glassCard = glazing && CommandLine.arguments.contains("--glass-card")
       if glazing { previewLoft() }
+      let linenCard = CommandLine.arguments.contains("--linen-card")
+      if linenCard || CommandLine.arguments.contains("--linen") { previewLinen() }
       let lintel = CommandLine.arguments.contains("--lintel")
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
@@ -1887,7 +1914,8 @@ final class App: NSObject, NSApplicationDelegate {
           print("Traced loaf", selectedLoaf!.bread.label)
         }
         if glassCard { inspectLoft() }
-        let overlay: NSView? = (showSkiff || traceLoaf || glassCard) ? scroll : (subtitle.isHidden ? nil : subtitle)
+        if linenCard { inspectLinen() }
+        let overlay: NSView? = (showSkiff || traceLoaf || glassCard || linenCard) ? scroll : (subtitle.isHidden ? nil : subtitle)
         if let book = reading ? (chronicle as NSView?) : overlay {
           book.layoutSubtreeIfNeeded()
           let rep = book.bitmapImageRepForCachingDisplay(in: book.bounds)!
@@ -2124,6 +2152,7 @@ final class App: NSObject, NSApplicationDelegate {
       let focus: Point?
       switch land.viewMode {
       case .pond: focus = land.following.map { world.people[$0].position }
+      case .harvest: focus = Point(-0.84, 0.08)
       case .bakery: focus = Point(-0.88, -2.24)
       case .mill: focus = Point(Mill.x, Mill.z)
       case .brook: focus = Point(Ground.channel(-4.64), -4.64)

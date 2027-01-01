@@ -84,6 +84,8 @@ extension World {
           orchard!.seedParcels += 1
         } else if allPlanned {
           orchard!.pigmentParcels += 1
+          if orchard!.dyes == nil { orchard!.dyes = [] }
+          orchard!.dyes!.append(parcel)
         }
       }
       pending.removeAll { $0.item == "apple seeds" || allPlanned }

@@ -93,3 +93,9 @@ Press 6 to inspect the counter. Preserve the shadow under each crust, the thin s
 Compare the same pane in the hands of a carrier, on the bridle, above the carved sign and beneath the new gallery beam. Use `--loft-glass --seed 1` with `--carrier`, `--fitting`, `--glass-card` and `--gallery`. Look for Pearl’s pale flecks in both the timber carving and the mottled turquoise glass. Preserve the lead lines and the warm brass lip around the oak. Keep the pane legible from the landing, with subtler occlusion when G brings the lens close. The frame must clear the upper room railing and flower box.
 
 The wide dusk comparison still shows a taller, denser near canopy and a harder edge between the shore rocks and planting than the concept. Keep the opening pond free of unearned buildings and let real deliveries bring the new colour into view.
+
+### Under the harvest lights
+
+Use 7 during a gathering. Keep the faces above the cloth and below the string of lights. Watch guests step up to their plates from the shop side. Leave the lane behind them open for neighbours passing the feast. Compare the bare woven border in `--preview --linen --needle --seed 1` with the embroidered edge later in the meal and again in `--preview --linen-card --reunion --seed 1`. Follow the thread across folds and keep the hem readable under the plates. At pond scale check the lights against the bakery windows.
+
+In the wide fishing view the alder now clears the mill flue and the oak trunks recede behind the roofs. The right bank still feels open compared with the concept before building begins. Keep the landing site available to the council and soften the sharp transition between the path and the bank with low planting.

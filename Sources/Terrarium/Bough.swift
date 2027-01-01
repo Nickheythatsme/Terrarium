@@ -4,9 +4,9 @@ import SceneKit
 /// A close alder on the near bank. The long edge of the trunk follows the
 /// waterline out of view, with a fork reaching back over the mill silhouette.
 extension Landscape {
-  // Tune both meshes together after framing the pier. One tenth of a metre
-  // moves the fork roughly five pixels at an 840-point preview width.
-  private static let alderOffset = SCNVector3(0.81, 0.02, 0)
+  // Carry the framing sprays in Foliage.swift with the carved fork. Leave
+  // a finger of clear sky between the low leaves and the mill chimney.
+  static let alderOffset = SIMD3<Float>(0.43, 0.08, 0)
 
   func nearBough() {
     var tree = Alder()
@@ -24,8 +24,9 @@ extension Landscape {
       float ridge = smoothstep(-0.25,0.64,furrow);
       float splinter = sin(106.0*u + 1.71*sin(16.0*v+u*39.0));
       float fissure = smoothstep(0.71,0.95,splinter)*smoothstep(-0.45,0.55,sin(v*24.0+u*43.0));
-      _surface.diffuse.rgb *= 0.66+0.53*ridge+0.13*splinter-0.27*fissure;
-      _surface.emission.rgb = _surface.diffuse.rgb * float3(0.32,0.21,0.15);
+      float mottling = sin(4.3*u+v*3.8)*cos(8.5*v+2.8*sin(3.7*u));
+      _surface.diffuse.rgb *= 0.59+0.33*ridge+0.08*splinter-0.21*fissure+0.19*mottling;
+      _surface.emission.rgb = _surface.diffuse.rgb * float3(0.27,0.23,0.16);
       """
     ]
     let crown = Node(geometry: tree.blades.geometry())
@@ -57,7 +58,7 @@ extension Landscape {
     leaves.append(m)
     for node in [trunk, crown] {
       // Do not project the near tree's shadow across the distant roofs.
-      node.position = Self.alderOffset
+      node.simdPosition = Self.alderOffset
       node.castsShadow = false
       node.categoryBitMask = 2
       foregroundBranches.addChildNode(node)
@@ -130,7 +131,7 @@ private struct Alder {
         let ribs = 0.076 * sin(5 * a + distance) + 0.041 * cos(9 * a - distance * 1.3)
         let p = origin + normal * (radius * (1 + ribs))
         let edge = max(0, normal.x * 0.65 - normal.y * 0.72 + normal.z * 0.28)
-        let tint = V(0.044, 0.031, 0.029) + V(0.204, 0.105, 0.048) * edge * edge
+        let tint = V(0.032, 0.034, 0.033) + V(0.188, 0.114, 0.047) * edge * edge
         wood.vertex(p, normal, tint * (1 + 3.1 * ribs), angle, distance)
         if i > 0 && j < sides { wood.quad(first - Int32(sides + 1) + Int32(j), Int32(sides + 1)) }
       }

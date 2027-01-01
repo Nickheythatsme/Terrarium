@@ -255,6 +255,18 @@ final class Villager {
       }
       lane += min(1, max(-1, shift)) * 0.28 * Ground.fade(1 - abs(a.z) / 0.48)
     }
+    // The table stands pondward of the path. Bend the bakery lane behind
+    // the guests so arrivals step up to their plates from the shop side.
+    var atTable = 0.0
+    if world.orchard?.feast != nil {
+      let near = Ground.fade((2.08 - abs(a.x + 0.84)) / 0.53)
+      let seat = -1.82 + 0.49 * Double(index)
+      atTable = Ground.fade(1 - abs(a.x - seat) / 0.28) * Ground.fade(-a.z / 0.64)
+        * Ground.fade((a.z + 1.12) / 0.35)
+      let aisle = -0.91 + 0.18 * lane
+      let behind = near * Ground.fade((a.z + 1.52) / 0.53) * Ground.fade((0.85 - a.z) / 0.58)
+      lane += behind * (aisle + atTable * (-0.49 - aisle) - lane)
+    }
     if let step = p.bridgeStep { lane += step.blend * (step.side - lane) }
     // The lane turns inland over the landing threshold. Keep walkers off
     // the water between the two mooring walks when the deck is in place.
@@ -299,11 +311,13 @@ final class Villager {
         "planting a tree", "planting a climbing rose", "training a climbing rose", "weaving a trellis",
         "watering the orchard", "grafting a tree", "gardening",
       ].contains(p.activity)
-    let eating = !walking && ["lunch", "eating pie", "sharing supper"].contains(p.activity)
+    let hemming = !walking && p.activity == "eating pie" && world.orchard?.feast?.stitching(p.name) == true
+    let eating = !walking && !hemming && ["lunch", "eating pie", "sharing supper"].contains(p.activity)
     let resting = !walking && p.activity == "resting"
     // Fan out the bakery's lunch places so neighbours can lift their bowls.
     let spacing = apron * Ground.fade(-a.z / 0.74) * Ground.fade((a.z + 1.38) / 0.64)
-    var seatX = a.x + 0.36 * (a.x + 0.94) * spacing
+    var seatX = a.x + 0.36 * (a.x + 0.94) * spacing * (world.orchard?.feast == nil ? 1 : 0)
+    seatX += atTable * (-0.84 + Double(index - 2) * 0.52 - seatX)
     if let site = world.projects.last, let job = site.installation, job.worker != p.name,
       p.slot != nil || p.activity == "building" {
       let near = Ground.fade((1.1 - abs(a.x - site.site.x)) / 0.7)
@@ -340,6 +354,9 @@ final class Villager {
       }).min(by: { $0.position.distance(a) < $1.position.distance(a) })
     {
       turn = atan2(peer.position.x - a.x, peer.position.z - a.z) * 0.77
+    }
+    if !walking && atTable > 0.99 {
+      turn = Double(2 - index) * 0.24 + 0.13 * sin(phase * 0.63)
     }
     root.eulerAngles.y = turn
     body.position = SCNVector3(0, 0.26 + 0.005 * sin(phase * 2.3), 0)
@@ -420,7 +437,7 @@ final class Villager {
       if baking { arms[j].eulerAngles.x = -1.64 + 0.37 * sin(phase * 3.7 + Double(j) * 0.74) }
       if tending { arms[j].eulerAngles.x = -1.48 + (j == 0 ? 0.56 : -0.33) * sin(t * 3) }
     }
-    sewing.isHidden = p.pennantWork?.phase != .sewing || walking
+    sewing.isHidden = !hemming && p.pennantWork?.phase != .sewing || walking
     if p.pennantWork?.phase == .rigging {
       head.eulerAngles.x = -0.53
       for j in 0...1 {
@@ -428,7 +445,7 @@ final class Villager {
       }
     } else if p.activity == "watching the pennants" {
       head.eulerAngles.x = -0.56
-    } else if p.pennantWork?.phase == .sewing && !walking {
+    } else if hemming || (p.pennantWork?.phase == .sewing && !walking) {
       head.eulerAngles.x = 0.38
       reach(0, to: SIMD3<Float>(-0.127, 0.145, 0.237))
       reach(1, to: SIMD3<Float>(0.079, Float(0.238 + 0.063 * sin(5 * t)), 0.25))

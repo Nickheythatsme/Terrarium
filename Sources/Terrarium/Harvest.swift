@@ -10,7 +10,10 @@ final class HarvestScene {
 
   private var lastCount = -1
   private var servings = -1
-  private var occasion: String?
+  private var tableStart: Double?
+  private var hem: String?
+  private var thread: String?
+  private var blue: Bool?
   private var season: Season?
   private var graft: Int?
   private var feast = Node()
@@ -19,7 +22,8 @@ final class HarvestScene {
     node.addChildNode(feast)
 
     bakery.position = SCNVector3(-2.06, 0.21, -0.55)
-    feast.position = SCNVector3(-0.84, 0, -0.12)
+    feast.name = "harvest cloth"
+    feast.position = SCNVector3(-0.84, 0, 0.08)
   }
 
   private func plant(_ tree: FruitTree, _ index: Int) {
@@ -122,28 +126,42 @@ final class HarvestScene {
     let market = gathering.occasion == "Harvest market"
     let picnic = gathering.occasion == "Lantern picnic"
     let fabric = dyed ? "3884BE" : (market ? "BF6839" : picnic ? "865C94" : "A84032")
-    let top = picnic ? 0.09 : 0.365
-    if !picnic {
-      for side in [-1.0, 1] {
-        feast.box(side * 0.93, 0.18, 0, 0.13, 0.35, 0.39, "804531")
-      }
+    let top = tableHeight(gathering)
+    for side in [-1.0, 1] {
+      let leg = feast.add(side * 0.93, 0, 0)
+      leg.box(0, top / 2, 0, 0.113, top, 0.30, "804531")
+      leg.box(0, 0.025, 0, 0.145, 0.075, 0.51, "6A3723")
+      leg.box(0, 0.068, 0, 0.128, 0.019, 0.35, "BA8648")
     }
-    feast.box(0, top, 0, 2.39, 0.082, 0.6, fabric)
-    if gathering.honey != nil { feast.add(0.254, top + 0.123, 0.086).honeyJar() }
+    feast.box(0, top * 0.39, 0, 2.10, 0.059, 0.083, "8B5130")
+    feast.box(0, top, 0, 2.37, 0.074, 0.58, "6F4228")
+    let linen = feast.add(0, top + 0.041, 0)
+    linen.name = "woven linen"
+    linen.geometry = Linen.drape(gathering, fabric: fabric)
+    if gathering.honey != nil { feast.add(0.240, top + 0.111, 0.086).honeyJar() }
+    func rim(_ radius: Double, _ tube: Double) -> SCNTorus {
+      let lip = SCNTorus(ringRadius: radius, pipeRadius: tube)
+      lip.ringSegmentCount = radius > 0.1 ? 32 : 18
+      lip.pipeSegmentCount = 6
+      return lip
+    }
+    let trim = dyed ? "266F88" : "A84623"
     for i in 0..<5 {
       let x = Double(i - 2) * 0.48
-      feast.box(x, top + 0.043, 0, 0.19, 0.014, 0.61, "F0D9A7")
-      feast.add(x, top + 0.075, 0, SCNCylinder(radius: 0.169, height: 0.04), "FBE4BF")
-    }
-    for i in 0..<gathering.remaining {
-      let x = Double(i % 5 - 2) * 0.48
-      let angle = Double(i / 5) * .pi * 0.4 + sin(Double(i % 5)) * 0.55
-      let slice = feast.add(x - 0.081 * sin(angle), top + 0.102, -0.081 * cos(angle))
-      slice.appleSlice(honey: gathering.honey != nil)
-      slice.eulerAngles.y = angle
-    }
-    if preview {
-      precondition(feast.childNodes.filter { $0.name == "Pie slice" }.count == gathering.remaining)
+      let plate = feast.add(x, top + 0.043, 0)
+      plate.add(0, 0.015, 0, SCNCone(topRadius: 0.178, bottomRadius: 0.127, height: 0.03), "FBE4BF")
+      plate.add(0, 0.032, 0, rim(0.171, 0.009), "FFE4AC")
+      plate.add(0, 0.032, 0, rim(0.158, 0.005), trim)
+      plate.add(0, 0.032, 0, rim(0.145, 0.003), "D99B53")
+      // Handled cider cups sit at the back edge, away from the honey pot.
+      let cup = plate.add(-0.149, 0, -0.204)
+      cup.eulerAngles.y = sin(Double(i) * 2.19) * 0.47
+      let glaze = i % 2 == 0 ? "B4512F" : "2D766D"
+      cup.add(0, 0.051, 0, SCNCone(topRadius: 0.061, bottomRadius: 0.046, height: 0.101), glaze)
+      cup.add(0, 0.102, 0, rim(0.058, 0.006), "FFE2A5")
+      cup.add(0, 0.102, 0, SCNCylinder(radius: 0.054, height: 0.002), "783413")
+      cup.add(-0.061, 0.058, 0, rim(0.030, 0.008), glaze)
+        .eulerAngles.x = .pi / 2
     }
     for sign in [-1.0, 1] {
       feast.box(sign * 1.32, 0.91, 0, 0.066, 1.88, 0.065, "885538")
@@ -168,6 +186,25 @@ final class HarvestScene {
           Double(i) * 0.255 - 1.4, 2.02, -0.08, 0.254, 0.08, 0.97, i % 2 == 0 ? fabric : "FFE3AE"
         ).eulerAngles.x = 0.24
       }
+    }
+  }
+
+  private func tableHeight(_ gathering: Gathering) -> Double {
+    gathering.occasion == "Lantern picnic" ? 0.234 : 0.365
+  }
+
+  private func serve(_ gathering: Gathering) {
+    let top = tableHeight(gathering)
+    feast.childNodes.filter { $0.name == "Pie slice" }.forEach { $0.removeFromParentNode() }
+    for i in 0..<gathering.remaining {
+      let x = Double(i % 5 - 2) * 0.48
+      let angle = Double(i / 5) * .pi * 0.4 + sin(Double(i % 5)) * 0.55
+      let slice = feast.add(x - 0.081 * sin(angle), top + 0.079, -0.081 * cos(angle))
+      slice.appleSlice(honey: gathering.honey != nil)
+      slice.eulerAngles.y = angle
+    }
+    if preview {
+      precondition(feast.childNodes.filter { $0.name == "Pie slice" }.count == gathering.remaining)
     }
   }
 
@@ -206,11 +243,19 @@ final class HarvestScene {
       }
       lastCount = orchard.baskets.count
     }
-    if occasion != orchard.feast?.occasion || servings != (orchard.feast?.remaining ?? -1) {
-      servings = orchard.feast?.remaining ?? -1
+    let meal = orchard.feast
+    if tableStart != meal?.start || hem != meal?.hem || thread != meal?.thread || blue != meal?.blue {
+      tableStart = meal?.start
+      hem = meal?.hem
+      thread = meal?.thread
+      blue = meal?.blue
+      servings = -1
       feast.childNodes.forEach { $0.removeFromParentNode() }
-      if let gathering = orchard.feast { setTable(gathering) }
-      occasion = orchard.feast?.occasion
+      if let meal { setTable(meal) }
+    }
+    if let meal, meal.remaining != servings {
+      servings = meal.remaining
+      serve(meal)
     }
   }
 }
