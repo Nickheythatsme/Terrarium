@@ -62,6 +62,11 @@ extension Landscape {
     root.haze(x, y, z + 0.14, 1.6, "FF9538", 0.36)
     root.box(x, y, z, 0.16, 0.28, 0.16, "FFD487")
     for h in [-0.16, 0.16] { root.box(x, y + h, z, 0.22, 0.06, 0.22, "452F24") }
+    for side in [-1.0, 1] {
+      root.box(x + 0.081 * side, y, z + 0.089, 0.019, 0.28, 0.018, "6D462B")
+    }
+    root.add(x, y + 0.245, z, SCNTorus(ringRadius: 0.068, pipeRadius: 0.014), "AB784B").eulerAngles
+      .x = .pi / 2
     let n = root.add(x, y, z + 0.14)
     n.light = SCNLight()
     n.light?.type = .omni
@@ -73,7 +78,7 @@ extension Landscape {
 
 extension Landscape {
   func millrace() {
-    let foam = root.add(-5.75, -0.21, 1.88)
+    let foam = root.add(-4.97, -0.21, 1.99)
     for i in 0..<4 {
       let wave = foam.add(0, 0, 0, SCNTorus(ringRadius: 0.8, pipeRadius: 0.008), "D2E8ED")
       wave.castsShadow = false
@@ -106,12 +111,12 @@ extension Landscape {
       let z = cos(k * 14.34)
       if i < 40 {
         let h = 0.32 + 0.57 * abs(x)
-        n.position = SCNVector3(0.41 + x * 0.08 - 0.19 * f, h * (1 - f * f), z * 0.29)
+        n.position = SCNVector3(0.03 + x * 0.08 + 0.077 * f, h * (1 - f * f), z * 0.29)
         n.scale.y = 0.05 + 0.17 * f
         n.opacity = 0.29 + 0.16 * x
       } else {
         n.position = SCNVector3(
-          0.18 + x * f * 0.57, 0.024 + (0.45 + 0.43 * z) * f * (1 - f), z * (0.24 + f * 0.28))
+          0.05 + x * f * 0.45, 0.024 + (0.45 + 0.43 * z) * f * (1 - f), z * (0.24 + f * 0.28))
         n.scale.y = 0.018 + 0.036 * (1 - f)
         n.opacity = 0.87 * (1 - f)
       }

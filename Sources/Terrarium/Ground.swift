@@ -5,7 +5,11 @@ enum Ground {
     let f = max(0, min(1, x))
     return f * f * (3 - 2 * f)
   }
-  static func lane(_ x: Double) -> Double { 0.14 * sin(1.21 * x + 0.45) + 0.095 * sin(0.67 * x) }
+  static func lane(_ x: Double) -> Double {
+    let bend = 0.14 * sin(1.21 * x + 0.45) + 0.095 * sin(0.67 * x)
+    let edge = fade((x - 5.97) / 0.65)
+    return bend * (1 - edge) + edge * 0.69
+  }
   static func shore(_ x: Double) -> Double { 1.28 + 0.14 * cos(x * 1.9) + 0.13 * sin(x * 3.13) }
   static func channel(_ z: Double) -> Double { 4.6 + 0.24 * sin(z * 1.25) }
   static func height(_ x: Double, _ z: Double) -> Double {
@@ -66,7 +70,7 @@ enum Ground {
       float2 uv=pt.xz;
       float grain=fract(sin(dot(floor(uv*96.0),float2(8.17,4.18)))*26491.723);
       float mottling=cos(uv.x*8.4+sin(uv.y*12.2))*sin(uv.y*6.5)+0.5*sin(19.7*uv.x+10.5*uv.y);
-      float path=abs(uv.y-0.14*sin(1.21*uv.x+0.45)-0.095*sin(0.67*uv.x));
+      float path=abs(uv.y-mix(0.14*sin(1.21*uv.x+0.45)+0.095*sin(0.67*uv.x),0.69,smoothstep(5.97,6.62,uv.x)));
       float road=1.0-smoothstep(0.29,0.51,path+0.046*mottling+0.06*grain);
       float3 meadow=mix(float3(0.06,0.121,0.036),float3(0.287,0.36,0.095),0.52+0.22*mottling+0.14*cos(1.7*uv.x));
       float3 clay=float3(0.42,0.256,0.117)*(1.0+0.08*mottling);

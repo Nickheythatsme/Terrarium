@@ -123,6 +123,7 @@ final class Landscape {
   private var trackedAt = 0.0
   var sites = [Node]()
   var stages = [Int]()
+  var spill: SCNMaterial?
   let wheel = Node()
   var seed: UInt64 = 718
   func rand() -> Double {
@@ -243,16 +244,11 @@ final class Landscape {
     }
     plantBank()
     woodland()
-    lantern(-4.46, 0.60, 3.3)
+    fishingPier()
+    spillway()
     root.box(-2.85, 0.75, -1.13, 0.08, 1.6, 0.08, "694331")
     lantern(-2.85, 1.32, -1.05)
     lantern(3.06, 0.65, 0.54)
-    for x in [-4.48, -3.52] {
-      for z in [1.7, 3.3, 5.1] {
-        root.add(x, 0, z, SCNCylinder(radius: 0.099, height: 0.94), "845339")
-      }
-    }
-
     let axle = root.add(-6.3, 1.13, 1.2)
     axle.eulerAngles.y = -0.48
     wheel.position = SCNVector3Zero
@@ -274,10 +270,10 @@ final class Landscape {
       if i % 2 == 0 { arm.box(0, 0.6, 0.28, 0.14, 1.2, 0.14, "976746") }
     }
     root.box(-6.3, 1.13, 0, 0.29, 0.29, 3.4, "644535")
-    for i in 0..<29 { root.box(-4, 0.06, 0.8 + Double(i) * 0.16, 1.2, 0.14, 0.149, "976642") }
+
     for _ in 0..<110 {
       let x = rand() * 21 - 10.5
-      if x > 3.3 && x < 5.9 { continue }
+      if x > 3.3 && x < 5.9 || abs(x + 4) < 0.76 { continue }
       root.ball(
         x, 0.06, rand() * 0.43 + 0.56, 0.07, rand() * 0.16, 0.08, rand() < 0.2 ? "F4C660" : "647D39"
       )
@@ -322,6 +318,7 @@ final class Landscape {
     water.setValue(Float(t), forKey: "phase")
     water.setValue(Float(daylight), forKey: "sun")
     wheel.eulerAngles.z = -t * 0.17
+    spill?.setValue(Float(t), forKey: "clockTime")
     animatePond(t, world.season == .winter ? 1 : daylight)
     for (i, p) in world.people.enumerated() {
       if rigs.count <= i {

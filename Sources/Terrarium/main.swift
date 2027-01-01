@@ -287,7 +287,7 @@ final class App: NSObject, NSApplicationDelegate {
           let person = land.actors[0].position
           let portrait = view.projectPoint(SCNVector3(person.x, person.y + 0.65, person.z))
           inspect(NSPoint(x: portrait.x, y: portrait.y))
-          precondition(selectedPerson != nil && panel != nil)
+          precondition(selectedPerson == 0 && panel?.string.hasPrefix(world.people[0].name) == true)
           print("Picked resident from rendered scene.")
         }
         NSApp.terminate(nil)

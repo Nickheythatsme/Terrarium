@@ -5,7 +5,7 @@ import Village
 final class Villager {
   let root = Node()
   let body = Node(), head = Node(), load = Node(), rod = Node(), hammer = Node(), bread = Node()
-  var legs = [Node](), arms = [Node](), eyes = [Node]()
+  var legs = [Node](), knees = [Node](), arms = [Node](), eyes = [Node]()
   let float = Node(), ring = Node()
   init(_ p: Person) {
     let baker = p.name == "Bram"
@@ -50,9 +50,12 @@ final class Villager {
     for side in [-1.0, 1] {
       let leg = root.add(side * 0.078, 0.26, 0)
       legs.append(leg)
-      leg.ball(0, -0.099, 0, 0.068, 0.133, 0.071, "49373A")
-      leg.ball(0, -0.204, 0.027, 0.071, 0.058, 0.105, "502D20")
-      leg.ball(0, -0.233, 0.027, 0.072, 0.027, 0.105, "302024")
+      leg.ball(0, -0.057, 0, 0.068, 0.095, 0.071, "49373A")
+      let knee = leg.add(0, -0.127, 0)
+      knees.append(knee)
+      knee.ball(0, -0.026, 0, 0.065, 0.067, 0.065, "49373A")
+      knee.ball(0, -0.077, 0.027, 0.071, 0.058, 0.105, "502D20")
+      knee.ball(0, -0.106, 0.027, 0.072, 0.027, 0.105, "302024")
       let arm = body.add(side * 0.171, 0.244, 0)
       arms.append(arm)
       arm.ball(0, -0.086, 0, 0.069, 0.134, 0.071, p.coat)
@@ -124,13 +127,19 @@ final class Villager {
     arms[0].addChildNode(bread)
     bread.ball(0, -0.24, 0.057, 0.074, 0.086, 0.061, "F3AC4E")
     root.addChildNode(rod)
+    let stool = rod.add(-0.17, -0.464, -0.16)
+    stool.add(0, 0.24, 0, SCNCylinder(radius: 0.174, height: 0.046), "BD8A56")
+    for j in 0...2 {
+      let a = Double(j) * 2.094
+      stool.box(cos(a) * 0.102, 0.11, sin(a) * 0.102, 0.05, 0.23, 0.05, "916546")
+    }
     rod.position = SCNVector3(0.17, 0.44, 0.16)
     rod.box(0, 0.46, 0.72, 0.026, 0.026, 1.73, "AC7544").eulerAngles.x = -0.57
-    rod.box(0, 0.123, 1.44, 0.008, 1.59, 0.008, "DDD3B4")
+    rod.box(0, 0.045, 1.44, 0.008, 1.75, 0.008, "DDD3B4")
     rod.addChildNode(float)
     float.ball(0, 0, 0, 0.052, 0.075, 0.052, "ED6534")
     rod.addChildNode(ring)
-    ring.position = SCNVector3(0, -0.66, 1.44)
+    ring.position = SCNVector3(0, -0.813, 1.44)
     ring.add(0, 0, 0, SCNTorus(ringRadius: 0.46, pipeRadius: 0.009), "ABC8D6")
   }
   func animate(_ p: Person, _ world: World, _ index: Int) {
@@ -140,7 +149,8 @@ final class Villager {
     let phase = t + Double(index) * 1.71
     let walking = a.distance(b) > 0.001
     let stride = walking ? sin(phase * 9) : 0
-    let lane = a.z + Ground.lane(a.x) * max(0, 1 - abs(a.z))
+    let falloff = a.z < 0 ? 1.0 : 1.0 / 2.38
+    let lane = a.z + Ground.lane(a.x) * max(0, 1 - abs(a.z) * (a.x > 5.97 ? falloff : 1.0))
     let crossing = abs(a.x - 4.6) < 1.5 && abs(a.z) < 0.5
     let rise =
       crossing
@@ -157,7 +167,7 @@ final class Villager {
       ].contains(p.activity)
     let eating = !walking && ["lunch", "eating pie", "sharing supper"].contains(p.activity)
     let resting = !walking && p.activity == "resting"
-    root.position = SCNVector3(a.x, rise - (fishing ? 0.135 : 0), lane)
+    root.position = SCNVector3(a.x, rise + (fishing ? 0.024 : 0), lane)
     var turn = walking ? atan2(b.x - a.x, b.z - a.z) : 0
     if fishing {
       turn = 0.88
@@ -192,7 +202,9 @@ final class Villager {
     rod.isHidden = !fishing
     for j in 0...1 {
       let step = j == 0 ? stride : -stride
-      legs[j].eulerAngles.x = fishing ? -1.26 : step * 0.59
+      let bend = walking ? 0.32 * max(0, cos(phase * 9) * (j == 0 ? -1 : 1)) : 0
+      legs[j].eulerAngles.x = fishing ? -1.36 : step * 0.59 - bend * 0.49
+      knees[j].eulerAngles.x = fishing ? 1.21 + 0.11 * sin(t * 2 + Double(j)) : bend
       arms[j].eulerAngles.x = load.isHidden && !fishing ? -step * 0.48 : -1.23
       arms[j].eulerAngles.z = 0
       if tending { arms[j].eulerAngles.x = -1.48 + (j == 0 ? 0.56 : -0.33) * sin(t * 3) }
@@ -205,7 +217,8 @@ final class Villager {
       let sway = pose.rowing ? sin(pose.stroke) : 0
       body.eulerAngles.x = 0.14 + sway * 0.21
       for i in 0...1 {
-        legs[i].eulerAngles.x = -1.19 * f
+        legs[i].eulerAngles.x = -1.39 * f
+        knees[i].eulerAngles.x = 1.03 * f
         arms[i].eulerAngles.x = -1.11 - 0.48 * sway
         arms[i].eulerAngles.z = (i == 0 ? -0.18 : 0.18)
       }
@@ -216,8 +229,9 @@ final class Villager {
       arms[0].eulerAngles.z = 0.48
     }
     if fishing {
+      arms[0].eulerAngles.x = -0.72 + 0.09 * sin(phase * 1.6)
       let ripple = 0.18 + (t * 0.36).truncatingRemainder(dividingBy: 1)
-      float.position = SCNVector3(0, -0.62 + sin(t * 3) * 0.032, 1.44)
+      float.position = SCNVector3(0, -0.782 + sin(t * 3) * 0.032, 1.44)
       ring.scale = SCNVector3(ripple, 1, ripple)
       ring.opacity = 1.18 - ripple
     }
