@@ -10,7 +10,7 @@ struct Choice {
 @available(macOS 26.0, *)
 func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   guard SystemLanguageModel.default.availability == .available else { return nil }
-  let choices = person == nil ? village.available : World.places.keys.sorted()
+  let choices = person == nil ? village.available : village.options
   guard !choices.isEmpty else { return nil }
   let context: String
   if let p = person {

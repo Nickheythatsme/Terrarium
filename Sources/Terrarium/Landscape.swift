@@ -318,10 +318,31 @@ final class Landscape {
         sites.append(root.add(b.site.x, 0, b.site.z))
         stages.append(-1)
       }
-      if stages[i] != b.pieces {
+      let detail = b.changes?.count ?? 0
+      if stages[i] != b.pieces + detail {
         sites[i].childNodes.forEach { $0.removeFromParentNode() }
         sites[i].house(b.width, b.roof, b.pieces)
-        stages[i] = b.pieces
+        let site = sites[i]
+        if detail >= 1 { site.box(-1.03, 1.32, 1.06, 0.15, 0.24, 0.16, "FFD487") }
+        if detail >= 2 {
+          for j in 0..<17 {
+            site.ball(
+              b.width / 2 + sin(Double(j)) * 0.11, Double(j) * 0.1, 1, 0.14, 0.12, 0.1,
+              j % 4 == 0 ? "DA6C79" : "679458")
+          }
+        }
+        if detail >= 3 {
+          site.box(0.71, 0.26, 1.49, 0.96, 0.07, 0.29, "BC8052")
+          for x in [0.32, 1.1] { site.box(x, 0.12, 1.49, 0.08, 0.25, 0.18, "8A532F") }
+        }
+        if detail >= 4 {
+          for j in 0..<13 {
+            site.ball(
+              Double(j) * 0.19 - 1.14, 1.74 - 0.15 * sin(Double(j) * 0.26), 1.35, 0.044, 0.052,
+              0.05, "FFD487")
+          }
+        }
+        stages[i] = b.pieces + detail
       }
     }
   }

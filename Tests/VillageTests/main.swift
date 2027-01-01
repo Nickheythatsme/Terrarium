@@ -17,10 +17,10 @@ for seed in 1...12 {
   town.give("apple seeds")
   var delivered = 0
   for tick in 0..<36000 {
-    let before = town.people.filter(\.carrying).count
+    let before = town.people.map(\.carrying)
     town.tick(0.1)
-    let after = town.people.filter(\.carrying).count
-    if after < before { delivered += before - after }
+    let after = town.people.map(\.carrying)
+    delivered += zip(before, after).filter { $0 && !$1 }.count
     for p in town.people where p.position.z > 1.1 {
       precondition(abs(p.position.x + 4) < 0.61)
     }
@@ -30,6 +30,7 @@ for seed in 1...12 {
   }
   precondition(town.projects.first?.name == "Orchard Cottage")
   precondition(town.projects.count == 4 && town.projects.last?.completed != nil)
-  precondition(delivered <= 64)
+  precondition(delivered == 64)
+  precondition(town.projects.allSatisfy { ($0.visits ?? 0) > 0 })
 }
 print("Simulation checks passed")

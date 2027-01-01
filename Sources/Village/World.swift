@@ -28,9 +28,20 @@ public struct Project: Codable {
   public var pieces = 0
   public var builders = [String]()
   public var completed: Int?
+  public var visits: Int?
+  public var changes: [String]?
+  public var custom: String {
+    switch name {
+    case "Reed Boathouse": return "mending nets"
+    case "Orchard Cottage": return "tending saplings"
+    case "Lantern Workshop": return "making lanterns"
+    default: return "sharing supper"
+    }
+  }
   public var width: Double
   public var story: String {
-    reason + (builders.isEmpty ? "" : "\nBuilt by " + builders.joined(separator: ", "))
+    reason + (changes?.last.map { " " + $0 } ?? "")
+      + (builders.isEmpty ? "" : "\nBuilt by " + builders.joined(separator: ", "))
       + (completed.map { " · Day \($0)" } ?? "")
   }
 }
@@ -76,6 +87,28 @@ public struct World: Codable {
   ]
   public var available: [String] {
     Self.titles.filter { title in !projects.contains { $0.name == title } }
+  }
+  public var options: [String] {
+    Self.places.keys.sorted() + projects.filter { $0.completed != nil }.map { $0.custom }
+  }
+  mutating func finishVisit(_ p: inout Person) {
+    guard let index = projects.firstIndex(where: { $0.completed != nil && $0.custom == p.activity })
+    else { return }
+    let count = (projects[index].visits ?? 0) + 1
+    projects[index].visits = count
+    if count == 1 {
+      log(
+        p.name + " was the first to spend time " + p.activity + " at " + projects[index].name + ".")
+    }
+    let additions = [
+      "put up a lantern", "planted climbing roses", "built a bench", "hung a garland",
+    ]
+    if count % 4 == 0 && count <= 16 {
+      let event = p.name + " " + additions[count / 4 - 1] + " on day " + String(day) + "."
+      projects[index].changes = (projects[index].changes ?? []) + [event]
+      p.remember(event)
+      log(projects[index].name + " · " + event)
+    }
   }
   mutating func council() {
     guard projects.last?.completed != nil || projects.isEmpty, !available.isEmpty else { return }
@@ -124,6 +157,7 @@ public struct World: Codable {
       }
       p.wait -= dt
       if p.wait > 0 { continue }
+      finishVisit(&p)
       let j = projects.count - 1
       if j >= 0 && projects[j].completed == nil {
         if p.activity == "collecting timber" {
@@ -162,10 +196,25 @@ public struct World: Codable {
         p.friends[other.name, default: 0] += 1
         p.remember("Talked with " + other.name + " while " + p.activity)
       }
+      let destinations = projects.filter { $0.completed != nil }
+      if p.plan == nil && !destinations.isEmpty && random() < 0.36 {
+        let fond = destinations.filter { project in
+          let interest = [
+            "Reed Boathouse": "fishing", "Orchard Cottage": "gardening",
+            "Lantern Workshop": "woodworking", "Honeysuckle Lodge": "meeting",
+          ][project.name]
+          return p.job == interest || p.love == interest
+        }
+        let choices = fond.isEmpty || random() < 0.3 ? destinations : fond
+        p.plan = choices[Int(random() * Double(choices.count))].custom
+      }
       let choice = p.plan ?? (random() < 0.5 ? p.job : random() < 0.8 ? p.love : "meeting")
       p.plan = nil
       p.activity = choice
       p.destination = Self.places[choice] ?? Point(0, 0)
+      if let place = destinations.first(where: { $0.custom == choice }) {
+        p.destination = Point(place.site.x, place.site.z + 1.32)
+      }
       p.destination.x += random() * 0.7 - 0.35
       p.wait = 8 + random() * 22
     }
