@@ -11,6 +11,8 @@ final class Raising {
   private var parts: [(Node, SCNVector3)] = []
   private var courses: [Node] = []
   private var slings: [Node] = []
+  private var masonry: Node?
+  private var courseHeight = 0.0
   private var pane: Node?
   private var purchase: Node?
   private var haul: Node?
@@ -30,7 +32,7 @@ final class Raising {
     } else {
       batch.house(
         project.width, project.roof, stage, style: project.design?.roof,
-        craft: project.design?.eaves, front: project.frontPlan, assembling: true)
+        craft: project.design?.eaves, front: project.frontPlan, hearth: project.hearth, assembling: true)
     }
     for node in batch.childNodes {
       parts.append((node, node.position))
@@ -41,6 +43,11 @@ final class Raising {
     courses.reverse()
     if preview { precondition(!parts.isEmpty && job.slot == project.pieces) }
     if lifting { rig(project.width) }
+    if let stack = batch.childNode(withName: "Chimney", recursively: false),
+      stack.childNodes.first?.name == "Masonry" {
+      masonry = stack
+      masonHoist(width: project.width, centre: stack.position.x)
+    }
     if let window = batch.childNode(withName: "Loft glazing", recursively: false) {
       pane = window
       // Hang a small pulley from the ridge pole. The bridle catches
@@ -74,6 +81,40 @@ final class Raising {
     n.simdPosition = (start + end) / 2
     n.simdOrientation = simd_quatf(from: [0, 1, 0], to: simd_normalize(delta))
     n.simdScale.y = simd_length(delta)
+  }
+
+  // Put the mast beyond the left verge. A second sheave above the apron
+  // turns the purchase down to the mason, clear of the finished tiles.
+  private func masonHoist(width: Double, centre: Double) {
+    let mast = -width * 0.5 - 0.48
+    let rig = batch.add(0, 0, 0)
+    rig.name = "Mason hoist"
+    let height = 4.68
+    rig.box(mast, height / 2, -0.30, 0.106, height, 0.105, "875335")
+    rig.box((mast + centre) / 2, height, -0.30, centre - mast + 0.22, 0.104, 0.11, "B27D47")
+    let brace = rig.box(0, 0, 0, 0.077, 1, 0.077, "855337")
+    lengthwise(brace, SCNVector3(mast, height - 0.83, -0.30), SCNVector3(centre - 0.27, height, -0.30))
+    let outer = -width * 0.5 - 0.42
+    rig.box(outer, height, 0.68, 0.094, 0.09, 2.15, "996132")
+    rig.box(outer, height / 2, 1.43, 0.09, height, 0.09, "855337")
+    block = SCNVector3(outer, height - 0.13, 1.67)
+    let pivot = SCNVector3(centre, height - 0.13, -0.30)
+    let corner = SCNVector3(outer, height - 0.13, -0.30)
+    for pin in [pivot, corner, block] {
+      rig.ball(pin.x, pin.y, pin.z, 0.08, 0.12, 0.063, "62402B")
+      rig.ball(pin.x, pin.y, pin.z + 0.052, 0.041, 0.041, 0.023, "D7984D")
+    }
+    func rope() -> Node {
+      let line = SCNCylinder(radius: 0.011, height: 1)
+      line.radialSegmentCount = 6
+      return rig.add(0, 0, 0, line, "E4BE7D")
+    }
+    lengthwise(rope(), pivot, corner)
+    lengthwise(rope(), corner, block)
+    purchase = rope()
+    haul = rope()
+    slings = [rope(), rope()]
+    for cord in slings { cord.name = "Stone sling" }
   }
 
   private func rig(_ width: Double) {
@@ -139,6 +180,17 @@ final class Raising {
         let seat = cap ? ease(0.86, 0.14) : ease(0, 0.21)
         node.isHidden = cap && seat == 0
         node.position.y = goal.y + 0.25 * (1 - seat)
+      } else if node.name == "Chimney", !landing, node.childNodes.first?.name == "Masonry" {
+        let courses = node.childNodes.filter { $0.name == "Masonry" }
+        for (row, blocks) in courses.enumerated() {
+          let seat = ease(Double(row) * 0.094, 0.094)
+          blocks.isHidden = seat <= 0
+          blocks.position.y = (1 - seat) * 0.19
+          if seat > 0 {
+            let base = row < 8 ? -0.148 + Double(row) * 0.132 : row == 8 ? 0.94 : 1.073
+            courseHeight = base + blocks.position.y
+          }
+        }
       } else if landing && node.name == "Loft glazing" {
         let lift = ease(0.07, 0.63)
         let seat = ease(0.65, 0.29)
@@ -183,7 +235,8 @@ final class Raising {
     let position = actor.root.position
     actor.root.eulerAngles.y = atan2(anchor.x - position.x, anchor.z - position.z)
     actor.hammer.isHidden = true
-    let pull = 0.5 - 0.5 * cos(p * .pi * 8)
+    let pull = masonry == nil ? 0.5 - 0.5 * cos(p * .pi * 8) :
+      0.5 + 0.5 * cos(min(p, 0.94) * .pi * 2 / 0.094)
     actor.body.eulerAngles.x = 0.11 - 0.24 * pull
     actor.head.eulerAngles.x = -0.43 + 0.11 * pull
     let grip = SCNVector3(0, 0.65 - 0.21 * pull, 0.193)
@@ -201,6 +254,12 @@ final class Raising {
       }
     }
     for (i, rope) in slings.enumerated() {
+      if let masonry {
+        let pin = SCNVector3(i == 0 ? -0.222 : 0.222, courseHeight, 0.03)
+        lengthwise(rope, SCNVector3(masonry.position.x, 4.55, -0.30), masonry.convertPosition(pin, to: batch))
+        rope.isHidden = p <= 0 || p >= 0.94
+        continue
+      }
       if let pane {
         let pin = SCNVector3(i == 0 ? -0.151 : 0.151, 0.156, 0.02)
         lengthwise(rope, block, pane.convertPosition(pin, to: batch))

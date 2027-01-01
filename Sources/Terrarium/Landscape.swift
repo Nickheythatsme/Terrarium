@@ -50,7 +50,7 @@ extension Node {
   }
   func house(
     _ w: Double, _ roof: String, _ step: Int = 16, style: Design.Roof? = nil,
-    craft: Design.Eaves? = nil, front: FrontPlan? = nil, assembling: Bool = false
+    craft: Design.Eaves? = nil, front: FrontPlan? = nil, hearth: Hearth? = nil, assembling: Bool = false
   ) {
     // The moving batch and the fixed frame share one architectural grammar.
     func includes(_ stage: Int) -> Bool { assembling ? step == stage : step >= stage }
@@ -96,7 +96,15 @@ extension Node {
     }
     if includes(9) { gableEnds(width: w, roof: roof) }
     if includes(11) { ridge(w + 0.64, 2.894, roof) }
-    if includes(12) { chimney(-w * 0.29) }
+    if includes(12) {
+      if let hearth, !hearth.inherited { craftedChimney(-w * 0.29, hearth) }
+      else {
+        chimney(-w * 0.29)
+        if hearth != nil {
+          childNode(withName: "Chimney", recursively: false)?.add(0, 1.193, 0).name = "Flue"
+        }
+      }
+    }
     if let front {
       for glass in [false, true] where includes(glass ? 14 : 13) {
         let door = add(-0.55, 0, 0.883)
@@ -178,6 +186,7 @@ final class Landscape {
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
+      rooftop = false
       doorstep = false
       if viewMode != .building { pinnedBuild = nil }
       // At arm’s length the pond-wide occlusion radius darkens whole faces.
@@ -194,6 +203,12 @@ final class Landscape {
     set { viewMode = newValue ? .building : .pond }
   }
   private var detailView: ViewMode?
+  var rooftop = false {
+    didSet {
+      navigation.reset()
+      trackedBuild = nil
+    }
+  }
   var doorstep = false {
     didSet {
       if oldValue != doorstep {
@@ -220,6 +235,7 @@ final class Landscape {
   private var focus = SCNVector3Zero
   private var trackedAt = 0.0
   var sites = [Node]()
+  var hearthSmoke = [Int: HearthSmoke]()
   private var eaves = [Int: EaveWork]()
   var stages = [Int]()
   private var roses = [Int: (phase: Int, node: Node)]()
@@ -399,6 +415,7 @@ final class Landscape {
     root.box(-2.85, 0.75, -1.13, 0.08, 1.6, 0.08, "694331")
     lantern(-2.85, 1.32, -1.05, reflectionKey: "pathLamp")
     bridgeRail()
+    westRail.bridgeVerge(flowers: bankFlowers)
     installWheel()
     root.millAbutment()
     root.addChildNode(wheat.node)
@@ -561,7 +578,10 @@ final class Landscape {
           sites[i].landingLine(b, raising: rigger?.pennantWork?.cloth)
           sites[i].mountShelf(b, fitter: fitter, stage: shelfStage)
         } else {
-          sites[i].house(b.width, b.roof, b.pieces, style: b.design?.roof, craft: b.design?.eaves, front: b.frontPlan)
+          sites[i].house(b.width, b.roof, b.pieces, style: b.design?.roof, craft: b.design?.eaves, front: b.frontPlan, hearth: b.hearth)
+          if b.hearth != nil, let stack = sites[i].childNode(withName: "Chimney", recursively: false) {
+            hearthSmoke[i] = HearthSmoke(sites[i], stack: stack)
+          }
           if b.name == "Orchard Cottage" && b.pieces >= 11 {
             sites[i].dormer(b.roof, at: b.width * 0.076, glazed: b.pieces >= 14, round: true)
           }
@@ -623,6 +643,7 @@ final class Landscape {
         }
         stages[i] = signature
       }
+      if let hearth = b.hearth { hearthSmoke[i]?.update(hearth, time: t, phase: Double(i) * 0.21) }
       if let rose = b.rose {
         let winter = world.season == .winter
         let bloom = rose.flowering(at: t)
@@ -924,7 +945,19 @@ final class Landscape {
         let level = sites[index].position.y
         let x = site.site.x
         let z = site.site.z
-        if doorstep && site.isBoathouse {
+        if rooftop && site.hearth != nil {
+          let building = sites[index]
+          let centre = -site.width * 0.29
+          let aim = building.convertPosition(SCNVector3(centre, 3.43, -0.30), to: nil)
+          let eye = building.convertPosition(SCNVector3(centre - 2.13, 4.41, 2.04), to: nil)
+          camera.position = eye
+          let up = SCNVector3(0, 1, 0), front = SCNVector3(0, 0, -1)
+          camera.look(at: aim, up: up, localFront: front)
+          reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+          reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z), up: up, localFront: front)
+          camera.camera?.fieldOfView = 33
+          reflection.eye.camera?.fieldOfView = 33
+        } else if doorstep && site.isBoathouse {
           let aim = SCNVector3(x, gallery ? 2.57 : hoist ? 1.43 : 2.08, z + (gallery ? 2.13 : 1.13))
           let eye = SCNVector3(x + (hoist ? 1.58 : 0.31), aim.y + 0.21, aim.z + (hoist ? 4.68 : 2.58))
           camera.position = eye
@@ -1060,6 +1093,7 @@ final class Landscape {
       let hillside = watchBuild && trackedBuild == "Orchard Cottage"
       camera.camera?.zNear = hillside ? 8.4 : viewMode == .brook ? 4.07 : 1
     }
+    if rooftop { camera.camera?.zNear = 0.5 }
     if doorstep, let i = buildingIndex(in: world), !world.projects[i].isBoathouse {
       camera.camera?.zNear = sites[i].scale.z * (world.projects[i].name == "Honeysuckle Lodge" ? 4.155 : 3.85)
     }
@@ -1097,7 +1131,7 @@ final class Landscape {
         case .nest: distance = 2.7
         case .mill: distance = 6.4
         case .skiff, .mallards: distance = 3
-        default: distance = doorstep ? (trackedBuild == "Reed Boathouse" ? (framedLift ? 4.9 : 2.6) : 4.7) : 10
+        default: distance = rooftop ? 3.33 : doorstep ? (trackedBuild == "Reed Boathouse" ? (framedLift ? 4.9 : 2.6) : 4.7) : 10
         }
       }
       let height = 2 * halfHeight * distance

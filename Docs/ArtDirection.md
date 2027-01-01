@@ -99,3 +99,9 @@ The wide dusk comparison still shows a taller, denser near canopy and a harder e
 Use 7 during a gathering. Keep the faces above the cloth and below the string of lights. Watch guests step up to their plates from the shop side. Leave the lane behind them open for neighbours passing the feast. Compare the bare woven border in `--preview --linen --needle --seed 1` with the embroidered edge later in the meal and again in `--preview --linen-card --reunion --seed 1`. Follow the thread across folds and keep the hem readable under the plates. At pond scale check the lights against the bakery windows.
 
 In the wide fishing view the alder now clears the mill flue and the oak trunks recede behind the roofs. The right bank still feels open compared with the concept before building begins. Keep the landing site available to the council and soften the sharp transition between the path and the bank with low planting.
+
+### Chimney silhouettes and the bridge verge
+
+Compare the roof view (8) from the same village with `--preview --hearth --seed 1` and the variants `--twin` and `--cowl`. Keep warm irregular courses, a fine glaze line borrowed from the household and a dark opening under each rolled lip. In `--masonry` the cap must wait for the final courses. Add `--overview` to check the mason under the hoist and the line running out over the apron. Smoke should emerge from the opening and carry the heat of the fire at the time each wisp left. Check the transition from apple harvest to a winter carrying trip with `--firewood`.
+
+At pond level, look for the split rails between the glowing shop and the bridge. Keep the short east hurdle clear of the future slip. The meadowsweet can break up the masonry edge in summer but should recede in winter. The wooded horizon remains busier and the stonework more regular than in the concept.

@@ -151,3 +151,22 @@ extension Node {
     }
   }
 }
+
+extension Node {
+  func appleWood() {
+    for i in 0..<7 {
+      let angle = Double(i) * .pi / 3
+      let r = i == 6 ? 0 : 0.051
+      let twig = add(0.013 * sin(3.5 * angle), r * cos(angle), r * sin(angle))
+      twig.eulerAngles.z = .pi / 2 + 0.043 * sin(angle)
+      let length = 0.44 + 0.055 * sin(2.3 * angle)
+      twig.pole(0.028, 0.021, length, ["875639", "653F2F", "A57049"][i % 3])
+      for sign in [-1.0, 1] {
+        twig.add(0, sign * length / 2, 0).pole(0.018, 0.018, 0.003, "EEBC74")
+      }
+    }
+    for x in [-0.115, 0.115] {
+      add(x, 0, 0, SCNTorus(ringRadius: 0.076, pipeRadius: 0.009), "CBA368").eulerAngles.z = .pi / 2
+    }
+  }
+}

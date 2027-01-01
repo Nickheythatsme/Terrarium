@@ -45,6 +45,7 @@ extension Project {
   public var history: String {
     var lines = [name, work, reason]
     if let rose { lines.append(rose.story) }
+    if let hearthStory { lines.append(hearthStory) }
     if let installation {
       lines.append(installation.worker + " is " + work.lowercased() + ".")
     }
@@ -270,7 +271,9 @@ public struct Design: Codable, Equatable {
   public let roof: Roof
   public let span: Span
   public let door: FrontPlan.Door?
-  public init(eaves: Eaves, roof: Roof, span: Span, door: FrontPlan.Door? = nil) {
+  public let chimney: Hearth.Style?
+  public init(eaves: Eaves, roof: Roof, span: Span, door: FrontPlan.Door? = nil, chimney: Hearth.Style? = nil) {
+    self.chimney = chimney
     self.door = door
     self.eaves = eaves
     self.roof = roof

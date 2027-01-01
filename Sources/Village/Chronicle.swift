@@ -16,6 +16,9 @@ extension World {
   /// Older saves know the day of a dedication but not its time of day.
   /// Recover only documented events and keep their original dates.
   public mutating func resumeVisit() {
+    for i in projects.indices where !projects[i].isBoathouse && projects[i].hearth == nil {
+      projects[i].hearth = Hearth(existing: projects[i])
+    }
     lastVisit = max(time, chronicle?.last?.time ?? 0)
     guard chronicle == nil else { return }
     chronicle = []

@@ -86,6 +86,7 @@ public struct Orchard: Codable {
   public var deliveries: [AppleBatch]?
   public var batches: [AppleBatch] { deliveries ?? baskets.map { AppleBatch(grower: $0) } }
   public var appleCount: Int { batches.reduce(0) { $0 + $1.count } }
+  public var prunings: [String]?
   public var harvests = 0
   public var used = 0
   public var nextPlanting = 0.0
@@ -300,6 +301,10 @@ extension World {
         orchard!.trees[index].lastPicker = p.name
         orchard!.trees[index].pickedYear = picked
         orchard!.harvests += 1
+        let tree = orchard!.trees[index]
+        let source = tree.gifted ? " grown from your apple seeds" : ""
+        let fuel = "prunings from \(tree.gardener)'s tree #\(index + 1)\(source), cut by \(p.name) in year \(picked + 1)"
+        p.kindling = fuel
         p.basket = orchard!.trees[index].gardener
         p.appleBatch = AppleBatch(
           grower: orchard!.trees[index].gardener, tree: index, year: picked, picker: p.name,
@@ -312,6 +317,11 @@ extension World {
         let batch = p.appleBatch ?? AppleBatch(grower: name)
         orchard!.deliveries = orchard!.batches + [batch]
         orchard!.baskets.append(name)
+        if let bundle = p.kindling {
+          let pile = orchard!.prunings ?? []
+          orchard!.prunings = Array((pile + [bundle]).suffix(10))
+          p.kindling = nil
+        }
         p.appleBatch = nil
         p.basket = nil
         p.remember("Delivered \(batch.count) apples from " + name + "'s tree.")

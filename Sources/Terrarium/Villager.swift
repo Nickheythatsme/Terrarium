@@ -375,7 +375,7 @@ final class Villager {
     }
     let present =
       p.activity == "bringing honey" ? "honey" : p.activity == "sowing wildflowers" ? "seeds" : nil
-    let cargo = p.cutting != nil && p.carrying ? "hazel" : p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
+    let cargo = p.kindling != nil && p.basket == nil ? "apple wood" : p.cutting != nil && p.carrying ? "hazel" : p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
     let pane = cargo == "glass" && p.slot == 13 ? world.projects.last?.loftGlass : nil
     let cargoKey = pane?.pattern.rawValue ?? (cargo == "apples" ? "apples-\(p.appleBatch?.count ?? 6)" : cargo)
     let label = cargo == "rose cutting" ? "rose cutting" + (p.roseWork?.rose.ribbon ?? "") : cargoKey
@@ -394,13 +394,16 @@ final class Villager {
         load.hazelBundle()
       } else if material == "apples" {
         load.fruitBasket(p.appleBatch?.count ?? 6)
+        if p.kindling != nil { load.add(0, -0.044, 0.175).appleWood() }
+      } else if material == "apple wood" {
+        load.appleWood()
       } else {
         load.cargo(material, pane: pane)
       }
       load.name = label
     }
     load.isHidden = p.lampWork != nil
-      || (present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil)
+      || (p.kindling == nil && present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil)
     hammer.eulerAngles.x = 0
     hammer.position = SCNVector3Zero
     hammer.isHidden = !working || p.cutting != nil

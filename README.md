@@ -95,6 +95,18 @@ The calendar advances through four 20-minute seasons. Once Orchard Cottage opens
 
 Click a fruit tree or press O for the orchard ledger once construction starts. S suggests the cottage, then cycles harvest suggestions after opening. A contributes seeds for planting or grafting. B supplies blue pigment for roofs, then table linen once the village has commissioned all four buildings. The inspector shows the current season and weather.
 
+### A fire from a gift
+
+Choose a new cottage, workshop or lodge with **1–4** and press **8** to watch the stack go up or look down on the pot. Hide the inspector with I. Click the chimney to see who brought the stone, who set it, who lit the first fire and where the fuel came from. Press 8 again for the building overview or Esc for the pond.
+
+The council can choose a coiled beehive pot, a rain hood or paired flues. Twin pots require a generous footprint. With local decisions the cottage favours the beehive, the workshop a hood and the lodge twin pots. The glaze picks up the window trim. Older houses keep their original clay pot.
+
+The first visitor to settle at a newly built house can burn the offcuts from its door. Later, look for a bundle of apple wood on a fruit basket and a small rack beside the bakery. In winter or passing rain, a neighbour on the way to a cold house can pick up a bundle while passing the rack. One bundle gives about four minutes of heat at normal speed. Smoke and window glow fade as the fire dies. A neighbour who arrives while the room is warm remembers the keeper. The on-device model can consider warm destinations.
+
+Try `swift run Terrarium --preview --hearth --seed 1` with `--masonry`, `--twin`, `--cowl` or `--firewood`. Use `--preview --hearth-card --seed 1 --prunings` to inspect a later fire from gifted seed.
+
+### Gathering at the table
+
 Press **7** during a gathering to sit opposite the guests. Click the tablecloth to trace the gift and the harvest. Between gatherings, 7 opens the orchard book. Cinematic mode can visit once guests arrive.
 
 After all four commissions, each new blue pigment parcel dyes one cloth. The baker leaves the needle for a neighbour. The first other guest with time to sew adds trim in their coat colour. A fisher might remember a particular trout with a wave. A gardener can stitch a bee when pollination brought more apples. An apple honours the growers. When the council chooses the same occasion again without fresh dye, the neighbours bring that cloth back. Its maker is especially keen to attend.

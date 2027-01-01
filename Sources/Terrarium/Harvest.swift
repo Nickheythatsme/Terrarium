@@ -7,6 +7,7 @@ final class HarvestScene {
   private var foliage = [Node]()
   private var fruits = [Node]()
   private let bakery = Node()
+  private var billets = [Node]()
 
   private var lastCount = -1
   private var servings = -1
@@ -242,6 +243,26 @@ final class HarvestScene {
         precondition(fruit.count == orchard.appleCount)
       }
       lastCount = orchard.baskets.count
+    }
+    if let pile = orchard.prunings {
+      if billets.isEmpty {
+        let p = World.woodRack
+        let rack = node.add(p.x, Ground.height(p.x, p.z), p.z)
+        rack.box(0, 0.061, 0, 0.62, 0.094, 0.38, "633923")
+        for side in [-1.0, 1] {
+          rack.box(0.27 * side, 0.33, 0, 0.06, 0.65, 0.29, "905638")
+        }
+        let bundle = Node()
+        bundle.appleWood()
+        let piece = bundle.flattenedClone()
+        for j in 0..<10 {
+          let slot = piece.clone()
+          slot.position = SCNVector3(0, 0.175 + Double(j / 2) * 0.147, j % 2 == 0 ? -0.08 : 0.08)
+          rack.addChildNode(slot)
+          billets.append(slot)
+        }
+      }
+      for (j, twig) in billets.enumerated() { twig.isHidden = j >= pile.count }
     }
     let meal = orchard.feast
     if tableStart != meal?.start || hem != meal?.hem || thread != meal?.thread || blue != meal?.blue {

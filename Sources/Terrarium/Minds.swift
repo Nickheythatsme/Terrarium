@@ -40,6 +40,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.returnVisit(p).map { "Your pennant recalls this journey: " + $0.story + " The flowers have reopened. You may " + $0.returnAction + " to repay the kindness." } ?? "")
       \(village.hullMemory(for: p) ?? "")
       \(village.roseIdeas(p).map { "You could " + $0.action + ". Your friend visited " + String($0.rose.visits) + " times." }.joined(separator: " "))
+      \(village.warmRooms)
       \(village.supperContext(p) ?? "")
       \(village.eveningContext(p) ?? "")
       \(village.brookContext(p) ?? "")
@@ -83,7 +84,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
     && choices.contains { $0 != "Reed Boathouse" }
   let request = """
     \(context)
-    \(chooseDoor ? "Choose a door to suit the residents. A stable door opens halfway to pass produce, a round arch welcomes guests, and panelled doors show off the joiner’s craft. The boathouse has its own slip." : "")
+    \(chooseDoor ? "Choose a door to suit the residents. A stable door opens halfway to pass produce, a round arch welcomes guests, and panelled doors show off the joiner’s craft. Choose a chimney too. A beehive pot keeps out birds, a cowl shields against rain, and twin pots need a generous footprint for two fires. The boathouse has its own slip and no chimney." : "")
     Bee garden: \(village.meadow?.ready == true ? "Honey ready to collect":"Comb filling"). \(village.meadow?.packets.count ?? 0) packets of wildflower seeds awaiting sowing.
     Weather: \(village.weather.description). Seek shelter in heavy rain or snow when it makes sense.
     It is \(village.season.rawValue), year \(village.year+1). The bakery has \(village.orchard?.baskets.count ?? 0) baskets of apples.
@@ -99,7 +100,10 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
     fields.append(field("roof", ["slate", "moss", "clay"]))
     fields.append(field("footprint", ["compact", "generous"]))
   }
-  if chooseDoor { fields.append(field("door", FrontPlan.Door.allCases.map(\.rawValue))) }
+  if chooseDoor {
+    fields.append(field("door", FrontPlan.Door.allCases.map(\.rawValue)))
+    fields.append(field("chimney", Hearth.Style.allCases.filter { $0 != .original }.map(\.rawValue)))
+  }
   let schema = try GenerationSchema(
     root: .init(name: "Decision", properties: fields), dependencies: [])
   let output = try await LanguageModelSession().respond(to: request, schema: schema).content
@@ -115,7 +119,9 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
     if chooseDoor && action != "Reed Boathouse" {
       let token = try output.value(String.self, forProperty: "door")
       guard let door = FrontPlan.Door(rawValue: token) else { return nil }
-      design = Design(eaves: base.eaves, roof: base.roof, span: base.span, door: door)
+      let pot = try output.value(String.self, forProperty: "chimney")
+      guard let chimney = Hearth.Style(rawValue: pot) else { return nil }
+      design = Design(eaves: base.eaves, roof: base.roof, span: base.span, door: door, chimney: chimney)
     }
   }
   return Choice(resident: person?.name, action: action, design: design)

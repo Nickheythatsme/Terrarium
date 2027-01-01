@@ -175,10 +175,11 @@ final class App: NSObject, NSApplicationDelegate {
   var selectedPennant: String?
   var selectedBench = false
   var selectedMeal: Gathering?
+  var selectedHearth = false
   var selectedGlass = false
   var selectedSkiff = false
   var selectedSite: Int? {
-    didSet { selectedMeal = nil; selectedGlass = false; selectedPennant = nil; selectedBench = false; selectedSkiff = false }
+    didSet { selectedHearth = false; selectedMeal = nil; selectedGlass = false; selectedPennant = nil; selectedBench = false; selectedSkiff = false }
   }
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
@@ -228,6 +229,12 @@ final class App: NSObject, NSApplicationDelegate {
         }
         if current === land.apiary.node {
           selectedHive = true
+          break
+        }
+        if current.name == "Chimney", let site = current.parent,
+          let index = land.sites.firstIndex(of: site), world.projects[index].hearth != nil {
+          selectedSite = index
+          selectedHearth = true
           break
         }
         if current.name == "harvest cloth" {
@@ -381,6 +388,13 @@ final class App: NSObject, NSApplicationDelegate {
     }
     if let index = selectedSite {
       let site = world.projects[index]
+      if selectedHearth, let hearth = site.hearth, let story = site.hearthStory {
+        let heat = hearth.heat(at: world.time)
+        let state = heat <= 0 ? "Cold hearth" : heat > 0.45 ? "Fire burning" : "Low fire"
+        panel.displayRecord(site.name.uppercased() + "\n" + state + "\n\n" + story +
+          "\n\n8  Roof view    I  Close")
+        return
+      }
       if selectedGlass, let pane = site.loftGlass, let story = site.glassStory {
         var lines = ["REED BOATHOUSE\n\(pane.artist)’s window", story]
         if let job = site.addition, job.loads.count >= 3 {
@@ -505,7 +519,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard book    7  Harvest table\nZ  Cinematic    5  Mallards\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
+      "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard book    7  Harvest table    8  Roof\nZ  Cinematic    5  Mallards\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
     let info =
       ([summary, detail, "K  Village chronicle    T  Boathouse story"] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -559,7 +573,7 @@ final class App: NSObject, NSApplicationDelegate {
       guard let self else { return }
       if key == "z" || key == "Z" { toggleCinema(); return }
       if ["0", "t", "T", "k", "K", "i", "p", "m", "h", "c", "u", "y", "n", "g", "j",
-          "d", "e", "x", "l", "\u{1b}", "1", "2", "3", "4", "5", "6", "o"].contains(key) {
+          "d", "e", "x", "l", "\u{1b}", "1", "2", "3", "4", "5", "6", "7", "8", "o"].contains(key) {
         takeControl()
       }
       let before = world.parcelNumber
@@ -644,6 +658,18 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "8":
+        if land.rooftop {
+          land.rooftop = false
+        } else if let i = (panel == nil ? land.pinnedBuild : selectedSite)
+          ?? world.projects.firstIndex(where: { ($0.hearth?.heat(at: self.world.time) ?? 0) > 0 })
+          ?? world.projects.lastIndex(where: { $0.hearth != nil }),
+          world.projects.indices.contains(i), world.projects[i].hearth != nil {
+          land.following = nil
+          land.watchBuild = true
+          land.pinnedBuild = i
+          land.rooftop = true
+        }
       case "7":
         if world.orchard?.feast == nil {
           view.key?("o")
@@ -725,7 +751,10 @@ final class App: NSObject, NSApplicationDelegate {
         if let number = Int(key), world.projects.count >= number {
           selectedPerson = nil
           selectedSite = number - 1
-          if land.watchBuild { land.pinnedBuild = selectedSite }
+          if land.watchBuild {
+            land.pinnedBuild = selectedSite
+            if world.projects[number - 1].isBoathouse { land.rooftop = false }
+          }
           if panel == nil { togglePanel() }
           updatePanel()
         }
@@ -1553,6 +1582,8 @@ final class App: NSObject, NSApplicationDelegate {
       if glazing { previewLoft() }
       let linenCard = CommandLine.arguments.contains("--linen-card")
       if linenCard || CommandLine.arguments.contains("--linen") { previewLinen() }
+      let hearthCard = CommandLine.arguments.contains("--hearth-card")
+      if hearthCard || CommandLine.arguments.contains("--hearth") { previewHearth() }
       let lintel = CommandLine.arguments.contains("--lintel")
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
@@ -1913,9 +1944,10 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(selectedLoaf?.slot == slot && panel?.string.contains(selectedLoaf!.bread.label) == true)
           print("Traced loaf", selectedLoaf!.bread.label)
         }
+        if hearthCard { inspectHearth() }
         if glassCard { inspectLoft() }
         if linenCard { inspectLinen() }
-        let overlay: NSView? = (showSkiff || traceLoaf || glassCard || linenCard) ? scroll : (subtitle.isHidden ? nil : subtitle)
+        let overlay: NSView? = (showSkiff || traceLoaf || glassCard || linenCard || hearthCard) ? scroll : (subtitle.isHidden ? nil : subtitle)
         if let book = reading ? (chronicle as NSView?) : overlay {
           book.layoutSubtreeIfNeeded()
           let rep = book.bitmapImageRepForCachingDisplay(in: book.bounds)!
@@ -2255,6 +2287,8 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
       precondition(site.roof == design.tint)
       if !site.isBoathouse {
         precondition(design.door != nil && site.frontPlan?.door == design.door)
+        precondition(design.chimney != nil && site.hearth?.inherited == false)
+        precondition(scene.hearthSmoke[0]?.wisps.count == (site.hearth?.style == .twin ? 2 : 1))
       }
       print("Verified scene graph for", site.name, design.eaves.rawValue, site.width)
       for _ in 0..<48000 {

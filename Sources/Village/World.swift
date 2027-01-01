@@ -40,6 +40,7 @@ public struct Person: Codable {
   public var honey: Honey?
   public var basket: String?
   public var appleBatch: AppleBatch?
+  public var kindling: String?
   public var outings: [String: Int]?
   mutating func remember(_ s: String) {
     memories = Array((memories + [s]).suffix(15))
@@ -78,6 +79,7 @@ public struct Project: Codable {
   public var commission: Commission?
   public var flowerRope: Bool?
   public var design: Design?
+  public var hearth: Hearth?
   public var frontPlan: FrontPlan?
   public var deliveries: [Delivery]?
   public var installation: Installation?
@@ -201,6 +203,7 @@ public struct World: Codable {
     let record = commission(title, owner: owner)
     let color = record.parcel?.item == "blue pigment" ? "386B89" : design.tint
     let width = (design.span == .generous ? 2.76 : 2.3) + random() * 0.34
+    let front = index == 0 ? nil : FrontPlan(owner: owner, record: record, design: design, people: people)
     projects.append(
       Project(
         name: title,
@@ -208,7 +211,7 @@ public struct World: Codable {
         roof: color, site: site, commission: record,
         flowerRope: title == "Reed Boathouse" && design.eaves == .flowering ? true : nil,
         design: design,
-        frontPlan: index == 0 ? nil : FrontPlan(owner: owner, record: record, design: design, people: people),
+        hearth: front.map { Hearth(title, record, design, $0) }, frontPlan: front,
         width: width))
     if let patron = people.firstIndex(where: { $0.name == record.sponsor }) {
       people[patron].remember(
@@ -256,6 +259,7 @@ public struct World: Codable {
         time, trees: orchard?.trees ?? [], clear: clear,
         sowing: people.contains { $0.packet != nil })
       updateNeedsAndFriendships()
+      visitHearths()
       if Int(time) % 10 == 0 { discussAdditions() }
     }
     if time >= nextCouncil {
@@ -294,6 +298,9 @@ public struct World: Codable {
       }
       if sail(&p) { continue }
       if p.route == nil && p.position.distance(p.destination) > 0.001 { p.prepareRoute() }
+      if orchard?.prunings?.isEmpty == false && abs(p.position.x - Self.woodRack.x) < 0.33 {
+        takeKindling(&p)
+      }
       if p.walk(dt) { continue }
       if p.life?.benchSeat != nil && p.life?.benchSeat?.arrived == nil {
         p.life?.benchSeat?.arrived = time
