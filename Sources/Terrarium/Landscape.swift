@@ -146,6 +146,7 @@ final class Landscape {
   var aspect = 16.0 / 9
   var actors = [Node]()
   var rigs = [Villager]()
+  var paving = SCNMaterial()
   var navigation = PondNavigation() { didSet { reflection.nextTime = -1 } }
   private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
   private var atWorkshop = false
@@ -569,8 +570,10 @@ final class Landscape {
         rigs[i].climb(visit, at: t, site: sites[index], project: world.projects[index])
       }
       if i < 5 {
-        earth.geometry?.firstMaterial?.setValue(
-          NSValue(scnVector3: actors[i].position), forKey: "resident" + String(i))
+        let feet = NSValue(scnVector3: actors[i].position)
+        let key = "resident" + String(i)
+        earth.geometry?.firstMaterial?.setValue(feet, forKey: key)
+        paving.setValue(feet, forKey: key)
       }
     }
     if let raising, let worker = world.people.firstIndex(where: { $0.name == raising.work.worker })

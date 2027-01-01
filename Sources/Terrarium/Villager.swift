@@ -220,7 +220,7 @@ final class Villager {
     }
   }
 
-  func carry(_ material: String, sway: Double) {
+  func carry(_ material: String, sway: Double, slope: Double) {
     // Run beams along the shoulder so they clear the bridge parapets.
     // For smaller parcels cup the base or grip the sides at their real width.
     typealias V = SIMD3<Float>
@@ -233,7 +233,7 @@ final class Villager {
       body.eulerAngles.z += 0.06
       head.eulerAngles.z = -0.18
       load.position = SCNVector3(stack ? -0.31 : -0.284, 0.345, 0.037)
-      load.eulerAngles = SCNVector3(-0.12 + sway * 0.036, 0, 0.042)
+      load.eulerAngles = SCNVector3(-0.12 + sway * 0.036 - slope, 0, 0.042)
       let support = V(0.012, stack ? -0.115 : -0.108, 0.208)
       reach(0, to: load.simdConvertPosition(support, to: body))
       // Keep the other sleeve free for balance.
@@ -300,7 +300,9 @@ final class Villager {
       knees[j].eulerAngles.x = (0.54 - 0.42 * step) * (1 - across)
     }
   }
-  func animate(_ p: Person, _ world: World, _ index: Int) {
+  func animate(_ original: Person, _ world: World, _ index: Int) {
+    let passage = Bridge.passage(world, index)
+    let p = passage.walker
     jointedArms.isHidden = true
     heldLamp.isHidden = true
     sleeves[1].isHidden = false
@@ -322,7 +324,7 @@ final class Villager {
     let apron = Ground.fade((a.x + 2.5) / 0.4) * Ground.fade((0.72 - a.x) / 0.44)
     if a.z < 0 { lane += apron * min(-a.z, 1.0) * Ground.fade((a.z + 1.8) / 0.78) * 0.925 }
     // Keep the same passing side through an overtake, even as x ordering reverses.
-    // Fade back to the route centre at doorways and narrow the gap on the bridge.
+    // Fade back to the route centre at doorways and take a side on the arch.
     if abs(a.z) < 0.48 {
       var shift = 0.0
       for (j, peer) in world.people.enumerated() where j != index {
@@ -330,15 +332,17 @@ final class Villager {
         let close = Ground.fade((1.24 - abs(other.x - a.x)) / 0.74)
         shift += (index < j ? -1 : 1) * close * Ground.fade(1 - abs(other.z) / 0.48)
       }
-      let narrow = Ground.fade((Bridge.reach + 0.55 - abs(a.x - Bridge.centre)) / 0.55)
-      lane += min(1, max(-1, shift)) * (0.28 - 0.075 * narrow) * Ground.fade(1 - abs(a.z) / 0.48)
+      lane += min(1, max(-1, shift)) * 0.28 * Ground.fade(1 - abs(a.z) / 0.48)
     }
+    lane += passage.blend * (passage.side - lane)
     // The lane turns inland over the landing threshold. Keep walkers off
     // the water between the two mooring walks when the deck is in place.
     var deck = 0.0
     if abs(a.x - 8) < 1.95,
       let house = world.projects.first(where: { $0.isBoathouse && $0.pieces >= 2 }) {
+      // Turn onto the landing only after both boots clear the parapet.
       let approach = Ground.fade((1.95 - abs(a.x - 8)) / 0.54)
+        * Ground.fade((a.x - Bridge.centre - Bridge.reach) / 0.37)
       let frontage = Ground.fade((a.z + 0.6) / 0.6) * (1 - Ground.fade(a.z / 1.24))
       lane += approach * frontage * (0.19 + 0.54 * a.z - lane)
       deck = Ground.fade((house.width * 0.41 + 0.37 - abs(a.x - 8)) / 0.27)
@@ -422,6 +426,8 @@ final class Villager {
     body.eulerAngles.x = working || tending ? 0.32 + 0.14 * sin(phase * 3) : walking ? 0.085 : 0
     head.eulerAngles.y = walking ? 0.05 * stride : 0.23 * sin(phase * 0.74)
     head.eulerAngles.x = resting ? 0.37 : 0.048 * sin(phase * 1.94)
+    head.eulerAngles.y += 0.55 * passage.glance
+    head.eulerAngles.x += 0.15 * passage.glance
     let blink = resting || (phase + 1).truncatingRemainder(dividingBy: 4.7) < 0.13
     for eye in eyes { eye.scale.y = blink ? 0.08 : 1 }
     let present =
@@ -493,7 +499,11 @@ final class Villager {
     if walking && p.activity != "rowing" && p.activity != "riding in the skiff" {
       walk(p, turn: turn, crossing: crossing, deck: deck)
     }
-    if !load.isHidden, let cargo { carry(cargo, sway: stride) }
+    if !load.isHidden, let cargo {
+      let d = a.x - Bridge.centre
+      let slope = atan2(Bridge.deck(d + 0.68) - Bridge.deck(d - 0.68), 1.36)
+      carry(cargo, sway: stride, slope: slope * sin(turn) * passage.blend)
+    }
     let passenger = p.activity == "riding in the skiff"
     if passenger || p.activity == "rowing", let pose = world.boatPose {
       let f = pose.boarding

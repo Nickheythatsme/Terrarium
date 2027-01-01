@@ -167,6 +167,8 @@ Run `swift run Terrarium --preview --mill` for the sheaf crossing the bridge, or
 
 Run `swift run Terrarium --preview --beam` to see the first timber crossing after 200 seconds. The worker balances the beam on one shoulder. `--preview --mill --worker` follows the wheat carrier and checks planted ankle positions against the bridge deck across a copy of the delivery, including a mid-stride save and reload. Use `--preview --flour --worker` for the two-handed sack grip. Each resident's step phase advances with walking distance and survives a reload. Older saves begin at the start of a stride.
 
+Run `swift run Terrarium --preview --passing` to see Kit meet Alden and Elowen during a timber delivery. Add `--wide` for the pond view. Walkers keep to opposite sides of the arch, glance at oncoming neighbours and leave space for long loads. The preview checks that reloading preserves their poses and that all three stay clear of one another without reversing during the pass. Spacing adjusts the rendered stride along the route and leaves simulation timings unchanged.
+
 ### At the bakery door
 
 Click either resident during a conversation to read the current line. After a full exchange, each remembers the other's favourite bread. The inspector lists learned preferences beside friends' names. The on-device model gets these personal notes, and a baker choosing a recipe for a friend can draw on them when ingredients allow. The first time the intended friend eats such a loaf, the bakery book keeps the original words and the lunch together.

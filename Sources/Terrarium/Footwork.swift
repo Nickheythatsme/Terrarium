@@ -59,7 +59,7 @@ extension Villager {
   static func verifyCrossing(_ start: World, _ index: Int) {
     var world = start
     let rig = Villager(world.people[index])
-    var previous: (Int, Double)?
+    var previous: (Int, Double, Double)?
     var frames = 0
     var slip = 0.0
     var error = 0.0
@@ -70,16 +70,16 @@ extension Villager {
       guard abs(p.position.x - Bridge.centre) < Bridge.reach - 0.12 else { continue }
       rig.animate(p, world, index)
       precondition(!rig.load.isHidden && !rig.jointedArms.isHidden)
-      let stance = (p.gaitCycle ?? 0) < 0.5 ? 0 : 1
+      let stance = (Bridge.passage(world, index).walker.gaitCycle ?? 0) < 0.5 ? 0 : 1
       let ankle = rig.boots[stance].worldPosition
-      if let (side, x) = previous, side == stance {
-        slip = max(slip, abs(ankle.x - x))
+      if let (side, x, z) = previous, side == stance {
+        slip = max(slip, hypot(ankle.x - x, ankle.z - z))
       }
       let slope =
         rig.boots[stance].eulerAngles.x + rig.knees[stance].eulerAngles.x
         + rig.legs[stance].eulerAngles.x
       error = max(error, abs(ankle.y - 0.056 / cos(slope) - Bridge.deck(ankle.x - Bridge.centre)))
-      previous = (stance, Double(ankle.x))
+      previous = (stance, Double(ankle.x), Double(ankle.z))
       frames += 1
       if frames == 72 {
         world = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))

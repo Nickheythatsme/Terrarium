@@ -25,7 +25,7 @@ extension Landscape {
       // Recessed stones stay dark beneath the crossing even in diffuse dusk light.
       m.shaderModifiers?[.surface]?.append("""
 
-        float shelter = smoothstep(0.29,0.56,abs(world.z));
+        float shelter = smoothstep(0.435,0.705,abs(world.z));
         float lane = smoothstep(0.34,0.66,n.y);
         float light = mix(0.38,1.0,max(shelter,lane));
         _surface.diffuse.rgb *= light;
@@ -33,6 +33,29 @@ extension Landscape {
         """)
       return m
     }
+    // Feet polish the stone down the middle. Damp moss survives by the kerbs.
+    paving = shades[0].copy() as! SCNMaterial
+    let rock = paving.shaderModifiers![.surface]!
+    paving.shaderModifiers = [.surface: """
+      #pragma arguments
+      float3 resident0;
+      float3 resident1;
+      float3 resident2;
+      float3 resident3;
+      float3 resident4;
+      \(rock)
+      float3 residents[5]={resident0,resident1,resident2,resident3,resident4};
+      float contact=1.0;
+      for(int i=0;i<5;i++){
+        float3 delta=(world-residents[i])*float3(2.65,1.9,3.95);
+        contact*=1.0-0.84*exp(-1.85*dot(delta,delta));
+      }
+      float wear=1.0-smoothstep(0.39,0.57,abs(world.z)+0.027*veins);
+      float slab=floor((world.x-2.96)*5.7927);
+      float tone=0.69+0.11*sin(18.7*slab+2.0)+0.09*cos(4.32*slab);
+      _surface.diffuse.rgb=mix(_surface.diffuse.rgb,granite*tone,wear)*contact;
+      _surface.emission.rgb*=contact*(0.84-0.33*wear);
+      """]
     func stone(_ vertices: [NSPoint], _ z: Double, _ depth: Double, _ index: Int, bevel: Double = 0.016) {
       let path = NSBezierPath()
       path.move(to: vertices[0])
@@ -40,7 +63,7 @@ extension Landscape {
       path.close()
       let block = SCNShape(path: path, extrusionDepth: depth)
       block.chamferRadius = bevel
-      block.firstMaterial = shades[index % shades.count]
+      block.firstMaterial = index == -1 ? paving : shades[index % shades.count]
       let n = Node(geometry: block)
       n.position.z = z
       arc.addChildNode(n)
@@ -56,7 +79,7 @@ extension Landscape {
         let x = Double(i) * Bridge.reach / 32
         return NSPoint(x: x, y: Bridge.underside(x) + 0.027)
       }
-    stone(core, 0, 0.952, 7, bevel: 0.005)
+    stone(core, 0, 1.242, 7, bevel: 0.005)
     func spring(_ t: Double, _ expand: Double) -> NSPoint {
       NSPoint(x: (Bridge.radius + expand) * sin(t), y: -0.305 + (Bridge.rise + expand) * cos(t))
     }
@@ -73,7 +96,7 @@ extension Landscape {
       let points = [
         spring(left, 0), spring(right, 0), spring(right, thickness), spring(left, thickness),
       ]
-      stone(points, 0, 1.109 + 0.013 * sin(Double(i) * 5), i == 6 ? 6 : i * 3 % 7)
+      stone(points, 0, 1.399 + 0.013 * sin(Double(i) * 5), i == 6 ? 6 : i * 3 % 7)
     }
     // Smaller stones between the vault and roadway. Their lower edges tuck
     // behind the arch ring. The course splits where it reaches each bank.
@@ -95,7 +118,7 @@ extension Landscape {
             NSPoint(x: side * b, y: level(b, row + 1) - 0.006),
             NSPoint(x: side * a, y: level(a, row + 1) - 0.006),
           ]
-          stone(points, 0, 1.045 + 0.012 * cos(Double(i)), (i + row * 3 + 1) % 6)
+          stone(points, 0, 1.335 + 0.012 * cos(Double(i)), (i + row * 3 + 1) % 6)
         }
       }
     }
@@ -108,7 +131,7 @@ extension Landscape {
         [
           NSPoint(x: x0, y: y0), NSPoint(x: x1, y: y1), NSPoint(x: x1, y: y1 - 0.102),
           NSPoint(x: x0, y: y0 - 0.102),
-        ], 0, 0.94, i * 2 % 7, bevel: 0.009)
+        ], 0, 1.27, -1, bevel: 0.009)
     }
     for side in [-1.0, 1] {
       for j in 0..<13 {
@@ -121,7 +144,7 @@ extension Landscape {
           [
             NSPoint(x: a, y: y0 - 0.044), NSPoint(x: b, y: y1 - 0.044), NSPoint(x: b, y: y1 + top),
             NSPoint(x: a, y: y0 + top),
-          ], side * 0.49, 0.181 + 0.012 * cos(Double(j)), (5 * j + 4) % 7, bevel: 0.024)
+          ], side * 0.635, 0.17, (5 * j + 4) % 7, bevel: 0.024)
       }
     }
     // Small hanging mats root in damp joints beneath the coping.
@@ -131,18 +154,40 @@ extension Landscape {
       m.lightingModel = .lambert
       return m
     }
+    typealias V = SIMD3<Float>
+    var greenery = Array(repeating: PetalMesh(), count: moss.count)
     for (i, x) in [-1.39, -1.13, -0.89, 0.64, 1.12, 1.38].enumerated() {
       let y = Bridge.deck(x) - 0.058
       for j in 0...10 {
         let t = Double(j + 13 * i)
         let u = x + 0.076 * sin(t * 2.6)
         let drop = j < 7 ? 0.016 * Double(j) : 0
-        let tuft = arc.ball(
-          u, min(y, Bridge.deck(u) - 0.047) - drop, 0.546,
-          0.037 + 0.012 * cos(t), 0.028, 0.036, "484E26")
-        tuft.geometry?.firstMaterial = moss[j < 7 ? j % 2 : 2]
+        let centre = V(Float(u), Float(min(y, Bridge.deck(u) - 0.047) - drop), 0.691)
+        greenery[j < 7 ? j % 2 : 2].ellipsoid(
+          centre, [Float(0.037 + 0.012 * cos(t)), 0.028, 0.036], simd_quatf(angle: 0, axis: [0, 1, 0]))
+      }
+      // Paired, tapering leaflets spill over the pond face at a few joints.
+      guard i == 1 || i == 2 || i == 4 else { continue }
+      for strand in 0..<3 {
+        let angle = Float(strand - 1) * 0.59 + 0.18 * sin(Float(i * 3))
+        let spin = simd_quatf(angle: angle, axis: [0, 0, 1])
+        let base = V(Float(x), Float(y), 0.717)
+        let count = 5 + (i + strand * 2) % 4
+        let length = Float(count) * 0.024
+        greenery[0].ellipsoid(
+          base + spin.act([0, -length / 2, 0]), [0.003, length / 2, 0.003], spin)
+        for k in 0..<count {
+          let size = 1 - 0.55 * Float(k) / Float(count)
+          for side: Float in [-1, 1] {
+            let leaf = spin * simd_quatf(angle: side * 1.05, axis: [0, 0, 1])
+            let stem = base + spin.act([0, -0.024 * Float(k) + side * 0.004, 0])
+            greenery[1 + (k + strand) % 2].ellipsoid(
+              stem + leaf.act([0, -0.027 * size, 0]), V(0.012, 0.034, 0.006) * size, leaf)
+          }
+        }
       }
     }
+    for i in moss.indices { arc.addChildNode(greenery[i].node(moss[i])) }
     let crossing = arc.flattenedClone()
     crossing.position.x = Bridge.centre
     root.addChildNode(crossing)

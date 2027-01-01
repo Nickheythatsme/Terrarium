@@ -1000,6 +1000,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
         precondition(land.following != nil)
       }
+      if CommandLine.arguments.contains("--passing") {
+        let (crossing, walker) = Villager.verifyPassing()
+        world = crossing
+        if !CommandLine.arguments.contains("--wide") { land.following = walker }
+      }
       if CommandLine.arguments.contains("--beam") {
         for _ in 0..<12000 {
           world.tick(0.1)
