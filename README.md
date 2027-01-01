@@ -97,6 +97,10 @@ When the boathouse sponsor remembers a trout, a carving of that fish goes above 
 
 Try `swift run Terrarium --preview --fishing`, adding `--waiting`, `--rise`, `--wide` or `--returning` to see different moments. With `--rise`, look beside the float for the trout’s dorsal fin and the wake it leaves before the bite. The angler glances toward it. An empty cast only sends out waves from the float. Run `swift run Terrarium --preview --voyage --lintel` to inspect a boathouse that the village chose independently.
 
+In spring and summer a barn swallow sometimes comes down the brook in fair weather. It skims the pond, rises to clear a passing skiff and rests on the last pier post. An angler watching from nearby can remember the visit once a year and tell a neighbour. The story enters the chronicle when the neighbour replies. The next time they make plans, the on-device model can weigh that tip alongside their other interests.
+
+Run `swift run Terrarium --preview --swallow` to see an actual sighting. Add `--brook` to see the flight past the falls or `--skim` for the low pass. Use `--preview --swallow-talk` to find a conversation that follows a sighting.
+
 The pond view starts close to the fishing pier. As the village begins the boathouse, the camera eases east over 48 seconds of village time to include the landing and the outward stroke of the oars. Pause freezes that movement. Reopening a village with a boathouse project starts at the wider view. Follow and detail views keep their own framing.
 
 Run `swift run Terrarium --preview --landing-pan` to follow a village given blue pigment without requesting a building. This checks the camera and reflected image during the transition, verifies the composition after reopening and renders the new site 200 seconds later.

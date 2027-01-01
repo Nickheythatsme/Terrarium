@@ -59,13 +59,14 @@ public struct Fishery: Codable, Equatable {
     Trout("Moon", "a pale crescent by the gill", 5, 29),
   ]
   public fileprivate(set) var records = [CatchRecord]()
+  public internal(set) var swallows: [SwallowSighting]?
   public fileprivate(set) var casts = 0
   public fileprivate(set) var catches = 0
   public init() {}
 
   public var history: String {
     let lines = records.reversed().map { "Day \(1 + Int($0.time / 1200)) · " + $0.note }
-    return (["\(casts) casts · \(catches) trout released"] + lines).joined(separator: "\n")
+    return (["\(casts) casts · \(catches) trout released"] + lines + (swallows ?? []).reversed().map { $0.note }).joined(separator: "\n")
   }
 
   public func inspiration(for angler: String) -> TroutSign? {
@@ -139,6 +140,7 @@ extension World {
       let conditions = weather
       p.cast = fishery!.begin(p, time: time, weather: conditions)
     }
+    if let cast = p.cast { noticeSwallow(&p, cast: cast) }
     guard let cast = p.cast, !cast.credited, let index = cast.fish,
       cast.phase(at: time) >= 0.82, fishery!.trout.indices.contains(index)
     else { return }

@@ -101,7 +101,7 @@ struct SoundTracker {
       let focused = following == i
       if let cast = p.cast {
         // Tackle.pose swings out, drops the cork and finally releases the fish.
-        let yaw = p.position.z < 4.6 ? 1.49 : (p.position.x < -4 ? 0.82 : 1.26)
+        let yaw = Tackle.yaw(at: p.position)
         func water(_ reach: Double) -> Point {
           Point(p.position.x + sin(yaw) * reach, p.position.z + cos(yaw) * reach)
         }

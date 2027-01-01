@@ -23,6 +23,7 @@ extension Landscape {
       float3 cottageWindow;
       float3 pathLamp;
       float3 bridgeLamp;
+      float4 skim;
       float4 troutRise0;
       float4 troutRise1;
       float4 troutRise2;
@@ -95,6 +96,13 @@ extension Landscape {
           d+=delta*(pulse*band*0.027/max(0.09,r));
           crestLight+=pulse*(0.83+0.27*choppy+0.23*swell);
         }
+      }
+      if(skim.w>0.0) {
+        float2 offset=w.xz-skim.xy;
+        float band=(length(offset)-0.035-0.32*skim.z+0.004*choppy)/(0.013+pixelWidth*0.4);
+        float rim=exp2(-band*band)*(1.0-smoothstep(0.21,1.4,skim.z));
+        crestLight+=rim*(0.81+0.15*swell);
+        d+=offset*0.038*rim*band;
       }
       // Stagger impacts in world space so they stay put when the camera follows a resident.
       float rainLight=0.0;
@@ -205,6 +213,7 @@ extension Landscape {
       _output.color.rgb=col+rainLight*float3(0.104,0.165,0.20);
       """
     ]
+    water.setValue(NSValue(scnVector4: SCNVector4Zero), forKey: "skim")
     water.setValue(NSValue(scnVector3: Mill.impact), forKey: "impact")
     water.setValue(reflection.texture, forKey: "pool")
     self.water = water

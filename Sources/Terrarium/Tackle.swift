@@ -4,6 +4,11 @@ import Village
 /// Rod, line, float and fish share one local frame at the angler's feet.
 final class Tackle {
   typealias V = SIMD3<Float>
+
+  // Leave a clear approach to the end post, even during the backswing.
+  static func yaw(at seat: Point) -> Double {
+    seat.z < 4.6 ? 1.49 : (seat.x < -4 ? 0.50 : 1.26)
+  }
   let root: Node
   private let cork = Node(), fish = Node(), tail = Node(), reel = Node()
   private var cane = [Node](), line = [Node]()
@@ -198,5 +203,17 @@ final class Tackle {
       }
     }
     fish.addChildNode(body.flattenedClone())
+  }
+}
+
+extension Tackle {
+  func distanceToLine(from point: SIMD3<Float>) -> Float {
+    (cane + line).reduce(Float.infinity) { gap, part in
+      let a = part.simdConvertPosition([0, -0.5, 0], to: nil)
+      let b = part.simdConvertPosition([0, 0.5, 0], to: nil)
+      let ab = b - a
+      let along = simd_dot(point - a, ab) / max(0.000001, simd_length_squared(ab))
+      return min(gap, simd_distance(point, a + ab * max(0, min(1, along))))
+    }
   }
 }

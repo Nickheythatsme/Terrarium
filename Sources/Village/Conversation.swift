@@ -17,6 +17,7 @@ public struct Conversation: Codable, Equatable {
   public internal(set) var dedication: WinterLamp?
   public internal(set) var sighting: BrookNote?
   public internal(set) var hull: HullMemory?
+  public internal(set) var swallow: SwallowSighting?
   public let preferences: [BreadMemory]
   public static let duration = 4.0
   public func speaker(at time: Double) -> String {
@@ -102,6 +103,10 @@ extension World {
       people[i].life?.conversation = chat
       people[j].life?.conversation = chat
       return
+    } else if let chat = swallowTalk(p, q) {
+      people[i].life?.conversation = chat
+      people[j].life?.conversation = chat
+      return
     } else if let loaf = p.lunchLoaf, p.activity == "lunch", loaf.baker == q.name {
       first = "Is this one of yours?"
       second =
@@ -153,6 +158,15 @@ extension World {
     for i in people.indices {
       guard let chat = people[i].life?.conversation, time >= chat.started + Conversation.duration
       else { continue }
+      if let note = chat.swallow,
+        let j = people.indices.first(where: { $0 != i && people[$0].life?.conversation == chat }) {
+        people[i].life?.conversation = nil
+        people[j].life?.conversation = nil
+        if people[i].position.distance(people[j].position) < 1 {
+          shareSwallow(chat, note, people[i].name == chat.second ? i : j)
+        }
+        continue
+      }
       if let note = chat.hull,
         let j = people.indices.first(where: { $0 != i && people[$0].life?.conversation == chat }) {
         people[i].life?.conversation = nil

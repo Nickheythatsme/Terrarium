@@ -1133,6 +1133,48 @@ final class App: NSObject, NSApplicationDelegate {
         print(world.projects.first { $0.isBoathouse }?.history ?? "Not yet built")
         print("Boat", world.crossing?.rower ?? "moored", world.boatPose?.point as Any)
       }
+      if CommandLine.arguments.contains("--swallow-talk") {
+        var heard = false
+        for _ in 0..<96000 {
+          world.tick(0.1)
+          guard let i = world.people.firstIndex(where: { world.conversation(with: $0)?.swallow != nil }),
+            let chat = world.conversation(with: world.people[i]) else { continue }
+          land.following = i
+          for _ in 0..<7 { world.tick(0.1) }
+          print(chat.first, chat.opening, chat.second, chat.reply)
+          heard = true
+          break
+        }
+        precondition(heard)
+      }
+      if CommandLine.arguments.contains("--swallow") {
+        Swallow.checkVisit()
+        let skim = CommandLine.arguments.contains("--skim")
+        let falls = CommandLine.arguments.contains("--brook")
+        var found = false
+        for _ in 0..<96000 {
+          world.tick(0.1)
+          guard let visit = world.swallowVisit else { continue }
+          if falls || skim {
+            let moment = falls ? 1.94 : 5.04
+            guard abs(visit.elapsed - moment) <= 0.051 else { continue }
+          } else {
+            guard let sighting = world.fishery?.swallows?.last, sighting.time == world.time,
+              let i = world.people.firstIndex(where: { $0.name == sighting.observer })
+            else { continue }
+            precondition(visit.perched && world.people[i].memories.contains(sighting.note))
+            print(sighting.note)
+            if !CommandLine.arguments.contains("--wide") { land.following = i }
+          }
+          let saved = try! JSONEncoder().encode(world)
+          let restored = try! JSONDecoder().decode(World.self, from: saved)
+          precondition(restored.swallowVisit == visit && restored.fishery?.swallows == world.fishery?.swallows)
+          print("Swallow", world.time, visit.elapsed)
+          found = true
+          break
+        }
+        precondition(found)
+      }
       let upstream = CommandLine.arguments.contains("--brook")
       if upstream {
         land.darters.checkSeasons(in: world)
@@ -1672,6 +1714,16 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
         break
       }
       guard heard else { exit(10) }
+      var pier = World(seed: 2)
+      for _ in 0..<6000 {
+        pier.tick(0.1)
+        if pier.fishery?.swallows?.last?.listener != nil { break }
+      }
+      guard let listener = pier.people.first(where: { pier.swallowContext($0) != nil }),
+        pier.options(for: listener).contains("fishing"),
+        let thought = try await deliberate(pier, person: listener),
+        pier.options(for: listener).contains(thought.action) else { exit(13) }
+      print("After hearing about the swallow", listener.name, "chose", thought.action)
       var snowy = World(seed: 2)
       snowy.give("blue pigment")
       for _ in 0..<74000 {

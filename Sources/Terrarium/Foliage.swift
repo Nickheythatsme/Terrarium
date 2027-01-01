@@ -28,7 +28,34 @@ private struct Leaves {
     }
     triangles += [0, 1, 2, 0, 2, 3, 2, 1, 4, 2, 4, 3].map { first + Int32($0) }
   }
-  func mesh(_ tint: String) -> SCNGeometry {
+  // A shallow dome with a broad shoulder and a drooping tip. Reuse the
+  // same ring on every spray, bending it into the plane of each leaf.
+  private static let rim: [(Float, Float)] = [
+    (0, 0), (0.17, 0.64), (0.54, 1), (0.87, 0.73), (1, 0),
+    (0.86, -0.73), (0.56, -1), (0.18, -0.61)
+  ]
+
+  mutating func oval(_ base: V, _ angle: Double, _ span: Double, _ lift: Double) {
+    let outward = V(Float(cos(angle)), 0, Float(sin(angle)))
+    let length = Float(span)
+    let along = outward * length + V(0, Float(lift) - length * 0.35, 0)
+    let across = V(-outward.z, 0, outward.x)
+    let face = simd_normalize(simd_cross(across, along))
+    let first = Int32(positions.count)
+    positions.append(SCNVector3(base + along * 0.52 + face * (0.215 * length)))
+    normals.append(SCNVector3(face))
+    for (i, uv) in Self.rim.enumerated() {
+      let (u, v) = uv
+      let arch = 0.48 * u * (1 - u) - 0.047 * v
+      let offset = across * (v * 0.38) + face * arch
+      positions.append(SCNVector3(base + along * u + offset * length))
+      let normal = face + across * (v * 0.51) + outward * (1.19 * u - 0.5)
+      normals.append(SCNVector3(simd_normalize(normal)))
+      triangles += [first, first + 1 + Int32(i), first + 1 + Int32((i + 1) % Self.rim.count)]
+    }
+  }
+
+  func mesh(_ tint: String, crown: Bool = false) -> SCNGeometry {
     let geometry = SCNGeometry(
       sources: [SCNGeometrySource(vertices: positions), SCNGeometrySource(normals: normals)],
       elements: [SCNGeometryElement(indices: triangles, primitiveType: .triangles)])
@@ -49,6 +76,18 @@ private struct Leaves {
       _geometry.position.y+=0.008*flow;
       """
     ]
+    if crown {
+      // Pockets of sun follow groups of branches, including in the reflection.
+      // Tint the seasonal palette instead of replacing the autumn or snow colour.
+      m.shaderModifiers?[.surface] = """
+      #pragma body
+      float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
+      float2 q=p.xy+float2(0.31,-0.43)*p.z;
+      float dapple=sin(4.7*q.x+1.3*sin(3.2*q.y))*cos(5.6*q.y+0.72*sin(9.2*q.x));
+      float sunPatch=smoothstep(-0.14,0.81,dapple+0.21*sin(21.7*q.x-19.4*q.y));
+      _surface.diffuse.rgb*=mix(float3(0.76,0.86,0.94),float3(1.61,1.32,0.93),sunPatch);
+      """
+    }
     geometry.materials = [m]
     return geometry
   }
@@ -192,13 +231,21 @@ extension Landscape {
         // All pond cameras look up-valley. Retain the silhouette on far
         // boughs, spending the extra triangles on visible faces.
         let pairs = near || (dz > 0.05 && z > -8.6) ? 1 : 0
+        // Spend the extra vertices on the visible canopy above the roofs.
+        // The backs of sprays and distant scrub keep the four-triangle fold.
+        let detailed = dz > -0.19 && z > -10.8 && abs(x) < 12 && by > 1.72 && by < 6.7
         for j in -pairs...pairs {
           let side = Double(j)
           let span = length * (j == 0 ? 0.89 : 0.62)
           let shade = min(12, max(8, tint + j))
-          batches[shade].blade(
-            bx, by, bz, angle + side * 0.79, span,
-            span * (near ? 0.4 : 0.36), lift * (j == 0 ? 1.08 : 0.65) + side * span * 0.17)
+          let pitch = lift * (j == 0 ? 1.08 : 0.65) + side * span * 0.17
+          if detailed {
+            let stem = P(Float(bx), Float(by), Float(bz))
+            batches[shade].oval(stem, angle + side * 0.81, span * 0.93, pitch)
+          } else {
+            batches[shade].blade(
+              bx, by, bz, angle + side * 0.79, span, span * (near ? 0.4 : 0.36), pitch)
+          }
         }
       }
     }
@@ -243,6 +290,11 @@ extension Landscape {
     ] {
       oak(x, z, h, w)
     }
+    // A young oak fills the opening below the tall branches behind the mill.
+    // Isolate its draws so the planting of every existing tree stays stable.
+    let millSeed = seed
+    oak(-8.52, -7.63, 3.52, 1.03)
+    seed = millSeed
     // Low oak scrub between the workbench and the wooded spur.
     let scrubSeed = seed
     for i in 0..<20 {
@@ -466,7 +518,7 @@ extension Landscape {
     seed = savedSeed
     root.addChildNode(grove.flattenedClone())
     for (i, batch) in batches.enumerated() where !batch.positions.isEmpty {
-      let node = Node(geometry: batch.mesh(tones[i]))
+      let node = Node(geometry: batch.mesh(tones[i], crown: i >= 8))
       node.castsShadow = false
       leaves.append(node.geometry!.firstMaterial!)
       root.addChildNode(node)

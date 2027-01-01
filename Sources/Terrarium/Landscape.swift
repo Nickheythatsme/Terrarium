@@ -186,6 +186,7 @@ final class Landscape {
   var stages = [Int]()
   var raising: Raising?
   let mist = ValleyMist()
+  let swallow = Swallow()
   let darters = Darters()
   var stream: SCNMaterial?
   var spill: SCNMaterial?
@@ -261,6 +262,7 @@ final class Landscape {
     marshFlowers(line)
     root.addChildNode(mist.node)
     root.addChildNode(darters.node)
+    root.addChildNode(swallow.root)
     seed = arrangement
     ridges()
     var houseIndex = 0
@@ -430,6 +432,8 @@ final class Landscape {
     let weather = world.weather
     mist.update(t, daylight: daylight, weather: weather)
     darters.update(world)
+    let visit = world.swallowVisit
+    swallow.update(visit, boat: world.boatPose?.point, water: water)
     water.setValue(Float(weather.drizzle), forKey: "rainfall")
     let seasonTime = t.truncatingRemainder(dividingBy: 4800)
     let growth = Ground.fade((seasonTime + 48) / 110) * (1 - Ground.fade((seasonTime - 2190) / 635))
@@ -557,6 +561,12 @@ final class Landscape {
         root.addChildNode(rig.root)
       }
       rigs[i].animate(p, world, i)
+      if let visit, visit.perched, let cast = p.cast,
+        (0.18...0.60).contains(cast.phase(at: t)), p.position.distance(Point(-3.308, 5.59)) < 1.7 {
+        let gaze = Ground.fade((visit.elapsed - 7) / 0.7) * Ground.fade((20 - visit.elapsed) / 0.7)
+        let local = rigs[i].root.convertPosition(swallow.root.worldPosition, from: nil)
+        rigs[i].head.eulerAngles.y += max(-0.69, min(0.69, atan2(local.x, local.z))) * gaze
+      }
       if p.activity == World.brookAction && p.position.distance(World.brookPoint) < 0.001 {
         rigs[i].watch(darters.blue, time: t, remaining: p.wait)
       }
@@ -608,6 +618,7 @@ final class Landscape {
         }
       }
     }
+    var pierTurn: CGFloat = 0
     var desired = following.map { actors[$0].position } ?? SCNVector3Zero
     if let following {
       let person = world.people[following]
@@ -621,10 +632,14 @@ final class Landscape {
         desired.x -= 0.35
         desired.y += 0.056
       }
-      if person.cast != nil {
+      if let cast = person.cast {
         desired.x += 0.61
-        desired.z += 0.57
-        desired.y += 0.09
+        if person.position.x < -4 && person.position.z > 4.6 {
+          pierTurn = Ground.fade((t - cast.started) / 2.2)
+            * Ground.fade((cast.started + cast.duration - t) / 1.8)
+        }
+        desired.z += 0.57 + 0.41 * pierTurn
+        desired.y += 0.09 - 0.15 * pierTurn
       }
       if person.pennantWork?.phase == .rigging || person.activity == "watching the pennants" {
         desired.y += 0.48
@@ -750,11 +765,13 @@ final class Landscape {
       // and clip the near side of the mill, which sits between us and the logs.
       let approach = max(0, min(1, (-target.x - 4.5) / 2.2))
       let yard = approach * approach * (3 - 2 * approach)
-      let pitch: CGFloat = atan2(6.79, 24.0) + 0.235 * yard
+      // Look back over open water to see the float beyond the outer pile.
+      let angle: CGFloat = 0.67 * pierTurn
+      let pitch: CGFloat = atan2(6.79, 24.0) + 0.235 * yard + 0.08 * pierTurn
       let distance: CGFloat = hypot(6.79, 24.0)
       let aimHeight = target.y + 0.36 + 0.11 * yard
-      let eye = SCNVector3(target.x, aimHeight + distance * sin(pitch),
-                           target.z + distance * cos(pitch))
+      let eye = SCNVector3(target.x + distance * cos(pitch) * sin(angle), aimHeight + distance * sin(pitch),
+                           target.z + distance * cos(pitch) * cos(angle))
       if abs(eye.x - camera.position.x) + abs(eye.z - camera.position.z) > 0.02 {
         reflection.nextTime = -1
       }

@@ -40,6 +40,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
       \(village.returnVisit(p).map { "Your pennant recalls this journey: " + $0.story + " The flowers have reopened. You may " + $0.returnAction + " to repay the kindness." } ?? "")
       \(village.hullMemory(for: p) ?? "")
       \(village.brookContext(p) ?? "")
+      \(village.swallowContext(p) ?? "")
       \(village.benchContext(p) ?? "")
       \(village.lilyOuting.map { "The flowers are open now. You can " + $0 + " if the skiff is free and you know the route." } ?? "")
       \(village.lightTheme.map { "The winter theme is to " + $0 + ". If you want to join in, choose a dedication based on its memory." } ?? "")

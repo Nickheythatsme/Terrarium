@@ -403,7 +403,7 @@ final class Villager {
     } else if baking {
       turn = Double.pi + 0.3 * sin(phase * 0.8)
     } else if fishing {
-      turn = a.z < 4.6 ? 1.49 : (a.x < -4 ? 0.82 : 1.26)
+      turn = Tackle.yaw(at: a)
     } else if tending {
       turn = 1.35
     } else if working {
