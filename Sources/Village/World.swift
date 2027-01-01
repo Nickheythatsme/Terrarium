@@ -115,6 +115,7 @@ public struct World: Codable {
   public var journal = [String]()
   public var meadow: Meadow? = Meadow()
   public var benchVisits: [BenchVisit]?
+  public internal(set) var pierTrack: PierTrack?
   public var fishery: Fishery? = Fishery()
   public var orchard: Orchard?
   public var crossing: Crossing?
@@ -321,7 +322,10 @@ public struct World: Codable {
       if orchard?.prunings?.isEmpty == false && abs(p.position.x - Self.woodRack.x) < 0.33 {
         takeKindling(&p)
       }
-      if p.walk(dt) { continue }
+      if p.walk(dt) {
+        markPierWalk(p, from: people[i])
+        continue
+      }
       if p.life?.benchSeat != nil && p.life?.benchSeat?.arrived == nil {
         p.life?.benchSeat?.arrived = time
       }

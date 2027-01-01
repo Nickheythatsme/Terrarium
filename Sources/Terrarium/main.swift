@@ -1188,6 +1188,22 @@ final class App: NSObject, NSApplicationDelegate {
         }
         precondition(found)
       }
+      if CommandLine.arguments.contains("--tracks") {
+        for _ in 0..<60000 {
+          world.tick(0.1)
+          guard let mark = world.pierTrack?.recent.last, world.time - mark.time < 0.2,
+            mark.direction > 0, mark.point.z > 3.3,
+            let i = world.people.firstIndex(where: { $0.name == mark.walker }) else { continue }
+          let track = world.pierTrack
+          world = try! JSONDecoder().decode(World.self, from: JSONEncoder().encode(world))
+          world.resumeVisit()
+          precondition(world.pierTrack == track)
+          print("Checked steps to the pier after reopening", mark.walker)
+          land.following = i
+          break
+        }
+        precondition(land.following != nil)
+      }
       let fishing = CommandLine.arguments.contains("--fishing")
       if fishing {
         let recognition = CommandLine.arguments.contains("--returning")
@@ -2069,7 +2085,7 @@ final class App: NSObject, NSApplicationDelegate {
           }
           // An angler or their raised cane can occlude the centre board.
           for x in [-4.0, -3.61, -4.37] {
-            let point = view.projectPoint(SCNVector3(x, 0.133, 3.04))
+            let point = view.projectPoint(SCNVector3(x, 0.133, 4.24))
             let pixel = NSPoint(x: point.x, y: point.y)
             guard view.bounds.contains(pixel) else { continue }
             inspect(pixel)

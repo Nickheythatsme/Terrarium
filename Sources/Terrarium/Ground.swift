@@ -1,4 +1,5 @@
 import SceneKit
+import Village
 
 enum Ground {
   static let benchHeight = 0.11
@@ -47,12 +48,20 @@ enum Ground {
     let workshop = fade((2.14 - abs(x - 8.77)) / 0.47) * fade((1.74 - abs(z + 4.22)) / 0.65)
     let lodge = fade((2.05 - abs(x - 0.66)) / 0.39) * fade((1.69 - abs(z + 5.8)) / 0.6)
     let terraceHeight = land + (0.98 - land) * workshop + (1.04 - land) * lodge
+    // A worn stone walk connects the two fishing ledges. Leave water
+    // on its mill side for the fall, and on the east for the side seats.
+    if z > 0.3 && abs(x + 4) < 1.4 {
+      let width = 0.88 + 0.062 * sin(6 * z) + 0.17 * fade(2.1 - z)
+      let walk = fade((width - abs(x + 4)) / 0.32) * fade((3.95 - z) / 0.36)
+      let rise = 0.129 + 0.006 * cos(12 * z + x) - 0.031 * fade((abs(x + 4) - 0.42) / 0.26)
+      return land + (rise - land) * walk * fade((z - 0.3) / 0.53)
+    }
     return terraceHeight * (1 - cut) + bed * cut
   }
 
   static func surface() -> SCNGeometry {
     let width = 280
-    let depth = 158
+    let depth = 172
     var points = [SCNVector3]()
     var normals = [SCNVector3]()
     var indices = [Int32]()
@@ -82,6 +91,8 @@ enum Ground {
       .surface: """
       #pragma arguments
       float lamplight;
+      float3 footTraffic;
+      \((0..<4).map { "float4x4 boots\($0);" }.joined(separator: "\n"))
       \((0...plots/2).map { "float4x4 homes\($0);" }.joined(separator: "\n"))
       float frost;
       float russet;
@@ -100,6 +111,30 @@ enum Ground {
           +0.5*sin(19.7*patch.x+10.5*patch.y)+0.24*sin(57.8*uv.x+26.1*patch.y);
       float path=abs(uv.y-mix(0.14*sin(1.21*uv.x+0.45)+0.095*sin(0.67*uv.x),0.69,smoothstep(5.97,6.62,uv.x)));
       float road=1.0-smoothstep(0.29,0.51,path+0.046*mottling+0.06*grain);
+      float turn=abs(uv.x+4.0+0.055*sin(uv.y*3.12));
+      float tread = 0.0;
+      if (uv.y > -0.15 && turn < 0.97) {
+        float3 lane = (uv.x+4.0-float3(-0.30,0.0,0.34))+0.026*mottling;
+        float wear = min(1.0,dot(footTraffic, exp(-lane*lane*19.0)));
+        float margin = 1.0-smoothstep(0.15,0.55,turn+0.09*mottling);
+        road=max(road,smoothstep(-0.15,0.20,uv.y)*max(0.63*margin,wear));
+        // Flecks of grit gather on either edge of the worn clay.
+        float2 cell=uv*float2(27.0,32.0);
+        float key=fract(sin(dot(floor(cell),float2(17.98,3.92)))*18617.32);
+        float2 gravel=fract(cell)-0.5+0.19*sin(floor(cell.yx)*7.41);
+        float pebble=1.0-smoothstep(0.09,0.31,length(gravel)+0.09*mottling);
+        tread=pebble*smoothstep(0.58,0.89,key)*(0.13+0.42*turn);
+        float4x4 marks[4] = {boots0, boots1, boots2, boots3};
+        for(int i=0;i<16;i++){
+          float4 boot=marks[i/4][i%4];
+          if(boot.w<=0.0) continue;
+          float2 u=(uv-boot.xy)*boot.z;
+          float2 toe = (u-float2(0.0,0.049))*float2(14.8,14.0);
+          float2 heel = (u+float2(0.0,0.045))*float2(17.2,21.0);
+          float r=min(dot(toe,toe),dot(heel,heel));
+          tread=max(tread,boot.w*(1.0-smoothstep(0.48,1.28,r+0.35*grain)));
+        }
+      }
       float3 meadow=mix(float3(0.06,0.121,0.036),float3(0.287,0.36,0.095),0.52+0.22*mottling+0.14*cos(1.7*uv.x));
       float3 clay=float3(0.42,0.256,0.117)*(1.0+0.08*mottling);
       meadow=mix(meadow,float3(0.32,0.14,0.03)*(0.77+0.17*mottling),russet*0.58);
@@ -139,7 +174,7 @@ enum Ground {
         doorstep=max(doorstep,exp(-2.7*door*door-0.57*depth*depth));
       }
       _surface.diffuse.rgb=mix(_surface.diffuse.rgb,clay,doorstep*(0.67+0.2*mottling)*(1.0-frost));
-      _surface.diffuse.rgb*=shade;
+      _surface.diffuse.rgb*=shade*(1.0-tread*(0.48+0.21*grain));
       float3 pools=float3(0.53,0.206,0.041)*spill*(0.81+0.3*grain+0.11*mottling);
       _surface.emission.rgb+=pools*shade*lamplight*(1.0+0.41*frost);
       """
@@ -235,5 +270,22 @@ extension Landscape {
       return slip || overlook
     }
     root.addChildNode(bank.flattenedClone())
+  }
+}
+
+extension Landscape {
+  func updateTracks(_ world: World) {
+    guard let surface = earth.geometry?.firstMaterial else { return }
+    let marks = world.pierTrack?.recent ?? []
+    let wear = world.pierTrack?.wear(at: world.time) ?? [0, 0, 0]
+    surface.setValue(NSValue(scnVector3: SCNVector3(wear[0], wear[1], wear[2])), forKey: "footTraffic")
+    for k in 0..<4 {
+      var matrix = simd_float4x4()
+      for j in 0..<4 where 4*k+j < marks.count {
+        let m = marks[4*k+j]
+        matrix[j] = SIMD4(Float(m.point.x), Float(m.point.z), Float(m.direction), Float(m.depth(at: world.time)))
+      }
+      surface.setValue(NSValue(scnMatrix4: SCNMatrix4(matrix)), forKey: "boots" + String(k))
+    }
   }
 }

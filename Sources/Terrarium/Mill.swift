@@ -98,13 +98,12 @@ extension Landscape {
     let flat = simd_quatf(angle: 0, axis: [0, 1, 0])
     // The exposed end has been re-decked with wider oak. Eight replacement
     // boards span the same length as twelve old ones, starting at z = 3.76.
-    for i in 0..<27 {
+    for i in 19..<27 {
       let k = Double(i)
-      let oak = i >= 19
-      let pitch = oak ? 0.24 : 0.16
+      let pitch = 0.24
       let x = -4 + 0.032 * sin(k * 1.81)
-      let z = oak ? 3.88 + (k - 19) * pitch : 0.80 + k * pitch
-      let width = (oak ? 1.53 : 1.47) + 0.077 * cos(k * 1.97)
+      let z = 3.88 + (k - 19) * pitch
+      let width = 1.53 + 0.077 * cos(k * 1.97)
       let y = 0.06 + 0.006 * sin(k * 2.84)
       boards.board(
         y, -x, pitch - 0.012 + 0.005 * cos(k * 2.28), 0.142, width, woods[(i * 3 + i / 7) % 5],
@@ -128,7 +127,7 @@ extension Landscape {
       float3 resident4;
       #pragma body
       float3 plank=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz;
-      float pitch=plank.z<3.76 ? 0.16 : 0.24;
+      float pitch=0.24;
       float board=19.0+(plank.z-3.76)/pitch;
       float row=floor(board);
       float along=plank.x+4.0-0.032*sin(row*1.81);
@@ -198,8 +197,8 @@ extension Landscape {
     ]
     var piles = PierPiles()
     for s in [-1.0, 1] {
-      wharf.box(-4 + s * 0.637, -0.057, 3.20, 0.13, 0.179, 5.06, "5E4031")
-      for z in [1.7, 3.3, 5.59] {
+      wharf.box(-4 + s * 0.637, -0.057, 4.70, 0.13, 0.179, 2.06, "5E4031")
+      for z in [3.85, 5.59] {
         let outer = z > 5
         let x = -4 + s * (outer ? 0.692 : 0.656)
         let h = (outer ? 0.487 : 0.399) + 0.057 * cos(z * 5 + s)

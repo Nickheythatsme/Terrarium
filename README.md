@@ -137,6 +137,10 @@ Run `swift run Terrarium --preview --coppice` to follow a cutter on the walk bac
 
 ### Fishing at the mill
 
+Follow a fisher with C as they walk between the wheel and the pond. Their boots leave tracks in the clay. Prints last longer in damp soil and snow. Regular traffic wears the path down, and the grass slowly returns when the path goes unused. The village saves the last sixteen prints and the wear on each strip of the path.
+
+Run `swift run Terrarium --preview --tracks` for a walk to the pier after reopening. Add `--overhead-track` to see the bootprints from above.
+
 Click the pier or press P for the fishing book. Six individually marked trout grow over time and avoid the pier for a while after release. Anglers can recognize fish they have caught before. The book retains the last 24 encounters. The fishing line, bend of the rod and ripples follow the same clock as the catch.
 
 When the boathouse sponsor remembers a trout, a carving of that fish goes above the slip with the shutters. Press L once construction starts to watch the landing. Click the carving for its story and press Esc for the pond.

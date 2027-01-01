@@ -123,6 +123,18 @@ extension Landscape {
     sprays[2].shoot(-2.75, 9.77, 1.85, 0.42, phase: 1.7)
     sprays[3].shoot(-2.30, 9.96, 1.94, 0.34, phase: 3.3)
     sprays[2].shoot(-1.71, 10.18, 1.63, -0.27, phase: 4.1)
+    // A low willow spray closes the near corner without rising into
+    // the reflection of the arched bridge.
+    var willow = EdgeLeaves()
+    willow.shoot(3.81, 8.89, 1.70, -0.43, phase: 1.17)
+    willow.shoot(3.78, 8.83, 1.58, -0.86, phase: 3.88)
+    willow.shoot(4.03, 8.91, 1.84, -0.25, phase: 2.43)
+    let spray = willow.geometry("1A3934")
+    leaves.append(spray.firstMaterial!)
+    willowSpray.geometry = spray
+    willowSpray.categoryBitMask = 2
+    willowSpray.castsShadow = false
+    edge.addChildNode(willowSpray)
     seed = oldSeed
 
     for (spray, tint) in zip(sprays, ["617433", "9E9C4C", "1C3B37", "294C43"]) {

@@ -64,7 +64,7 @@ extension Landscape {
       float breeze=smoothstep(0.45,6.6,z);
       float roughness=0.29+0.12*breeze+0.055*drift+0.057*eddy+0.44*rainfall;
       float slope=roughness*(0.51*swell+0.35*ripple+0.16*choppy+0.23*crossWave);
-      float2 d=float2(0.0011*choppy+0.0013*ripple,0.023*slope+0.0012*choppy);
+      float2 d=float2(0.0009*choppy+0.00091*ripple,0.030*slope+0.0012*choppy);
       constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
       float2 millDelta=w.xz-impact.xz;
       float millRadius=length(millDelta);
@@ -165,7 +165,7 @@ extension Landscape {
       mirror+=pool.sample(linearSampler,axis-sheen).rgb*0.23;
       mirror+=pool.sample(linearSampler,axis+sheen).rgb*0.23;
       float nearWater=smoothstep(3.1,9.5,z);
-      float3 col=mix(float3(0.001,0.011,0.022),float3(0.002,0.017,0.035),nearWater);
+      float3 col=mix(float3(0.001,0.011,0.022),float3(0.002,0.023,0.036),nearWater);
       // The offscreen mirror clears to black beyond the treeline. Reflect
       // open sky there, with a softer horizon in the lee of the banks.
       float openSky=1.0-smoothstep(0.003,0.042,dot(mirror,float3(0.2,0.7,0.1)));
@@ -205,8 +205,8 @@ extension Landscape {
       }
       // A diffuse amber underglow joins the broken glints along each trail.
       // Let the trailing edge of a crest go dark before the next catches.
-      float facet=0.39+0.33*swell+0.24*ripple+0.071*choppy+0.071*crossWave+0.092*packet;
-      col+=float3(1.0,0.335,0.054)*glint*(0.092+max(0.0,facet)*0.85)*(1.0-0.89*sun)*(1.0-smoothstep(4.0,8.17,z));
+      float facet=0.41+0.43*swell+0.32*ripple+0.093*choppy+0.074*crossWave+0.083*packet;
+      col+=float3(1.0,0.335,0.054)*glint*(0.071+max(0.0,facet)*0.98)*(1.0-0.89*sun)*(1.0-smoothstep(4.0,8.17,z));
       // A shallow standing wave hugs each end pile. Reflections of the
       // low brass lamp break on these ripples below the end of the dock.
       if(abs(x+4.0)<1.68 && z>4.72 && z<7.62) {
@@ -251,7 +251,7 @@ extension Landscape {
       float2 bankUV=(w.xz+float2(12,4))/float2(24,16);
       float contact=bankShade.sample(linearSampler,bankUV).r;
       col*=shadow*(1.0-0.62*contact);
-      float2 underPier=abs(w.xz-float2(-4.0,3.20))-float2(0.7,2.50);
+      float2 underPier=abs(w.xz-float2(-4.0,4.70))-float2(0.7,1.02);
       col*=0.42+0.58*smoothstep(0.0,0.45,length(max(float2(0),underPier)));
       _output.color.rgb=col+rainLight*float3(0.104,0.165,0.20);
       """

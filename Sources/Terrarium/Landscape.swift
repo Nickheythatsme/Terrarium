@@ -162,6 +162,7 @@ final class Landscape {
   let seasons = Seasons()
   var root: Node { scene.rootNode }
   var foregroundBranches = Node()
+  let willowSpray = Node()
   let westRail = Node()
   let camera = Node()
   var skyLight: SCNLight!
@@ -322,6 +323,7 @@ final class Landscape {
     // Scatter the brook stones and the valley woodland from the saved seed.
     let arrangement = seed
     if let plantingSeed { seed = plantingSeed }
+    shoreVerge(&line)
     brook(&line)
     marshFlowers(line)
     root.addChildNode(mist.node)
@@ -453,18 +455,20 @@ final class Landscape {
   private var landingFrame = 0.0
   private func framePond() {
     let u = landingFrame
-    let origin = SCNVector3(1.88 + 1.72 * u, 4.15 + 0.42 * u, 13.93 + 1.98 * u)
-    let aim = SCNVector3(-0.22 + 0.88 * u, 0.52 + 0.06 * u, 0)
+    let origin = SCNVector3(0.81 + 2.79 * u, 3.88 + 0.69 * u, 12.86 + 3.05 * u)
+    let aim = SCNVector3(-0.48 + 1.14 * u, 0.84 - 0.26 * u, 0)
+    let lens = 43.8 - 1.7 * u
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
     reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
-    camera.camera?.fieldOfView = 40.5 + 1.6 * u
-    reflection.eye.camera?.fieldOfView = 40.5 + 1.6 * u
+    camera.camera?.fieldOfView = lens
+    reflection.eye.camera?.fieldOfView = lens
   }
 
   func draw(_ world: World) {
     let t = world.time
+    updateTracks(world)
     lilies.update(world)
     apiary.update(world)
     bakeShop.update(world)
@@ -774,6 +778,8 @@ final class Landscape {
       let progress = Ground.fade((t - (landingStart ?? t)) / 48)
       if progress != landingFrame {
         landingFrame = progress
+        // Ease the near spray out of the skiff’s sight line during the pan.
+        willowSpray.opacity = 1 - Ground.fade(progress * 1.6)
         if following == nil && viewMode == .pond {
           framePond()
           // This pan covers less than a pixel per frame at normal speed.
@@ -1110,7 +1116,10 @@ final class Landscape {
       // As the lane passes the bearing pier the near plane must clear
       // the stone sill but still leave room for a carried timber bundle.
       let byWheel = Ground.fade((1.38 - abs(target.x - Mill.x)) / 0.48)
-      let clip = 1 + (distance - 2.56 + 0.94 * byWheel) * yard
+      // The long lens looks through the near bank when following a cast.
+      // Clear that bank while leaving the whole rod and its float in view.
+      let nearPier = Ground.fade((target.z - 2.7) / 1.2) * Ground.fade((1.9 - abs(target.x + 4)) / 0.7)
+      let clip = 1 + max((distance - 2.56 + 0.94 * byWheel) * yard, (distance - 3.32) * nearPier)
       let field = 5.4 - 1.66 * yard
       let pairField = max(3.42, (pairWidth + 1.03) * 1.46)
       camera.camera?.zNear = clip + (distance - 0.48 - clip) * pairWeight
@@ -1145,6 +1154,16 @@ final class Landscape {
       reflection.eye.look(at: SCNVector3(target.x, -0.91 - target.y, target.z), up: SCNVector3(0, 1, 0), localFront: SCNVector3(0, 0, -1))
       camera.camera?.fieldOfView = watching ? 42 : 26
       reflection.eye.camera?.fieldOfView = watching ? 42 : 26
+    }
+    if preview && CommandLine.arguments.contains("--overhead-track") {
+      let eye = SCNVector3(-5.35, 2.94, 3.78)
+      let aim = SCNVector3(-4, 0.13, 2.27)
+      camera.position = eye
+      camera.look(at: aim)
+      reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+      reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
+      camera.camera?.fieldOfView = 35
+      reflection.eye.camera?.fieldOfView = 35
     }
     let nav = navigation
     if nav.zoom != 1 || nav.x != 0 || nav.y != 0 {
