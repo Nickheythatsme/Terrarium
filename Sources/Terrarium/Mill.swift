@@ -286,8 +286,9 @@ extension Landscape {
       float sheen = smoothstep(0.58,1.26,0.59*strand+0.61*rib+0.39*flash);
       float3 glass = mix(float3(0.041,0.105,0.161),float3(0.17,0.33,0.45),lace);
       float3 foam = float3(0.50,0.70,0.83);
-      _output.color.rgb = mix(glass,foam,0.68*sheen+0.31*crest);
-      _output.color.a = edge*smoothstep(0.0,0.32,t)*surge*(0.11+0.42*lace+0.26*crest);
+
+      float opacity = edge*smoothstep(0.0,0.24,t)*surge*(0.14+0.47*lace+0.26*crest);
+      _output.color = float4(mix(glass,foam,0.68*sheen+0.31*crest)*opacity,opacity);
       """
     ]
     spill = mat

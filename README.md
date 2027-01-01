@@ -9,6 +9,8 @@ Press **V** to mute or **− / +** to change the volume. [Listen to the village 
 open .build/Terrarium.app
 ```
 
+New villages keep a planting seed for the valley woodland, brook stones and hedgerow. This seed stays fixed as villagers make decisions. Earlier saves use the original layout. Compare two fresh villages with `swift run Terrarium --preview --seconds 0 --seed 92` and `--seed 60`. Story previews such as `--paired` use their own seeds.
+
 Space pauses, F toggles fast time (12×), B sends blue pigment and A sends apple seeds for the next project. Q saves and quits. Local autosave lives in ~/Library/Application Support/Terrarium/village.json.
 
 Run `swift run VillageTests` for headless simulation checks and `swift run Terrarium --preview` for a disposable render in .build/pond.png.

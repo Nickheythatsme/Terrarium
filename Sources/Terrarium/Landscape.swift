@@ -179,6 +179,7 @@ final class Landscape {
   var spill: SCNMaterial?
   let wheel = Node()
   let bankFlowers = Node()
+  let roseBlooms = Node()
   let bakeShop = BakeShop()
   let wheat = Wheat()
   weak var millHome: Node?
@@ -187,7 +188,7 @@ final class Landscape {
     seed = seed &* 6_364_136_223_846_793_005 &+ 1
     return Double(seed >> 11) / 9_007_199_254_740_992
   }
-  init() {
+  init(plantingSeed: UInt64?) {
     scene.background.contents = color("587CA0")
     scene.fogColor = color("41668A")
     scene.fogStartDistance = 29
@@ -239,9 +240,15 @@ final class Landscape {
     bridge()
     var line = Waterline()
     banks(&line)
+    // Keep the path, channel, framing trees and building pads art-directed.
+    // Scatter the brook stones and the valley woodland from the saved seed.
+    let arrangement = seed
+    if let plantingSeed { seed = plantingSeed }
     brook()
+    seed = arrangement
     ridges()
     var houseIndex = 0
+    var roses = Ramblers()
     for (x, z, w, c) in [
       (-7.58, -1.72, 3.4, "4F6173"), (-0.88, -2.24, 3.1, "A55037"), (2.65, -2.85, 2.34, "647847"),
       (3.36, -5.76, 2.04, "9F5840"), (-3.6, -6.28, 2.58, "596572"),
@@ -255,7 +262,15 @@ final class Landscape {
         home.eulerAngles.y = -0.43
         home.scale = SCNVector3(0.85, 0.93, 0.85)
       }
-      if w == 3.1 { home.scale.y = 1.06 }
+      if w == 3.1 {
+        home.scale.y = 0.99
+        home.eulerAngles.y = 0.28
+      }
+      if w == 2.34 {
+        home.scale = SCNVector3(0.81, 0.78, 0.82)
+        home.eulerAngles.y = -0.31
+      }
+      if w == 2.58 { home.scale.y = 1.26 }
       stampHouse(home, index: houseIndex, width: w, light: w == 3.1 ? 1.0 : 0.49)
       houseIndex += 1
       home.house(w, c)
@@ -273,7 +288,9 @@ final class Landscape {
         home.millGable()
         millHome = home
       }
-      if w != 3.1 { home.climber(-w * 0.5 + 0.025, 1.18, height: 1.85) }
+      if w != 3.1 {
+        roses.train(on: home, at: x < -6 ? 1.53 : -w * 0.5, phase: x)
+      }
       let stack = home.childNode(withName: "Chimney", recursively: false)!
       let vent = stack.add(0, 1.193, 0)
       for _ in 0..<14 {
@@ -295,6 +312,7 @@ final class Landscape {
       }
     }
     for i in houseIndex..<Ground.plots { stampHouse(root, index: i, width: 0, light: 0) }
+    roses.install(in: self)
     root.addChildNode(bankFlowers)
     plantBank()
     root.addChildNode(lilies.root)
@@ -315,7 +333,7 @@ final class Landscape {
         rand() < 0.2 ? "F4C660" : "647D39"
       )
     }
-    foliage(&line)
+    foliage(&line, plantingSeed: plantingSeed)
     nearBough()
     let shore = line.mesh()
     root.addChildNode(Node(geometry: shore))
@@ -328,14 +346,14 @@ final class Landscape {
   }
   // The water plane is at -0.23. Mirror the entire composition about it.
   private func framePond() {
-    let origin = SCNVector3(0.63, 4.61, 16.57)
-    let aim = SCNVector3(-0.02, 0.68, 0)
+    let origin = SCNVector3(1.6, 4.42, 16.57)
+    let aim = SCNVector3(-0.4, 0.38, 0)
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
     reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
-    camera.camera?.fieldOfView = 36.4
-    reflection.eye.camera?.fieldOfView = 36.4
+    camera.camera?.fieldOfView = 35.4
+    reflection.eye.camera?.fieldOfView = 35.4
   }
 
   func draw(_ world: World) {
@@ -381,6 +399,8 @@ final class Landscape {
     water.setValue(Float(weather.drizzle), forKey: "rainfall")
     let seasonTime = t.truncatingRemainder(dividingBy: 4800)
     let growth = Ground.fade((seasonTime + 48) / 110) * (1 - Ground.fade((seasonTime - 2190) / 635))
+    roseBlooms.isHidden = growth < 0.08
+    roseBlooms.opacity = growth
     bankFlowers.isHidden = growth < 0.04
     bankFlowers.scale.y = max(growth, 0.01)
     water.setValue(Float(t), forKey: "phase")

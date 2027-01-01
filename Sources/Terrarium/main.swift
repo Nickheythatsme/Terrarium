@@ -14,10 +14,22 @@ final class PondView: SCNView {
   override func keyDown(with event: NSEvent) { key?(event.charactersIgnoringModifiers ?? "") }
 }
 final class App: NSObject, NSApplicationDelegate {
-  let land = Landscape()
+  lazy var land = Landscape(plantingSeed: world.landscapeSeed)
   let view = PondView(frame: NSRect(x: 0, y: 0, width: 1152, height: 648))
   var window: NSWindow!
-  var world = preview ? World(seed: 403) : World()
+  var world: World = {
+    guard preview else { return World() }
+    let args = Set(CommandLine.arguments)
+    if args.contains("--bench") { return World(seed: 608) }
+    if args.contains("--pennants") {
+      return World(seed: args.contains("--paired") || args.contains("--embroidery") ? 2 : 1)
+    }
+    if !args.isDisjoint(with: ["--voyage", "--companions", "--lilies"]) { return World(seed: 1) }
+    let inputs = CommandLine.arguments
+    if let i = inputs.firstIndex(of: "--seed"), i + 1 < inputs.count,
+      let seed = UInt64(inputs[i + 1]) { return World(seed: seed) }
+    return World(seed: 403)
+  }()
   var speed = 1.0
   private var sounds: Soundscape?
   private var soundLevel = UserDefaults.standard.object(forKey: "SoundLevel") as? Int ?? 45
@@ -483,7 +495,6 @@ final class App: NSObject, NSApplicationDelegate {
       let paired = pennants && CommandLine.arguments.contains("--paired")
       let embroidery = pennants && CommandLine.arguments.contains("--embroidery")
       if voyage || pennants {
-        world = World(seed: embroidery || paired ? 2 : 1)
         world.give("blue pigment")
       }
       let boat = !voyage && CommandLine.arguments.contains("--landing")
@@ -509,7 +520,6 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       if bench {
-        world = World(seed: 608)
         let alone = CommandLine.arguments.contains("--alone")
         let talking = CommandLine.arguments.contains("--bench-talk")
         let time = CommandLine.arguments.contains("--sitting") ? 1.22 : talking ? 8.2 : 11.3
@@ -1144,7 +1154,7 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
       guard let site = w.projects.first, let design = site.design, site.completed != nil else {
         exit(3)
       }
-      let scene = Landscape()
+      let scene = Landscape(plantingSeed: w.landscapeSeed)
       scene.draw(w)
       precondition(
         scene.sites[0].childNode(withName: design.eaves.rawValue, recursively: false) != nil)

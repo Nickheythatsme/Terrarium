@@ -53,6 +53,7 @@ extension Landscape {
     leaves.append(m)
     for node in [trunk, crown] {
       // Do not project the near tree's shadow across the distant roofs.
+      node.position = SCNVector3(0.27, -0.24, 0)
       node.castsShadow = false
       node.categoryBitMask = 2
       foregroundBranches.addChildNode(node)

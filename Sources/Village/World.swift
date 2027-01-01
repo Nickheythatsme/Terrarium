@@ -105,9 +105,13 @@ public struct World: Codable {
   public var proposedDesign: Design?
   public var proposal: String?
   public var nextCouncil = 45.0
+  // Keep the original planting layout independent of the advancing decision RNG.
+  // Villages saved before this field retain their original fixed planting seed.
+  public private(set) var landscapeSeed: UInt64?
   public var seed: UInt64
   public init(seed: UInt64 = .random(in: 1...UInt64.max)) {
     self.seed = seed
+    landscapeSeed = seed
     people = [
       ("Alden", "woodworking", "fishing", "B65833"), ("Elowen", "gardening", "walking", "829638"),
       ("Bram", "baking", "meeting", "EAAC42"), ("Kit", "fishing", "woodworking", "477785"),

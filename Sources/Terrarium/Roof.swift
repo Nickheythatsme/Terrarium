@@ -27,21 +27,26 @@ private struct RoofMesh {
 
   mutating func shingle(left: Double, right: Double, head: Double, length: Double, seed: Double) {
     let width = right - left
-    let radius = min(0.045 + 0.015 * sin(seed), width * 0.22)
-    let roll = 0.016 * cos(seed * 3.42)
-    let tint = Double(Int(seed * 187) % 17)
+    let radius = min(0.056 + 0.016 * sin(seed), width * 0.24)
+    let roll = 0.021 * cos(seed * 3.42)
+    // Break up diagonal runs of matching slates without consuming the village RNG.
+    let tint = Double(Int(abs(sin(seed * 4.73)) * 4567) % 47)
+    let worn = sin(seed * 2.61)
+    let skew = 0.036 * sin(seed * 4.16)
     let columns = [0, 0.011, radius, 0.47 * width, width - radius, width - 0.011, width]
     let rows = [0, 0.28, 0.63, 0.92, 0.977, 1.0]
-    let rise = 0.088 + 0.013 * sin(seed * 1.39)
+    let rise = 0.094 + 0.018 * sin(seed * 1.39)
     // Two narrow rows turn over the lip and round the corners. The return
     // below the tail overlaps the next course, keeping daylight out.
     for (r, v) in rows.enumerated() {
       for (i, x) in columns.enumerated() {
         let u = x / width
         let outside = i == 0 || i == columns.count - 1
-        let cut = outside ? radius * 0.69 : i == 1 || i == columns.count - 2 ? radius * 0.22 : 0
-        let z = head + v * (length - cut + roll * (u - 0.5))
-        let camber = (0.008 + 0.005 * cos(seed * 2)) * sin(u * Double.pi)
+        let corner = radius * (1 + 0.65 * worn * (u - 0.5))
+        let cut = outside ? corner * 0.78 : i == 1 || i == columns.count - 2 ? corner * 0.34 : 0
+        let chip = i == 3 ? max(0, worn - 0.76) * 0.085 : 0
+        let z = head + v * (length - cut - chip + skew * (u - 0.5))
+        let camber = (0.011 + 0.007 * cos(seed * 2)) * sin(u * Double.pi)
         let y =
           0.082 + v * rise + camber + roll * (u - 0.5) - (outside ? 0.009 : 0)
           - (v == 1 ? 0.009 : 0)
@@ -143,14 +148,16 @@ private struct RoofMesh {
       float2 uv = _surface.diffuseTexcoord;
       float tile=floor(uv.x*0.5);
       float u=uv.x-2.0*tile, v=uv.y;
-      float tone=sin(31.37*tile);
-      float lip=0.63+0.37*smoothstep(0.18,0.34,v);
+      float tone=sin(2.39*tile+0.7);
+      float lip=0.46+0.54*smoothstep(0.15,0.43,v+0.047*tone*(u-0.5));
       float joint=0.76+0.24*smoothstep(0.0,0.057,min(u,1-u));
       float grain=sin(19*u+1.4*sin(8*v)+tile)*cos(7*v+tile)+0.41*sin(75*u+sin(v*26));
       float fleck=fract(sin(dot(floor(uv*58.0),float2(7.59,19.42)))*4951.2);
-      float light=1.28+0.28*tone+0.073*grain+0.13*(fleck-0.5);
-      float bevel=smoothstep(0.94,1.0,v)*0.19;
-      _output.color.rgb *= v>1.01 ? 0.81 : (lip*joint*light+bevel);
+      float light=1.23+0.23*tone+0.102*grain+0.15*(fleck-0.5);
+      float bevel=smoothstep(0.89,1.0,v)*(0.21+0.09*grain);
+      float patina=sin(4.71*tile+0.42*grain);
+      float3 wash=float3(1.0+0.088*patina,1.02,1.04-0.077*patina);
+      _output.color.rgb *= wash*(v>1.01 ? 0.72 : lip*joint*light+bevel);
       """,
     ]
     m.setValue(Float(0), forKey: "roofFrost")
@@ -182,7 +189,7 @@ extension Node {
         let s = seed + Double(r) * 13.17 + Double(c) * 2.32
         mesh.shingle(
           left: edge(c) + 0.003, right: edge(c + 1) - 0.003, head: -0.885 + Double(r) * pitch,
-          length: pitch + 0.086 + 0.021 * sin(s * 3.16), seed: s)
+          length: pitch + 0.097 + 0.033 * sin(s * 3.16), seed: s)
       }
       if courses {
         // Separate draws only during laying. Fixed roofs use the combined mesh.

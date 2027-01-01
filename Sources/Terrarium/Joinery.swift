@@ -65,24 +65,39 @@ extension Node {
 
   /// The old grain store projects beyond the wheel house.
   func millGable() {
-    let wing = add(-1.012, 0, 1.23)
+    // A high stone plinth keeps the grain loft above the wheel spray.
+    // The wing looks down the pond, with the return wall against the mill.
+    let wing = add(-1.92, 0.51, 1.23)
+    wing.eulerAngles.y = -0.235
     let dark = "664637"
     let stone = ["7F7363", "938776", "A69A82", "A79580"]
-    wing.box(0, 0.556, 0, 1.32, 1.32, 1.72, "544C40")
-    for i in 0..<7 {
+    let base = Node()
+    base.box(0, 0.10, 0, 1.32, 2.20, 1.72, "544C40")
+    let rock = stone.map { tint in
+      let m = SCNMaterial()
+      m.diffuse.contents = color(tint)
+      m.emission.contents = color(tint).blended(withFraction: 0.72, of: .black)
+      m.lightingModel = .lambert
+      m.granite()
+      return m
+    }
+    for i in 0..<12 {
       let count = 3 + i % 2
       let w = 1.46 / Double(count)
-      let h = Double(i) * 0.204 - 0.08
+      let h = Double(i - 5) * 0.204 - 0.08
       for j in 0..<count {
         let x = (Double(j) + 0.5) * w - 0.73
-        wing.box(x, h, 0.84, w - 0.008, 0.195, 0.18, stone[(i * 3 + j) % 4]).geometry?
-          .firstMaterial?.granite()
+        let k = Double(i * 11 + j * 7)
+        let block = base.box(x, h, 0.84 + 0.013 * cos(k), w - 0.008, 0.195, 0.18, stone[0])
+        block.geometry?.firstMaterial = rock[(i * 3 + j) % 4]
+        block.eulerAngles.z = sin(k) * 0.026
       }
       for j in 0..<5 {
-        wing.box(0.674, h, Double(j) * 0.347 - 0.75, 0.17, 0.198, 0.336, stone[(i + j) % 4])
-          .geometry?.firstMaterial?.granite()
+        base.box(0.674, h, Double(j) * 0.347 - 0.75, 0.17, 0.198, 0.336, stone[0])
+          .geometry?.firstMaterial = rock[(i + j) % 4]
       }
     }
+    wing.addChildNode(base.flattenedClone())
     for j in -5...5 {
       let x = Double(j) * 0.129
       let h = 1.06 + (0.74 - abs(x)) * 0.86
@@ -106,7 +121,24 @@ extension Node {
       for y in [1.576, 1.855] { wing.box(x, y, 0.996, 0.216, 0.245, 0.047, "FFD487") }
     }
     wing.haze(0, 1.72, 1.092, 1.53, "FFAE5D", 0.286)
-    wing.climber(0.54, 1.045, height: 1.43)
+    wing.box(0, 1.343, 1.005, 0.78, 0.071, 0.22, "946544")
+    // Trailing ivy spills over the ledge and down the damp corner.
+    let greens = ["526631", "667D39", "839148", "647F43"]
+    let ivy = Node()
+    for strand in 0...8 {
+      let x = Double(strand - 4) * 0.181
+      let count = [7, 9, 5, 4, 6, 5, 9, 15, 11][strand]
+      for j in 0..<count {
+        let k = Double(j * 13 + strand * 7)
+        let y = 1.26 - 0.078 * Double(j) + 0.037 * sin(k)
+        let px = x + 0.059 * sin(k * 2.14) + 0.075 * sin(k * 0.45)
+        let z = 1.052 + 0.055 * cos(k * 1.37)
+        let leaf = ivy.ball(px, y, z, 0.074, 0.119, 0.035, greens[(strand + j * 3) % 4])
+        leaf.eulerAngles.z = 0.93 * cos(k * 0.51)
+        leaf.eulerAngles.x = 0.42 * sin(k)
+      }
+    }
+    wing.addChildNode(ivy.flattenedClone())
   }
 }
 
@@ -121,7 +153,25 @@ extension Node {
       let planks = abs(box.width - 0.095) < 0.0001 && abs(box.height - 1.23) < 0.0001
       let shutter = abs(box.width - 0.18) < 0.0001 && abs(box.length - 0.066) < 0.0001
       guard wall || planks || (shutter && !bakery) else { continue }
+      // Replace the box's timber grain only on the infill panels. Keep the
+      // lime bloom and rising damp continuous across the two halves.
+      if wall { box.firstMaterial?.limewash() }
+      let wash = wall ? """
+        float drift=sin(5.7*face.x+1.4*sin(4.3*face.y))*cos(7.9*face.y+patches*0.45);
+        float wet=1.0-smoothstep(0.20,0.52,face.y+0.065*drift+0.038*patches);
+        float3 chalk=mix(float3(1.07,1.14,1.33),float3(0.47,0.52,0.45),wet);
+        float3 coat=chalk*(1.0+0.091*drift+0.055*patches);
+        float2 pane=abs(face-float2(0.62,1.05))-float2(0.38,0.36);
+        float2 glass=abs(face-float2(-0.552,1.16))-float2(0.17,0.17);
+        float glow=1.0-smoothstep(0.0,0.56,length(max(pane,float2(0.0))));
+        glow+=0.65*(1.0-smoothstep(0.0,0.61,length(max(glass,float2(0.0)))));
+        glow*=smoothstep(0.8,0.873,face3.z);
+        _surface.diffuse.rgb*=coat;
+        _surface.emission.rgb=(_surface.emission.rgb+patina*(float3(0.072,0.056,0.039)
+          +float3(0.20,0.068,0.009)*glow))*coat;
+        """ : ""
       shade(part, span: width / 2, mask: """
+        \(wash)
         float edgeDist=trimSpan-abs(face.x);
         float post=1.0-smoothstep(0.055,0.195,edgeDist);
         float beam=smoothstep(1.33,1.715,face.y);
@@ -144,7 +194,10 @@ extension Node {
 
   func shadeBakeryGable() {
     for part in childNodes {
-      if let plaster = part.childNodes.first(where: { $0.geometry is SCNShape }) {
+      if let plaster = part.childNodes.first(where: {
+        guard let panel = $0.geometry as? SCNShape else { return false }
+        return abs(panel.extrusionDepth - 1.118) < 0.0001
+      }) {
         part.shade(plaster, span: 0.752, mask: """
           float u=abs(face.x);
           float eave=1.181-0.809*u-face.y;
@@ -153,6 +206,8 @@ extension Node {
           float brace=abs((u-0.531)*0.629+(face.y-0.507)*0.777);
           float joint=(1.0-smoothstep(0.036,0.136,brace))*smoothstep(0.17,0.318,u);
           float arch=length(float2(u,max(0.0,face.y-0.115)));
+          float amber=(1.0-smoothstep(0.29,0.73,arch))*smoothstep(0.51,0.55,face3.z);
+          _surface.emission.rgb+=patina*float3(0.136,0.059,0.014)*amber;
           float sash=(1.0-smoothstep(0.328,0.463,arch))*smoothstep(-0.30,-0.203,face.y);
           float sill=1.0-smoothstep(0.028,0.125,abs(face.y+0.366));
           float center=(1.0-smoothstep(0.035,0.132,u))*smoothstep(0.40,0.53,face.y);
@@ -173,7 +228,10 @@ extension Node {
       } else if abs(box.width - 0.554) < 0.0001 && abs(box.height - 1.485) < 0.0001 {
         shade(part, span: 0.277, mask: """
           float jamb=trimSpan-abs(face.x+1.218);
+          float pool=1.0-smoothstep(0.0,0.88,length(face-float2(-1.111,1.22)));
+          _surface.emission.rgb+=patina*float3(0.36,0.156,0.042)*pool;
           float occlusion=0.28*(1.0-smoothstep(0.0,0.135,jamb))+0.42*smoothstep(1.25,1.69,face.y);
+          occlusion+=0.33*(1.0-smoothstep(0.19,0.46,face.y+0.05*patches));
           """)
       }
     }

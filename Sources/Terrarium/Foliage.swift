@@ -55,7 +55,7 @@ private struct Leaves {
 }
 
 extension Landscape {
-  func foliage(_ line: inout Waterline) {
+  func foliage(_ line: inout Waterline, plantingSeed: UInt64?) {
     let tones = [
       "395941", "628345", "8D9F4F", "35634D", "83A661", "4B7050", "75894E", "223E39", "223F3D",
       "2B534A", "416753", "527762", "69865E",
@@ -202,6 +202,8 @@ extension Landscape {
       }
       fan(top + P(0, Float(w) * 0.69, 0), w * 0.84)
     }
+    let canopySeed = seed
+    if let plantingSeed { seed = plantingSeed ^ 0x9E3779B97F4A7C15 }
     for i in 0..<45 {
       let x = Double(i % 15) * 2.29 - 15.7 + rand()
       // Keep mature crowns behind the building plots, including the roof overhangs.
@@ -218,6 +220,8 @@ extension Landscape {
     ] {
       oak(x, z, h, w)
     }
+    // The camera boughs must never grow across the waterwheel or landing.
+    if plantingSeed != nil { seed = canopySeed }
     framing = true
     for side in [-1.0, 1] {
       let base = P(Float(side * 8.96), -0.63, 3.72)
@@ -259,6 +263,21 @@ extension Landscape {
         let bz = z + 0.4 + rand()
         tuft(bx, Ground.height(bx, bz), bz, 0.21 + 0.18 * rand())
       }
+    }
+    // A shaw of hazel and grass borders the wheat. Leave the workshop
+    // terrace and the walk up from the bridge clear for future deliveries.
+    if let plantingSeed { seed = plantingSeed ^ 0xC9409C517AC70FC5 }
+    for j in 0..<16 {
+      let z = -3.28 - Double(j) * 0.21
+      let x = 6.42 + 0.21 * rand()
+      let h = Ground.height(x, z)
+      let r = 0.33 + 0.29 * rand()
+      fan(P(Float(x), Float(h + r * 0.43), Float(z)), r)
+    }
+    for _ in 0..<172 {
+      let x = 6.24 + rand() * 5.05
+      let z = -2.64 - rand() * 0.42
+      tuft(x, Ground.height(x, z), z, 0.19 + 0.23 * rand())
     }
     seed = oldSeed
     for i in 0..<70 {
@@ -375,5 +394,56 @@ extension Landscape {
       leaves.append(node.geometry!.firstMaterial!)
       root.addChildNode(node)
     }
+  }
+}
+
+/// Train roses around the corner posts, then batch all gardens in world space.
+/// Each spray uses its own house orientation and follows the bank's flowering season.
+struct Ramblers {
+  private var foliage = Array(repeating: Leaves(), count: 4)
+  private var petals = Array(repeating: PetalMesh(), count: 3)
+
+  mutating func train(on house: Node, at x: Double, phase: Double) {
+    let side = x < 0 ? 1.0 : -1.0
+    for branch in 0..<4 {
+      let seed = Double(branch) * 1.73 + phase
+      for i in 0..<23 {
+        let t = Double(i) / 22
+        let u = seed + t * 7
+        let h = 0.18 + (1.35 + 0.38 * cos(seed)) * t + 0.1 * sin(u)
+        let bend = 0.115 * sin(u) + 0.15 * cos(seed) + side * pow(t, 5) * 0.45
+        let p = house.convertPosition(SCNVector3(x + bend, h, 1.13 + 0.08 * sin(u * 2)), to: nil)
+        for j in 0...4 {
+          let a = Double(j) * 1.2566 + 2.39996 * Double(i)
+          let length = 0.112 + 0.042 * sin(a * 4.5 + u)
+          foliage[(i + j + branch) % 4].blade(
+            p.x, p.y, p.z, a, length, length * 0.42, 0.08 * cos(a + u) - 0.049)
+        }
+        guard i > 5 && (i + branch * 2) % 7 == 0 else { continue }
+        let bud = SIMD3<Float>(Float(p.x), Float(p.y), Float(p.z + 0.136))
+        for j in 0..<7 {
+          let a = Float(j) * 2.39996 + Float(seed)
+          let r: Float = j < 5 ? 0.037 : 0.016
+          let offset = SIMD3<Float>(r * cos(a), r * sin(a), 0.04 - r)
+          petals[j < 5 ? branch % 2 : 2].ellipsoid(
+            bud + offset, SIMD3<Float>(0.029, 0.037, 0.021), simd_quatf(angle: a, axis: [0, 0, 1]))
+        }
+      }
+    }
+  }
+
+  func install(in scene: Landscape) {
+    for (layer, tint) in zip(foliage, ["476335", "789347", "364D30", "5A773D"]) {
+      let geo = layer.mesh(tint)
+      scene.leaves.append(geo.firstMaterial!)
+      scene.root.addChildNode(Node(geometry: geo))
+    }
+    for (layer, tint) in zip(petals, ["D65A57", "EE9084", "FFBC83"]) {
+      let material = SCNMaterial()
+      material.diffuse.contents = color(tint)
+      material.emission.contents = color(tint).blended(withFraction: 0.48, of: .black)
+      scene.roseBlooms.addChildNode(layer.node(material))
+    }
+    scene.root.addChildNode(scene.roseBlooms)
   }
 }

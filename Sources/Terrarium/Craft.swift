@@ -71,7 +71,7 @@ extension Node {
         blue: tint.blueComponent * 0.23, alpha: 1)
     }
     // A forged bracket brings the light clear of the eaves and the climbing vine.
-    let lantern = add(-1.111, 1.22, 1.409)
+    let lantern = add(-1.111, 1.30, 1.532)
     lantern.box(0, 0, 0, 0.179, 0.236, 0.17, "FFD487")
     lantern.box(0, -0.133, 0, 0.24, 0.045, 0.222, "382419")
     lantern.box(0, 0.129, 0, 0.291, 0.041, 0.27, "33231D")
@@ -79,12 +79,12 @@ extension Node {
     cap.radialSegmentCount = 8
     lantern.add(0, 0.193, 0, cap, "59331F")
     lantern.ball(0, 0.246, 0, 0.044, 0.045, 0.044, "DB9638")
-    lantern.box(0, 0.303, -0.187, 0.045, 0.045, 0.504, "34251B")
+    lantern.box(0, 0.303, -0.258, 0.045, 0.045, 0.642, "34251B")
     lantern.box(0, 0.263, 0, 0.036, 0.088, 0.036, "34251B")
     for side in [-1.0, 1] {
       lantern.box(side * 0.089, 0, 0.09, 0.031, 0.256, 0.029, "31211B")
     }
-    lantern.haze(0, 0, 0.16, 1.51, "FFB54D", 0.34)
+    lantern.haze(0, 0, 0.16, 1.62, "FFB54D", 0.41)
     let wall = box(-1.218, 0.935, 0.968, 0.554, 1.485, 0.074, "EDC98F")
     wall.geometry?.firstMaterial?.limewash()
     wall.geometry?.firstMaterial?.emission.contents = color("8E4F23")
