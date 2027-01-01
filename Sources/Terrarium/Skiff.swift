@@ -103,11 +103,12 @@ extension Node {
     eulerAngles = SCNVector3(0.018 * sin(t * 1.77), pose?.yaw ?? 0, 0.044 * sin(t * 1.4))
     let phase = pose?.stroke ?? 0
     let open = min(1, max(0, (centre.z - 3.39) * 1.6))
+    let lift = world.liftedOars
     for side in [-1.0, 1] {
       guard let pivot = childNode(withName: side < 0 ? "port" : "starboard", recursively: false)
       else { continue }
-      let pull = (pose?.rowing == true ? 0.57 * sin(phase) : 0.12)
-      let dip = (pose?.rowing == true ? 0.399 + 0.285 * cos(phase) : 0.09)
+      let pull = (pose?.rowing == true ? 0.57 * sin(phase) * (1 - lift) : 0.12)
+      let dip = (pose?.rowing == true ? (0.399 + 0.285 * cos(phase)) * (1 - lift) - 0.14 * lift : 0.09)
       pivot.eulerAngles = SCNVector3(
         0, side * ((1 - open) * 1.57 + open * pull), -side * open * dip)
     }

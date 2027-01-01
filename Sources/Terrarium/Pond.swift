@@ -11,13 +11,10 @@ extension Landscape {
       #pragma arguments
       texture2d<float> pool;
       texture2d<float> bankShade;
-      float phase;
-      float sun;
+      float4 pondClock;
       float3 boat;
       float strength;
-      float blade;
       float3 impact;
-      float rainfall;
       float3 shopDoor;
       float3 shopWindow;
       float3 cottageDoor;
@@ -25,6 +22,9 @@ extension Landscape {
       float3 pathLamp;
       float3 bridgeLamp;
       float4 skim;
+      float4 duck0;
+      float4 duck1;
+      float3 feeding;
       float4 troutRise0;
       float4 troutRise1;
       float4 troutRise2;
@@ -37,7 +37,8 @@ extension Landscape {
       float4 castWave4;
       #pragma body
       float3 w = (scn_frame.inverseViewTransform * float4(_surface.position,1.0)).xyz;
-      float x=w.x, z=w.z, t=phase;
+      float x=w.x, z=w.z, t=pondClock.x;
+      float sun=pondClock.y, rainfall=pondClock.z, blade=pondClock.w;
       float4 clip=scn_frame.projectionTransform*float4(_surface.position,1.0);
       float2 uv=0.5+clip.xy/clip.w*0.5;
       // Long swell with patches of wind shear. Preserve horizontal ridges
@@ -51,17 +52,19 @@ extension Landscape {
       // fronts differently. Keep its speed low enough to read at 30 Hz.
       float eddy=sin(3.57*x-6.97*z+0.52*t+drift);
       float packet=cos(4.33*x+10.27*z-0.63*t+gust);
-      float swell=sin(23.0*z+1.45*drift+1.28*t+0.94*gust+1.07*eddy);
+      // Long crests catch a whole pane at once. Smaller packets interrupt
+      // the crest at the ends, leaving flat strokes across the reflection.
+      float swell=sin(24.0*z+0.81*drift+1.28*t+0.53*gust+0.50*eddy);
       float crossWave=sin(49.8*z+7.2*x-2.1*t+2.0*gust+drift)
           *cos(5.8*x+1.21*z+0.43*t);
-      float ripple=sin(39.0*z+1.6*t+1.4*sin(3.8*x+z+0.5*t)+drift+1.54*packet)
-                   +0.46*sin(63*z+3*x-1.71*t+gust)+0.39*crossWave;
+      float ripple=sin(39.0*z+1.6*t+0.92*sin(3.1*x+z+0.5*t)+0.67*drift+0.84*packet)
+                   +0.38*sin(63*z+3*x-1.71*t+gust)+0.29*crossWave;
       float choppy=sin(7*x+3*z+t)*sin(27*z-1.7*t)+0.41*sin(91*z+4*x+t)*capillary;
       // A sheltered stretch below the bakery holds longer, quieter reflections.
       float breeze=smoothstep(0.45,6.6,z);
-      float roughness=0.32+0.14*breeze+0.086*drift+0.09*eddy+0.44*rainfall;
-      float slope=roughness*(0.43*swell+0.39*ripple+0.26*choppy+0.34*crossWave);
-      float2 d=float2(0.0014*choppy+0.0010*ripple,0.026*slope+0.0018*choppy);
+      float roughness=0.29+0.12*breeze+0.055*drift+0.057*eddy+0.44*rainfall;
+      float slope=roughness*(0.51*swell+0.35*ripple+0.16*choppy+0.23*crossWave);
+      float2 d=float2(0.0011*choppy+0.0013*ripple,0.023*slope+0.0012*choppy);
       constexpr sampler linearSampler(coord::normalized, address::clamp_to_edge, filter::linear);
       float2 millDelta=w.xz-impact.xz;
       float millRadius=length(millDelta);
@@ -75,6 +78,30 @@ extension Landscape {
       float4 rises[5]={troutRise0,troutRise1,troutRise2,troutRise3,troutRise4};
       float crestLight=0.0;
       float pixelWidth=clamp(fwidth(z),0.003,0.045);
+      // Short diverging wakes from each breast. Slowing to dabble trades
+      // the two crests for circles where the bill touches the surface.
+      float4 birds[2]={duck0,duck1};
+      float shadow=1.0;
+      for(int i=0;i<2;i++){
+        float4 bird=birds[i];
+        float2 delta=w.xz-bird.xy;
+        if(dot(delta,delta)>1.5) continue;
+        float2 dir=float2(sin(bird.z),cos(bird.z));
+        float aft=-dot(delta,dir);
+        float lateral=dot(delta,float2(dir.y,-dir.x));
+        float2 footprint=float2(aft/0.275,lateral/0.144);
+        shadow*=1.0-0.78*exp2(-dot(footprint,footprint));
+        float curl=0.04*sin(14.0*aft-3.14*t+float(i))*smoothstep(0.0,0.9,aft);
+        float wave=abs(lateral)-0.125-0.28*aft-0.097*aft*aft+0.011*ripple+curl;
+        float lip=1.0-smoothstep(0.0,0.027+pixelWidth,abs(wave));
+        float echo=1.0-smoothstep(0.0,0.018+pixelWidth,abs(wave-0.098));
+        float wake=(lip+0.45*echo)*smoothstep(-0.16,0.04,aft)*(1.0-smoothstep(0.08,1.02,aft))*bird.w;
+        float radius=length(delta-dir*0.18);
+        float band=(radius-0.075-0.49*fract(t*0.79+float(i)*0.5))/(0.016+0.42*pixelWidth);
+        float ring=feeding[i]*exp2(-band*band)*(1.0-smoothstep(0.22,0.54,radius));
+        crestLight+=(wake+ring)*(0.94+0.29*choppy+0.21*packet+0.18*swell);
+        d+=float2(0.006*sign(lateral),0.019)*(wake+ring);
+      }
       for(int i=0;i<5;i++) {
         float4 fish=rises[i];
         if(fish.w>0.0){
@@ -138,46 +165,48 @@ extension Landscape {
       mirror+=pool.sample(linearSampler,axis-sheen).rgb*0.23;
       mirror+=pool.sample(linearSampler,axis+sheen).rgb*0.23;
       float nearWater=smoothstep(3.1,9.5,z);
-      float3 col=mix(float3(0.001,0.013,0.023),float3(0.001,0.017,0.026),nearWater);
+      float3 col=mix(float3(0.001,0.011,0.022),float3(0.002,0.017,0.035),nearWater);
       // The offscreen mirror clears to black beyond the treeline. Reflect
       // open sky there, with a softer horizon in the lee of the banks.
       float openSky=1.0-smoothstep(0.003,0.042,dot(mirror,float3(0.2,0.7,0.1)));
-      float skyLight=0.4+0.155*drift+0.06*eddy+0.12*slope+0.07*crossWave;
-      col+=float3(0.013,0.053,0.097)*openSky*max(0.05,skyLight);
+      float skyLight=0.38+0.113*drift+0.038*eddy+0.14*slope+0.04*crossWave;
+      col+=float3(0.012,0.047,0.107)*openSky*max(0.05,skyLight);
       col*=1.0+0.054*packet+sun*0.97;
       // Red roof tiles stay in the cool mirror. Only luminous panes
       // with both red and gold in them scatter into long amber trails.
       float warm=smoothstep(0.085,0.46,mirror.r-mirror.b)*smoothstep(0.065,0.24,mirror.g);
       float falloff=1.0-0.54*nearWater;
-      col+=mirror*mix(0.57,0.99,warm)*mix(float3(0.46,0.81,1.0),float3(1.0,0.88,0.52),warm)*falloff;
+      col+=mirror*mix(0.51,0.84,warm)*mix(float3(0.45,0.73,1.0),float3(1.0,0.76,0.43),warm)*falloff;
       float3 glow=float3(0.0);
       for(int k=0;k<6;k++) {
-        float stretch=(float(k)-1.8)*0.029+0.032*slope+0.007*choppy;
-        float2 tap=axis+float2(0.0024*sin(float(k)*2.4+choppy),stretch);
+        float stretch=(float(k)-2.1)*0.023+0.019*slope+0.003*choppy;
+        float2 tap=axis+float2(0.0017*sin(float(k)*2.4+choppy),stretch);
         float3 light=pool.sample(linearSampler,tap).rgb;
         float amber=smoothstep(0.23,0.7,light.r-light.b)*smoothstep(0.105,0.29,light.g);
         glow+=light*amber*(1.0-2.2*abs(stretch));
       }
-      col+=glow*float3(0.15,0.1,0.037)*falloff*max(0.0,0.69+0.28*swell+0.19*crossWave);
+      col+=glow*float3(0.145,0.083,0.031)*falloff*max(0.0,0.71+0.26*swell+0.096*crossWave);
       col+=float3(0.012,0.038,0.067)*smoothstep(0.47,1.24,slope+0.29*choppy+0.22*packet);
       // Small wave faces spread the low panes over a fan of angles.
       // Trace their half vectors in world space so a pan cannot drag the light.
       float3 viewRay=normalize(scn_frame.inverseViewTransform[3].xyz-w);
       float3 panes[6]={shopDoor,shopWindow,cottageDoor,cottageWindow,pathLamp,bridgeLamp};
-      float energy[6]={1.06,1.14,0.38,0.91,0.87,0.52};
+      float energy[6]={1.18,1.27,0.35,0.74,0.95,0.49};
       float glint=0.0;
       float2 bearing=normalize(viewRay.xz+float2(0.0,0.0001));
       for(int j=0;j<6;j++) {
         float3 toLamp=panes[j]-w;
         float3 halfRay=viewRay+normalize(toLamp);
-        float across=dot(halfRay.xz,float2(bearing.y,-bearing.x))-0.009*ripple-0.012*choppy;
-        float along=dot(halfRay.xz,bearing)+0.054*slope;
-        float width=j==1 ? 0.036 : 0.020;
-        float2 tilt=float2(across/width,along/0.088);
+        float across=dot(halfRay.xz,float2(bearing.y,-bearing.x))-0.006*ripple-0.005*choppy;
+        float along=dot(halfRay.xz,bearing)+0.042*slope;
+        float width=j==1 ? 0.039 : 0.022;
+        float2 tilt=float2(across/width,along/0.106);
         glint+=energy[j]*exp2(-dot(tilt,tilt))*smoothstep(0.0,1.6,-toLamp.z);
       }
-      float facet=0.42+0.27*swell+0.24*ripple+0.12*choppy+0.14*crossWave+0.17*packet;
-      col+=float3(1.0,0.381,0.076)*glint*(0.052+max(0.0,facet)*0.78)*(1.0-0.89*sun)*(1.0-smoothstep(4.0,8.17,z));
+      // A diffuse amber underglow joins the broken glints along each trail.
+      // Let the trailing edge of a crest go dark before the next catches.
+      float facet=0.39+0.33*swell+0.24*ripple+0.071*choppy+0.071*crossWave+0.092*packet;
+      col+=float3(1.0,0.335,0.054)*glint*(0.092+max(0.0,facet)*0.85)*(1.0-0.89*sun)*(1.0-smoothstep(4.0,8.17,z));
       // A shallow standing wave hugs each end pile. Reflections of the
       // low brass lamp break on these ripples below the end of the dock.
       if(abs(x+4.0)<1.68 && z>4.72 && z<7.62) {
@@ -221,7 +250,7 @@ extension Landscape {
       col+=float3(0.111,0.226,0.287)*crestLight;
       float2 bankUV=(w.xz+float2(12,4))/float2(24,16);
       float contact=bankShade.sample(linearSampler,bankUV).r;
-      col*=1.0-0.62*contact;
+      col*=shadow*(1.0-0.62*contact);
       float2 underPier=abs(w.xz-float2(-4.0,3.20))-float2(0.7,2.50);
       col*=0.42+0.58*smoothstep(0.0,0.45,length(max(float2(0),underPier)));
       _output.color.rgb=col+rainLight*float3(0.104,0.165,0.20);
@@ -231,6 +260,7 @@ extension Landscape {
     water.setValue(NSValue(scnVector3: Mill.impact), forKey: "impact")
     water.setValue(reflection.texture, forKey: "pool")
     self.water = water
+    for bird in ducks { root.addChildNode(bird.root) }
   }
   func lantern(_ x: Double, _ y: Double, _ z: Double, reflectionKey: String) {
     water.setValue(NSValue(scnVector3: SCNVector3(x, y, z)), forKey: reflectionKey)

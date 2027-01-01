@@ -7,7 +7,7 @@ final class Tackle {
 
   // Leave a clear approach to the end post, even during the backswing.
   static func yaw(at seat: Point) -> Double {
-    seat.z < 4.6 ? 1.49 : (seat.x < -4 ? 0.68 : 1.29)
+    seat.z < 4.6 ? 1.67 : (seat.x < -4 ? 0.68 : 1.82)
   }
   let root: Node
   private let cork = Node(), fish = Node(), tail = Node(), reel = Node()
@@ -79,12 +79,12 @@ final class Tackle {
     actor.body.eulerAngles.x = Double(0.13 + bite * 0.14 - lift * 0.21 - backswing * 0.12)
     actor.head.eulerAngles.x = Double(0.13 + lift * 0.16)
     actor.head.eulerAngles.y *= 0.25
-    let tilt = 0.49 + 1.15 * backswing + 0.69 * lift - 0.23 * bite + 0.02 * Float(sin(t * 2))
+    let tilt = 0.61 + 1.03 * backswing + 0.69 * lift - 0.23 * bite + 0.02 * Float(sin(t * 2))
     let handle = V(0.059, 0.405 + lift * 0.07, 0.147)
     var tip = handle
     for i in cane.indices {
       let u = Float(i) / Float(cane.count)
-      let pitch = tilt - (0.22 + 1.33 * tension) * u * u
+      let pitch = tilt - (0.36 + 1.33 * tension) * u * u
       let next = tip + V(0, sin(pitch), cos(pitch)) * 0.136
       span(cane[i], tip, next)
       tip = next

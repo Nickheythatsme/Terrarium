@@ -144,6 +144,7 @@ final class Landscape {
   private var casements = [Int: [Casement]]()
   let coppiceScene = CoppiceScene()
   let lilies = Lilies()
+  let ducks = [Mallard(drake: true), Mallard(drake: false)]
   let scene = SCNScene()
   var houseFrames = Array(repeating: matrix_identity_float4x4, count: (Ground.plots + 1) / 2)
   let earth = Node(geometry: Ground.surface())
@@ -172,7 +173,7 @@ final class Landscape {
   private var basePose: (eye: SCNVector3, mirror: SCNVector3, angle: CGFloat)?
   private var atWorkshop = false
   var following: Int? { didSet { if following != nil { viewMode = .pond } } }
-  enum ViewMode { case pond, landing, building, bench, lilies, brook, nest, mill, skiff }
+  enum ViewMode { case pond, landing, building, bench, lilies, brook, nest, mill, skiff, mallards }
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
@@ -222,6 +223,7 @@ final class Landscape {
   let wheel = Node()
   let millGate = Node()
   let bankFlowers = Node()
+  let coveFlowers = Node()
   let roseBlooms = Node()
   let winterBank = WinterBank()
   let bakeShop = BakeShop()
@@ -412,8 +414,8 @@ final class Landscape {
   private var landingFrame = 0.0
   private func framePond() {
     let u = landingFrame
-    let origin = SCNVector3(1.94 + 1.66 * u, 3.68 + 0.89 * u, 14.5 + 1.41 * u)
-    let aim = SCNVector3(-0.45 + 1.11 * u, 0.39 + 0.19 * u, 0)
+    let origin = SCNVector3(1.88 + 1.72 * u, 4.15 + 0.42 * u, 13.93 + 1.98 * u)
+    let aim = SCNVector3(-0.22 + 0.88 * u, 0.52 + 0.06 * u, 0)
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
@@ -455,9 +457,8 @@ final class Landscape {
     if let pose = world.boatPose {
       water.setValue(
         NSValue(scnVector3: SCNVector3(pose.point.x, pose.point.z, pose.yaw)), forKey: "boat")
-      water.setValue(Float(pose.stroke), forKey: "blade")
       water.setValue(
-        Float(pose.rowing ? min(1, max(0, pose.point.z - 3.38)) : 0), forKey: "strength")
+        Float(pose.rowing ? min(1, max(0, pose.point.z - 3.38)) * (1 - world.liftedOars) : 0), forKey: "strength")
     } else {
       water.setValue(Float(0), forKey: "strength")
     }
@@ -469,7 +470,6 @@ final class Landscape {
     let perch = visit?.shelf == true ? house.map { Swallow.Position($0.shelfPost.x, 1.12, $0.shelfPost.z) } : nil
     swallow.update(visit, boat: world.boatPose?.point, water: water, shelf: perch,
       delivering: (house?.shelf?.stage ?? 5) < 5)
-    water.setValue(Float(weather.drizzle), forKey: "rainfall")
     let seasonTime = t.truncatingRemainder(dividingBy: 4800)
     let growth = Ground.fade((seasonTime + 48) / 110) * (1 - Ground.fade((seasonTime - 2190) / 635))
     workshop.update(world, growth: growth)
@@ -480,8 +480,12 @@ final class Landscape {
     roseBlooms.opacity = growth
     bankFlowers.isHidden = growth < 0.04
     bankFlowers.scale.y = max(growth, 0.01)
-    water.setValue(Float(t), forKey: "phase")
-    water.setValue(Float(daylight), forKey: "sun")
+    coveFlowers.scale.y = bankFlowers.scale.y
+    coveFlowers.isHidden = bankFlowers.isHidden
+    // SceneKit binds each shader parameter separately. Pack the four
+    // scalar inputs together to stay within Metal's fragment buffer limit.
+    let pondClock = SCNVector4(t, daylight, weather.drizzle, world.boatPose?.stroke ?? 0)
+    water.setValue(NSValue(scnVector4: pondClock), forKey: "pondClock")
     let opening = Mill.lift(world)
     millGate.position.y = Mill.closed + Mill.travel * opening
     spill?.setValue(Float(opening), forKey: "sluice")
@@ -490,6 +494,17 @@ final class Landscape {
     spill?.setValue(Float(t), forKey: "clockTime")
     let insects = world.fireflies
     animatePond(t, insects)
+    let pair = [world.mallard(0), world.mallard(1)]
+    for (i, pose) in pair.enumerated() {
+      let bird = ducks[i]
+      let beat = 3.1 * t + 1.8 * Double(i)
+      bird.root.position = SCNVector3(pose.point.x, -0.23 + 0.006 * sin(beat), pose.point.z)
+      bird.root.eulerAngles = SCNVector3(0.026 * sin(beat), pose.yaw, 0.038 * sin(beat * 0.73))
+      bird.pose(time: t + Double(i), dabble: pose.dabble, glance: pose.glance)
+      let track = SCNVector4(pose.point.x, pose.point.z, pose.yaw, pose.speed * 3)
+      water.setValue(NSValue(scnVector4: track), forKey: i == 0 ? "duck0" : "duck1")
+    }
+    water.setValue(NSValue(scnVector3: SCNVector3(pair[0].dabble, pair[1].dabble, 0)), forKey: "feeding")
     var skiff: Node?
     for (i, b) in world.projects.enumerated() {
       if sites.count <= i {
@@ -781,7 +796,26 @@ final class Landscape {
       if following == nil { framePond() }
       reflection.nextTime = -1
     }
-    if viewMode == .skiff, let skiff {
+    if viewMode == .mallards {
+      if detailView != .mallards { reflection.nextTime = -1 }
+      detailView = .mallards
+      tracked = nil
+      trackedBuild = nil
+      atLanding = false
+      foregroundBranches.isHidden = true
+      let x = 0.5 * (pair[0].point.x + pair[1].point.x)
+      let z = 0.5 * (pair[0].point.z + pair[1].point.z)
+      // Rise above a passing boat so the cabin lamp and rower cannot
+      // obscure the birds, then settle back down to the water.
+      let pass = world.boatPose.map { Ground.fade((4.8 - hypot(x - $0.point.x, z + 1.9 - $0.point.z)) / 3.4) } ?? 0
+      let eye = SCNVector3(x + 0.46, 0.64 + 4.4 * pass, z + 3.04 + 2.4 * pass)
+      camera.position = eye
+      camera.look(at: SCNVector3(x, -0.054, z + 1.36 * pass))
+      reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+      reflection.eye.look(at: SCNVector3(x, -0.406, z + 1.36 * pass))
+      camera.camera?.fieldOfView = 22 + 16 * pass
+      reflection.eye.camera?.fieldOfView = 22 + 16 * pass
+    } else if viewMode == .skiff, let skiff {
       if detailView != .skiff { reflection.nextTime = -1 }
       detailView = .skiff
       tracked = nil
@@ -1002,7 +1036,7 @@ final class Landscape {
       let angle = camera.camera!.fieldOfView
       basePose = (camera.position, reflection.eye.position, angle)
       let halfHeight = tan(angle * .pi / 360)
-      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? trackingDistance : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : viewMode == .skiff ? 3 : doorstep && trackedBuild != "Reed Boathouse" ? 4.7 : 10
+      let distance: CGFloat = fishingPair ? 3.51 : roofing ? 3.24 : watching ? 2.1 : crafting ? 4 : following != nil ? trackingDistance : viewMode == .pond ? 15.4 + landingFrame : viewMode == .brook ? 6.7 : viewMode == .nest ? 2.7 : viewMode == .mill ? 6.4 : (viewMode == .skiff || viewMode == .mallards) ? 3 : doorstep && trackedBuild != "Reed Boathouse" ? 4.7 : 10
       let height = 2 * halfHeight * distance
       camera.localTranslate(by: SCNVector3(-nav.x * height, -nav.y * height, 0))
       let eye = camera.position
@@ -1013,6 +1047,6 @@ final class Landscape {
     }
     seasons.update(scene, world: world, stages: stages)
     reflection.refresh(scene: scene, time: t, stages: stages, aspect: aspect,
-      trackingBoat: viewMode == .skiff && world.crossing?.launch != nil)
+      trackingBoat: viewMode == .mallards || (viewMode == .skiff && world.crossing?.launch != nil))
   }
 }

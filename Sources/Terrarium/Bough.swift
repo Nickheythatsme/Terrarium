@@ -6,7 +6,7 @@ import SceneKit
 extension Landscape {
   // Tune both meshes together after framing the pier. One tenth of a metre
   // moves the fork roughly five pixels at an 840-point preview width.
-  private static let alderOffset = SCNVector3(0, 0, 0)
+  private static let alderOffset = SCNVector3(0.81, 0.02, 0)
 
   func nearBough() {
     var tree = Alder()

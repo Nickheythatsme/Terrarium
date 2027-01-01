@@ -73,6 +73,43 @@ extension Landscape {
       let green = z < 7 ? 0 : 2
       sprays[green].shoot(x, z, h, bend, phase: rand() * 6.28)
     }
+    // Curl the bank around the back of the two near lily beds. There is
+    // still open water in front of this ridge at full summer pad spread.
+    // Use the same stone mesh and foliage batches as the other bank.
+    let oldSeed = seed
+    seed = 43729
+    for (x, y, z, radius) in [
+      (-3.69, 0.05, 9.44, 0.69), (-3.14, 0.14, 9.98, 0.68),
+      (-2.49, 0.08, 10.09, 0.75), (-1.83, 0.08, 9.92, 0.59),
+      (-1.33, 0.02, 9.70, 0.51), (-0.83, 0.09, 9.53, 0.47),
+      (-0.43, 0.01, 9.40, 0.36), (-0.06, -0.06, 9.46, 0.27),
+      (-1.73, 0.17, 10.36, 0.71), (-1.08, 0.13, 10.14, 0.66),
+      (-0.53, 0.03, 9.91, 0.44)
+    ] {
+      let rise = 0.19 + 0.32 * Ground.fade(-x / 1.54)
+      line.add(x, y - 0.16, z, radius * 1.1, moss: false, random: rand)
+      line.add(x, y + rise, z, radius, moss: true, random: rand)
+    }
+    // Leave patches of exposed stone between fans. Rim the tips with
+    // straw-coloured blades and let wider leaves lean across the corners.
+    for (x, z, h) in [
+      (-2.90, 9.78, 0.97), (-2.31, 9.96, 0.85), (-1.70, 9.67, 0.78),
+      (-1.13, 9.72, 0.96), (-0.63, 9.79, 0.62), (-0.31, 9.33, 0.73),
+      (-0.05, 9.53, 0.55)
+    ] {
+      for j in 0..<16 {
+        let a = Double(j) * 2.4 + rand() * 0.52
+        let height = h * (0.57 + rand() * 0.63)
+        let width = 0.012 + rand() * 0.015
+        sprays[j % 3 == 0 ? 1 : 0].blade(x + 0.14 * cos(a), 0.31 + 0.34 * Ground.fade(-x / 1.54), z + 0.12 * sin(a),
+                                         a, height, width, false)
+      }
+    }
+    sprays[2].shoot(-2.75, 9.77, 1.85, 0.42, phase: 1.7)
+    sprays[3].shoot(-2.30, 9.96, 1.53, 0.16, phase: 3.3)
+    sprays[2].shoot(-1.71, 10.18, 1.33, -0.27, phase: 4.1)
+    seed = oldSeed
+
     for (spray, tint) in zip(sprays, ["617433", "9E9C4C", "1C3B37", "294C43"]) {
       let geometry = spray.geometry(tint)
       leaves.append(geometry.firstMaterial!)
@@ -84,7 +121,8 @@ extension Landscape {
 
     typealias V = SIMD3<Float>
     var flowers = Array(repeating: PetalMesh(), count: 3)
-    for (x, z, height) in [(-6.24, 5.32, 0.98), (-5.95, 5.77, 0.86), (-4.68, 7.61, 0.75), (-3.66, 8.08, 0.61), (-3.26, 8.31, 0.51)] {
+    for (x, z, height) in [(-6.24, 5.32, 0.98), (-5.95, 5.77, 0.86), (-4.68, 7.61, 0.75), (-3.66, 8.08, 0.61), (-3.26, 8.31, 0.51),
+                            (-2.20, 9.80, 1.49), (-1.82, 9.87, 1.28)] {
       for j in 0..<8 {
         let base = V(Float(x + 0.24 * (rand() - 0.5)), 0, Float(z + 0.2 * (rand() - 0.5)))
         let d = V(Float(0.21 * sin(Double(j) * 2.4)), Float(height * (0.61 + 0.43 * rand())), 0)
@@ -105,8 +143,10 @@ extension Landscape {
       let material = SCNMaterial()
       material.diffuse.contents = color(tint)
       material.lightingModel = .lambert
-      bankFlowers.addChildNode(batch.node(material))
+      coveFlowers.addChildNode(batch.node(material))
     }
+    // The lens moves past these stems when following a seated angler.
+    edge.addChildNode(coveFlowers)
     return edge
   }
 }

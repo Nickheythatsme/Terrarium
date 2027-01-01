@@ -1,7 +1,7 @@
 /// A read-only observer. Watching a village never consumes a simulation roll
 /// or introduces a decision, and replaying the same visit gives the same shots.
 public enum PondShot: Hashable {
-  case pond, skiff, brook, mill, nest, bench, lilies, building(Int), resident(Int)
+  case pond, mallards, skiff, brook, mill, nest, bench, lilies, building(Int), resident(Int)
 }
 
 public struct PondDirector {
@@ -75,6 +75,9 @@ public struct PondDirector {
     }
     if world.mill?.hopper != nil || world.mill?.task == .haul || world.mill?.task == .collect {
       consider(.mill, 70, 18)
+    }
+    if world.crossing == nil && (world.mallard(0).dabble > 0.5 || world.mallard(1).dabble > 0.5) {
+      consider(.mallards, 31, 12)
     }
     if world.lilyOuting != nil { consider(.lilies, 30, 17) }
     if world.darter(0).flight > 0.4 || world.darter(1).flight > 0.4 { consider(.brook, 25, 15) }

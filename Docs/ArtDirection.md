@@ -67,3 +67,11 @@ Compare the first detail from `--cinema` with `--cinema --seed 891` and the pond
 The original cottage arch belongs to Elowen. Keep it in the street view and step inside it for G so that the newer rose can be read against the left doorpost. Look for a turned clay bowl, contrasting slip decoration, the recipient’s coat colour on the bow, interlaced hazel and curved petals with deeper centres. Keep the same branching pattern after leaf fall.
 
 Compare `--roses --front --cutting`, `--roses --front --trellis`, `--roses --front` and `--roses --front --bare`. Check that the plant remains clear of supper plates, the upper room supports and the ladder on all three fronts. A new supper plate rebuilds the house geometry and must leave the plant intact.
+
+### Water below the bakery
+
+At dusk the arch of the rod should show against the far bank with clear water around the cork. Keep long broken amber trails beneath the shop and cool, dark gaps between them. Check the new sedge and mossy ledge at the lower left both before and after the camera pans east. Leave the westward turn of the skiff and the white and rose lily beds unobstructed.
+
+For the pair at water level, compare `--mallards --seconds 247` and `--mallards --dabble`. Look for a green head, a white neck ring, blue wing markings, a mottled hen, and a short wake that diminishes at rest. At `--mallards --coasting --seed 1` the camera rises above the boat. Both blades should clear the surface. Verify the paired reflection and the film of light at the waterline in motion with `--mallards --timed`.
+
+SceneKit binds the water shader arguments as separate buffers. Keep time, daylight, rain and oar phase packed together. Check rendered frames after adding any fragment parameters. The fallback magenta can have a green channel near 0.25 after display conversion.

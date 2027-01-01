@@ -446,7 +446,7 @@ final class Villager {
       root.position = SCNVector3(
         a.x, 0.17 * (1 - f) + (-0.097 + 0.024 * sin(t * 1.77)) * f + 0.17 * sin(f * Double.pi), a.z)
       root.eulerAngles.y = pose.yaw + (passenger ? 0 : Double.pi)
-      let sway = passenger ? 0.21 * sin(t * 1.77) : pose.rowing ? sin(pose.stroke) : 0
+      let sway = passenger ? 0.21 * sin(t * 1.77) : pose.rowing ? sin(pose.stroke) * (1 - world.liftedOars) : 0
       body.eulerAngles.x = passenger ? 0.11 + sway * 0.21 : 0.23 - sway * 0.34
       if passenger {
         head.eulerAngles.y = 0.53 * sin(phase * 0.47)

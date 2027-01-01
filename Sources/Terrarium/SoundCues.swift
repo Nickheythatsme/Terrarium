@@ -91,7 +91,7 @@ struct SoundTracker {
       play(.creak, Point(Mill.x, Mill.z), world.mill?.hopper == nil ? 0.19 : 0.33)
     }
     if let launch = frame.launch, old.launch == launch,
-      let boat = world.boatPose, boat.rowing, boat.point.z > 3.45,
+      let boat = world.boatPose, boat.rowing, boat.point.z > 3.45, world.liftedOars < 0.25,
       beat(2, offset: launch + 1.60)
     {
       play(.oar, boat.point, 0.42)

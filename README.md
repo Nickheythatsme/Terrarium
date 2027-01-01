@@ -135,6 +135,14 @@ Gifts queue separately. Seeds wait for the orchard. Blue pigment can colour an e
 
 Run `swift run Terrarium --preview --voyage` for a reproducible local simulation with one gift and no project request. This uses seed 1 and advances to 14 seconds after launch. Add `--follow Kit` for a close view or `--seconds 2330` to see the landing after the first return. As with the other previews this leaves your saved village alone.
 
+### Mallards below the bakery
+
+Press **5** to follow the pair just above the surface. Press 5 again or Esc for the wide pond. The ducks paddle along the shallow shelf and slow to feed, taking turns dipping their bills and tipping up their tails. In frost they keep swimming. Their route depends on the village seed, the clock and the skiff. Space pauses the birds and their wakes together.
+
+Watch what happens when a boat comes close. The ducks move nearer the bank and the rower lifts both blades to glide past. The first close pass goes into the skiff log and the boathouse history. The rower and any passenger remember it. Cinematic mode can also pick out the birds at feeding time.
+
+Run `swift run Terrarium --preview --mallards` for the water view. Add `--dabble` to catch a feeding dip or `--coasting --seed 1` for the first close pass. The simulation tests track a full year of paddling and check the route after reopening mid-voyage.
+
 ### Water lilies
 
 Press Y to look across the lily beds and Y or Esc to return to the pond. Five patches grow at different rates in spring. Their ivory and rose flowers open by daylight, close at dusk and disappear before winter. Passing skiffs rock the pads.

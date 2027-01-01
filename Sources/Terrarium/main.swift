@@ -111,6 +111,7 @@ final class App: NSObject, NSApplicationDelegate {
       land.pinnedBuild = i
     case .resident(let i): land.following = i
     case .skiff: land.viewMode = .skiff
+    case .mallards: land.viewMode = .mallards
     case .brook: land.viewMode = .brook
     case .mill: land.viewMode = .mill
     case .nest: land.viewMode = .nest
@@ -347,6 +348,7 @@ final class App: NSObject, NSApplicationDelegate {
         if let paint = site.commission?.savedPaint, let source = site.commission?.paintSource {
           lines.append("Your " + paint.label + " coloured the roof of " + source + ". The builders saved enough for these planks.")
         }
+        if let note = site.mallards { lines.append(note.story) }
         if let note = site.hullMemory { lines.append(note.story) }
         if let last = site.passages?.last { lines.append("Last voyage\n" + last.story) }
         lines.append("X  Skiff view    T  Read the story    I  Close")
@@ -442,7 +444,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nZ  Cinematic\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
+      "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nZ  Cinematic    5  Mallards\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
     let info =
       ([summary, detail, "K  Village chronicle    T  Boathouse story"] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -496,7 +498,7 @@ final class App: NSObject, NSApplicationDelegate {
       guard let self else { return }
       if key == "z" || key == "Z" { toggleCinema(); return }
       if ["0", "t", "T", "k", "K", "i", "p", "m", "h", "c", "u", "y", "n", "g", "j",
-          "d", "e", "x", "l", "\u{1b}", "1", "2", "3", "4", "o"].contains(key) {
+          "d", "e", "x", "l", "\u{1b}", "1", "2", "3", "4", "5", "o"].contains(key) {
         takeControl()
       }
       let before = world.parcelNumber
@@ -581,6 +583,9 @@ final class App: NSObject, NSApplicationDelegate {
         selectedPerson = land.following
         selectedSite = nil
         updatePanel()
+      case "5":
+        land.following = nil
+        land.viewMode = land.viewMode == .mallards ? .pond : .mallards
       case "u":
         land.following = nil
         land.viewMode = land.viewMode == .brook ? .pond : .brook
@@ -1682,6 +1687,44 @@ final class App: NSObject, NSApplicationDelegate {
         precondition(world.chronicleEntries.allSatisfy { book.page.string.contains($0.title) })
         if world.lastVisit != nil { precondition(book.page.string.contains("Reopened here")) }
       }
+      if CommandLine.arguments.contains("--coasting") {
+        for _ in 0..<72000 {
+          world.tick(0.1)
+          if world.liftedOars == 1 { break }
+        }
+        let note = world.projects.first(where: { $0.isBoathouse })!.mallards!
+        precondition(world.liftedOars == 1)
+        print(note.story)
+        land.draw(world)
+        let boat = land.root.childNode(withName: "skiff", recursively: true)!
+        for name in ["port", "starboard"] {
+          let pivot = boat.childNode(withName: name, recursively: false)!
+          let blade = pivot.convertPosition(SCNVector3(name == "port" ? -1.18 : 1.18, 0, 0), to: nil)
+          precondition(blade.y > 0.15)
+        }
+      }
+      if CommandLine.arguments.contains("--mallards") {
+        if CommandLine.arguments.contains("--dabble") {
+          for _ in 0..<240 where world.mallard(0).dabble < 0.97 { world.tick(0.1) }
+          precondition(world.mallard(0).dabble >= 0.97)
+        }
+        view.key?("5")
+        land.draw(world)
+        precondition(land.viewMode == .mallards && land.following == nil)
+        precondition(abs(land.camera.position.y + land.reflection.eye.position.y + 0.46) < 0.001)
+        for (i, duck) in land.ducks.enumerated() {
+          let actual = duck.root.worldPosition
+          let pose = world.mallard(i)
+          precondition(hypot(actual.x - pose.point.x, actual.z - pose.point.z) < 0.001)
+          print("Millpond duck", i, pose)
+        }
+        view.zoom?(log(1.5))
+        land.draw(world)
+        view.key?("5")
+        land.draw(world)
+        precondition(land.viewMode == .pond && land.navigation.zoom == 1)
+        if !CommandLine.arguments.contains("--wide") { view.key?("5"); land.draw(world) }
+      }
       let cinema = CommandLine.arguments.contains("--cinema")
       if cinema {
         view.key?("z")
@@ -1775,7 +1818,7 @@ final class App: NSObject, NSApplicationDelegate {
         for y in stride(from: 0, to: frame.pixelsHigh, by: 12) {
           for x in stride(from: 0, to: frame.pixelsWide, by: 12) {
             if let c = frame.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
-              c.redComponent > 0.97 && c.greenComponent < 0.03 && c.blueComponent > 0.97
+              c.redComponent > 0.94 && c.greenComponent < 0.32 && c.blueComponent > 0.94
             { failures += 1 }
           }
         }
@@ -1969,6 +2012,7 @@ final class App: NSObject, NSApplicationDelegate {
       case .mill: focus = Point(Mill.x, Mill.z)
       case .brook: focus = Point(Ground.channel(-4.64), -4.64)
       case .bench: focus = World.benchPoint
+      case .mallards: focus = world.mallard(0).point
       case .lilies: focus = LilyBed.beds[0].centre
       case .building: focus = land.buildingIndex(in: world).map { world.projects[$0].site }
       case .nest: focus = world.projects.first(where: { $0.isBoathouse })?.shelfPost

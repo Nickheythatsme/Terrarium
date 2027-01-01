@@ -108,6 +108,7 @@ extension Project {
     if let firstPassage, !(passages ?? []).contains(firstPassage) {
       lines.append("First voyage · " + firstPassage.story)
     }
+    if let mallards { lines.append(mallards.story) }
     if let firstShared, !(passages ?? []).contains(firstShared) {
       lines.append("First shared voyage · " + firstShared.story)
     }

@@ -46,6 +46,7 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var mallards: MallardEncounter?
   public var rose: HouseRose?
   public var plates: [SupperPlate]?
   public var shelf: NestShelf?
@@ -226,6 +227,7 @@ public struct World: Codable {
     if mill == nil { mill = GrainMill(year: year) }
     let previousSecond = Int(time)
     time += dt
+    if crossing != nil { rememberMallards() }
     if projects.last?.installation != nil {
       let j = projects.count - 1
       let today = day

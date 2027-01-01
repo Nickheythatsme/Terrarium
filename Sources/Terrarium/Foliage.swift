@@ -312,8 +312,13 @@ extension Landscape {
       let base = P(side < 0 ? -8.96 : 10.62, -0.63, 3.72)
       let bend = base + P(Float(-side) * 0.52, 3.36, 0.16)
       let crown = bend + P(Float(-side) * 1.26, 1.36, 0.22)
-      branch(base, bend, 0.63, 0.35)
-      branch(bend, crown, 0.37, 0.19)
+      // The carved alder already supports the western canopy.
+      if side > 0 {
+        branch(base, bend, 0.63, 0.35)
+        branch(bend, crown, 0.37, 0.19)
+      } else {
+        branch(P(-6.39, 3.53, 4.18), crown, 0.21, 0.15)
+      }
       for i in 0..<7 {
         let span = side < 0 ? 3.62 : 1.16
         let tip =
