@@ -2,7 +2,7 @@ import SceneKit
 
 extension Landscape {
   func pond() {
-    let surface = root.box(0, -0.58, 14, 90, 0.7, 27, "38717B")
+    let surface = root.box(0, -0.58, 14, 90, 0.7, 36, "38717B")
     let water = surface.geometry!.firstMaterial!
     water.shaderModifiers = [
       .fragment: """
@@ -29,8 +29,8 @@ extension Landscape {
   func bridge() {
     for i in 0...24 {
       let a = Double(i) * Double.pi / 24
-      let segment = root.add(4.6 + 1.51 * cos(a), -0.28 + 0.87 * sin(a), 0)
-      segment.eulerAngles.z = atan2(0.87 * cos(a), -1.51 * sin(a))
+      let segment = root.add(4.6 + 1.51 * cos(a), -0.28 + 1.12 * sin(a), 0)
+      segment.eulerAngles.z = atan2(1.12 * cos(a), -1.51 * sin(a))
       segment.box(0, -0.05, 0, 0.215, 0.26, 1.08, i % 3 == 0 ? "978875" : "BCAF95")
       for z in [-0.55, 0.55] { segment.box(0, -0.24, z, 0.21, 0.27, 0.16, "B9AA8D") }
     }

@@ -37,7 +37,7 @@ public struct Project: Codable {
 public struct World: Codable {
   public static let timber = Point(-8, 0)
   public static let places = [
-    "fishing": Point(-4, 3), "gardening": Point(3, -0.1), "baking": Point(-1, -1),
+    "fishing": Point(-4, 4.85), "gardening": Point(3, -0.1), "baking": Point(-1, -1),
     "woodworking": timber, "walking": Point(7, 0), "meeting": Point(-2, 0),
   ]
   public var people: [Person]
@@ -83,7 +83,7 @@ public struct World: Codable {
     let title =
       [proposal, preferred].compactMap { $0 }.first(where: available.contains) ?? available[0]
     let index = Self.titles.firstIndex(of: title)!
-    let site = [Point(7, 0.62), Point(-9, -2.6), Point(9, -2.7), Point(0, -5.2)][index]
+    let site = [Point(8, -0.86), Point(-9, -2.6), Point(9, -4.1), Point(0, -5.2)][index]
     let reason = [
       "Kit wants a dry place to mend the nets.", "Elowen wants a home beside the fruit trees.",
       "Alden needs room for an apprentice.", "Rose dreams of hosting long summer suppers.",

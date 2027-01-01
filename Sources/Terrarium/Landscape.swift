@@ -28,7 +28,10 @@ extension Node {
   @discardableResult func box(
     _ x: Double, _ y: Double, _ z: Double, _ w: Double, _ h: Double, _ d: Double, _ c: String
   ) -> Node {
-    add(x, y, z, SCNBox(width: w, height: h, length: d, chamferRadius: 0), c)
+    add(
+      x, y, z,
+      SCNBox(
+        width: w, height: h, length: d, chamferRadius: min(0.024, w * 0.12, h * 0.12, d * 0.12)), c)
   }
   @discardableResult func ball(
     _ x: Double, _ y: Double, _ z: Double, _ w: Double, _ h: Double, _ d: Double, _ c: String
@@ -65,10 +68,7 @@ extension Node {
         let side = add(0, 2.23, a * 0.56)
         side.eulerAngles.x = a * 0.78
         side.box(0, 0, 0, w + 0.56, 0.13, 1.72, roof)
-        for k in 0..<6 {
-          side.box(0, 0.08, Double(k) * 0.28 - 0.72, w + 0.6, 0.055, 0.29, roof).eulerAngles.x =
-            0.12
-        }
+        side.tiles(width: w + 0.61, tint: roof)
       }
     }
     if step >= 12 { box(-w * 0.29, 2.5, -0.3, 0.37, 1.28, 0.4, "946153") }
@@ -112,9 +112,9 @@ final class Landscape {
   }
   init() {
     scene.background.contents = color("99ADC0")
-    scene.fogColor = color("839EB5")
-    scene.fogStartDistance = 32
-    scene.fogEndDistance = 55
+    scene.fogColor = color("5489A8")
+    scene.fogStartDistance = 28
+    scene.fogEndDistance = 46
     camera.camera = SCNCamera()
     camera.camera?.usesOrthographicProjection = true
     camera.camera?.orthographicScale = 6.3
@@ -141,14 +141,14 @@ final class Landscape {
     sunLight = sun.light
     root.box(-9.6, -0.52, -10, 26, 1, 22, "829652")
     root.box(16, -0.52, -10, 20.4, 1, 22, "829652")
-    root.box(4.6, -0.52, -11, 3, 1, 20, "829652")
+    root.box(4.6, -0.52, -13, 3, 1, 20, "829652")
     pond()
     bridge()
     root.box(-3, -0.01, 0, 12.6, 0.04, 0.85, "BC9865")
     root.box(7.6, -0.01, 0, 3.6, 0.04, 0.85, "BC9865")
     for i in 0..<22 {
       let x = Double(i) - 11
-      if x == 4 || x == 5 { continue }
+      if x >= 3 && x <= 6 { continue }
       root.ball(x, -0.36, 0.7 + rand() * 0.45, 1.3, 0.39, 0.65, "839650")
       root.ball(x + 0.4, -0.18, 1.42, 0.3 + rand() * 0.4, rand() * 0.32, 0.36, "777870")
     }
@@ -192,6 +192,7 @@ final class Landscape {
           rand() * w - w / 2, 0.03, 1.35 + rand() * 0.46, 0.12, rand() * 0.25, 0.1, "68783A")
       }
       if w > 3 && w < 3.5 {
+        home.bakery()
         for j in 0..<9 {
           let stripe = home.box(
             Double(j - 4) * 0.33, 1.6, 1.35, 0.33, 0.08, 0.9, j % 2 == 0 ? "B34528" : "FFE5AA")
@@ -206,6 +207,8 @@ final class Landscape {
         }
       }
     }
+    plantBank()
+    woodland()
     lantern(-4.46, 0.78, 3.3)
     lantern(-2.85, 1.32, -1.13)
     lantern(3.06, 0.65, 0.54)
@@ -248,7 +251,7 @@ final class Landscape {
   func draw(_ world: World) {
     let t = world.time
     let daylight = max(0, min(1, 0.36 - 0.65 * sin(t * Double.pi / 600)))
-    skyLight.intensity = 320 + daylight * 330
+    skyLight.intensity = 390 + daylight * 330
     skyLight.color = NSColor(
       srgbRed: 0.44 + daylight * 0.32, green: 0.65 + daylight * 0.21, blue: 1, alpha: 1)
     sunLight.intensity = 210 + daylight * 1050
@@ -276,6 +279,18 @@ final class Landscape {
         n.ball(0, 0.8, -0.02, 0.21, 0.13, 0.21, p.coat)
         n.box(0, 0.46, 0.24, 0.16, 0.16, 1.6, "BC8557")
         for x in [-0.065, 0.065] { n.ball(x, 0.7, 0.16, 0.017, 0.024, 0.017, "342527") }
+        for sign in [-1.0, 1] {
+          let arm = n.add(sign * 0.177, 0.51, 0)
+          arm.ball(0, -0.1, 0, 0.061, 0.14, 0.066, p.coat)
+          arm.ball(0, -0.215, 0, 0.054, 0.065, 0.055, "ECAC78")
+        }
+        let fishing = n.add(0.17, 0.44, 0.16)
+        fishing.box(0, 0.46, 0.72, 0.026, 0.026, 1.73, "AC7544").eulerAngles.x = -0.57
+        fishing.box(0, 0.35, 1.44, 0.009, 1.17, 0.009, "DDD3B4")
+        fishing.ball(0, -0.23, 1.44, 0.06, 0.085, 0.06, "ED6534")
+        if p.job == "fishing" || p.job == "gardening" {
+          n.ball(0, 0.794, 0.02, 0.275, 0.033, 0.263, "D7AE66")
+        }
         actors.append(n)
       }
       let n = actors[i]
@@ -283,12 +298,20 @@ final class Landscape {
       let b = p.destination
       let walking = a.distance(b) > 0.001
       let stride = walking ? sin(world.time * 9) : 0
-      let rise = abs(a.z) < 0.5 ? 0.78 * sqrt(max(0, 1 - pow((a.x - 4.6) / 1.51, 2))) : 0
+      let rise = abs(a.z) < 0.5 ? 1.04 * sqrt(max(0, 1 - pow((a.x - 4.6) / 1.51, 2))) : 0
       n.position = SCNVector3(a.x, abs(stride) * 0.045 + rise, a.z)
       n.eulerAngles.y = walking ? atan2(b.x - a.x, b.z - a.z) : 0
       n.childNodes[0].eulerAngles.x = stride * 0.6
       n.childNodes[1].eulerAngles.x = -stride * 0.6
       n.childNodes[5].isHidden = !p.carrying
+      let fishing = !walking && p.activity == "fishing"
+      n.childNodes[10].isHidden = !fishing
+      for j in 0...1 {
+        n.childNodes[8 + j].eulerAngles.x =
+          p.carrying || fishing ? -1.23 : (j == 0 ? stride : -stride) * 0.48
+      }
+      if fishing { n.eulerAngles.y = 0.88 }
+      if !walking { n.childNodes[3].eulerAngles.y = sin(t * 0.74 + Double(i)) * 0.25 }
     }
     for (i, b) in world.projects.enumerated() {
       if sites.count <= i {

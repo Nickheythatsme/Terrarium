@@ -12,7 +12,7 @@ final class App: NSObject, NSApplicationDelegate {
   let land = Landscape()
   let view = PondView(frame: NSRect(x: 0, y: 0, width: 1152, height: 648))
   var window: NSWindow!
-  var world = World()
+  var world = preview ? World(seed: 403) : World()
   var speed = 1.0
   var last = ProcessInfo.processInfo.systemUptime
   var saved = 0.0
