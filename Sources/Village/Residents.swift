@@ -115,6 +115,7 @@ extension World {
   public func options(for person: Person) -> [String] {
     var result = options + ["resting", "lunch"]
     if person.closeFriend != nil { result.append("visiting a friend") }
+    if canSow && person.job == "gardening" { result.append("sowing wildflowers") }
     if canRow(person) { result.append("rowing") }
     if canMake(person) { result.append("making a keepsake") }
     return result

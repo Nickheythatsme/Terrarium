@@ -27,9 +27,11 @@ final class App: NSObject, NSApplicationDelegate {
   var modelStatus = "Routine decisions"
   var panel: NSTextView?
   var scroll: NSScrollView?
+  var selectedHive = false
   var selectedSite: Int?
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
+    selectedHive = false
     selectedSite = nil
     selectedPerson = nil
     for hit in view.hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue]) {
@@ -37,6 +39,10 @@ final class App: NSObject, NSApplicationDelegate {
       while let current = node {
         if current.parent === land.workshop.node {
           selectedPerson = world.people.firstIndex { $0.name == current.name }
+          break
+        }
+        if current === land.apiary.node {
+          selectedHive = true
           break
         }
         if current === land.harvest.node {
@@ -53,9 +59,9 @@ final class App: NSObject, NSApplicationDelegate {
         }
         node = current.parent
       }
-      if selectedSite != nil || selectedPerson != nil { break }
+      if selectedHive || selectedSite != nil || selectedPerson != nil { break }
     }
-    if selectedSite != nil || selectedPerson != nil {
+    if selectedHive || selectedSite != nil || selectedPerson != nil {
       if panel == nil { togglePanel() }
       scroll?.frame.origin.x = point.x < view.bounds.midX ? max(12, view.bounds.width - 376) : 18
       scroll?.autoresizingMask = point.x < view.bounds.midX ? [.height, .minXMargin] : [.height]
@@ -70,6 +76,7 @@ final class App: NSObject, NSApplicationDelegate {
     if panel != nil {
       scroll?.removeFromSuperview()
       scroll = nil
+      selectedHive = false
       selectedSite = nil
       selectedPerson = nil
       self.panel = nil
@@ -103,6 +110,13 @@ final class App: NSObject, NSApplicationDelegate {
   }
   func updatePanel() {
     guard let panel else { return }
+    if selectedHive, let garden = world.meadow {
+      let text =
+        "MILLPOND    /    The bee garden\n\n" + garden.almanac
+        + "\n\nW  Send wildflower seeds    I  Close"
+      if panel.string != text { panel.string = text }
+      return
+    }
     if let index = selectedSite {
       let site = world.projects[index]
       let projects = world.people.flatMap { $0.life?.made ?? [] }.filter { $0.place == site.name }
@@ -140,7 +154,7 @@ final class App: NSObject, NSApplicationDelegate {
     let stock = world.waitingParcels.isEmpty ? [] : ["In store · " + world.inventory]
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
+      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nO  Orchard & harvest book\nC  Follow    Esc  Pond view"
     let info =
       ([summary, detail] + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -168,7 +182,16 @@ final class App: NSObject, NSApplicationDelegate {
       case "b": world.give("blue pigment")
       case "a": world.give("apple seeds")
       case "i": togglePanel()
+      case "w": world.give("wildflower seeds")
+      case "h":
+        selectedHive = true
+        selectedSite = nil
+        selectedPerson = nil
+        if panel == nil { togglePanel() }
+        updatePanel()
+        panel?.scrollToBeginningOfDocument(nil)
       case "c":
+        selectedHive = false
         if let last = land.following {
           land.following = last + 1 < world.people.count ? last + 1 : nil
         } else {
@@ -178,10 +201,12 @@ final class App: NSObject, NSApplicationDelegate {
         selectedSite = nil
         updatePanel()
       case "\u{1b}":
+        selectedHive = false
         land.following = nil
         selectedPerson = nil
         updatePanel()
       case "1", "2", "3", "4":
+        selectedHive = false
         if let number = Int(key), world.projects.count >= number {
           selectedPerson = nil
           selectedSite = number - 1
@@ -190,6 +215,7 @@ final class App: NSObject, NSApplicationDelegate {
         }
       case "s": world.suggest()
       case "o":
+        selectedHive = false
         selectedPerson = nil
         selectedSite = world.projects.firstIndex { $0.name == "Orchard Cottage" }
         if panel == nil { togglePanel() }
@@ -210,6 +236,13 @@ final class App: NSObject, NSApplicationDelegate {
     window.makeKeyAndOrderFront(nil)
     window.makeFirstResponder(view)
     if preview {
+      let bees =
+        CommandLine.arguments.contains("--honey") && !CommandLine.arguments.contains("--voyage")
+        && !CommandLine.arguments.contains("--landing")
+      if bees {
+        world.give("wildflower seeds")
+        world.give("apple seeds")
+      }
       let voyage = CommandLine.arguments.contains("--voyage")
       if voyage {
         world = World(seed: 1)
@@ -220,7 +253,7 @@ final class App: NSObject, NSApplicationDelegate {
         world.proposal = "Reed Boathouse"
         world.give("blue pigment")
       }
-      var ticks = voyage ? 22840 : boat ? 4800 : 2000
+      var ticks = voyage ? 22840 : boat ? 4800 : bees ? 25280 : 2000
       if let i = CommandLine.arguments.firstIndex(of: "--seconds"),
         i + 1 < CommandLine.arguments.count,
         let seconds = Int(CommandLine.arguments[i + 1]), (0...86400).contains(seconds)
@@ -232,6 +265,10 @@ final class App: NSObject, NSApplicationDelegate {
         i + 1 < CommandLine.arguments.count
       {
         land.following = world.people.firstIndex { $0.name == CommandLine.arguments[i + 1] }
+      }
+      if bees {
+        print(world.meadow?.almanac ?? "No hive")
+        if ticks == 25280 { precondition(world.orchard?.feast?.honey?.parcels == [1]) }
       }
       if boat { print(world.projects.first?.history ?? "No site") }
       if voyage {
@@ -278,7 +315,13 @@ final class App: NSObject, NSApplicationDelegate {
         let data = NSBitmapImageRep(data: view.snapshot().tiffRepresentation!)!.representation(
           using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
-        if boat, let site = world.projects.first, site.pieces >= 14 {
+        if bees && ticks == 25280 && land.following == nil && !timed {
+          let spot = view.projectPoint(SCNVector3(Meadow.hive.x - 0.33, 0.44, Meadow.hive.z))
+          inspect(NSPoint(x: spot.x, y: spot.y))
+          precondition(selectedHive && panel?.string.contains("Bram collected honey") == true)
+          print("Picked hive and verified the honey record.")
+        }
+        if boat, let site = world.projects.first, site.pieces >= 14, land.following == nil {
           let pick = view.projectPoint(SCNVector3(site.site.x, 2.14, site.site.z + 1.13))
           inspect(NSPoint(x: pick.x, y: pick.y))
           precondition(selectedSite == 0 && panel?.string.contains(site.name) == true)

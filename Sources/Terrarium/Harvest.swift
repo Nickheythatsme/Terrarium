@@ -40,10 +40,11 @@ final class HarvestScene {
     saplings.append(sapling)
     foliage.append(sapling.add(0, 0, 0))
     fruits.append(sapling.add(0, 0, 0))
-    for k in 0..<9 {
-      let angle = Double(k) * 2.4
+    for k in 0..<12 {
+      let angle = Double(k % 6) * 2.36 + (k < 6 ? -0.13 : 0.24)
       let apple = fruits[index].ball(
-        0.57 * cos(angle), 1.2 + 0.22 * sin(2 * angle), 0.56 * sin(angle), 0.079, 0.09, 0.079,
+        0.484 * cos(angle), 1.054 + Double(k % 6) * 0.076 + (k < 6 ? 0.04 : 0.131),
+        -0.484 * sin(angle), 0.071, 0.078, 0.071,
         k % 3 == 0 ? "F39C3B" : "D93B27")
       apple.geometry?.firstMaterial?.emission.contents = color("812A13")
     }
@@ -71,22 +72,45 @@ final class HarvestScene {
       mat.lightingModel = .lambert
       return mat
     }
-    let leaves = Node()
-    for k in 0..<48 {
-      let angle = Double(k) * 2.398 + Double(index) * 0.2
-      let y = Double(k) / 47
-      let radius = 0.42 * sqrt(1 - pow(2 * y - 1, 2))
-      let x = radius * cos(angle)
-      let z = radius * sin(angle)
-      let leaf = leaves.ball(x, 1.13 + y * 0.68, z, 0.18, 0.193, 0.179, shades[k % 4])
-      leaf.geometry?.firstMaterial = m[k % 4]
-      if phase == .spring && k % 2 == 0 {
-        leaves.ball(
-          x * 1.38, 1.06 + y * 0.89, z * 1.38, 0.082, 0.072, 0.072,
-          tree.gifted || grafted ? "FFABC1" : "F8EADB")
+    var fans = Array(repeating: PetalMesh(), count: 6)
+    for branch in 0..<7 {
+      let az = Double(branch) * 2.36
+      let radius = branch == 6 ? 0 : 0.38
+      let origin = SIMD3<Float>(
+        Float(cos(az) * radius), Float(1.282 + Double(branch) * 0.076), Float(-sin(az) * radius))
+      for j in 0..<115 {
+        let u = Double(j) / 114
+        let a = Double(j) * 2.39996 + Double(index + branch) * 0.42
+        let v = 1 - 2 * u
+        let r = sqrt(1 - v * v) * (0.187 + 0.091 * cos(a * 4.43))
+        let offset = SIMD3<Float>(Float(r * cos(a)), Float(0.196 * v), Float(r * sin(a)))
+        let leaf =
+          simd_quatf(angle: Float(-a), axis: [0, 1, 0])
+          * simd_quatf(angle: Float(0.52 * v - 0.22), axis: [0, 0, 1])
+        fans[(j + branch) % 4].ellipsoid(origin + offset, [0.113, 0.021, 0.059], leaf)
+        if phase == .spring && j % 14 == 0 {
+          let centre = origin + offset * 1.12 + leaf.act([0.082, 0, 0])
+          for k in 0..<5 {
+            let face = simd_quatf(angle: Float(k) * 1.256637, axis: [0, 0, 1])
+            fans[4].ellipsoid(centre + face.act([0.028, 0, 0]), [0.034, 0.022, 0.015], face)
+          }
+          fans[5].ellipsoid(
+            centre + [0, 0, 0.019], [0.016, 0.016, 0.012], simd_quatf(angle: 0, axis: [0, 1, 0]))
+        }
       }
     }
-    crown.addChildNode(leaves.flattenedClone())
+    for j in 0..<4 { crown.addChildNode(fans[j].node(m[j])) }
+    if phase == .spring {
+      for j in 4...5 {
+        let mat = SCNMaterial()
+        let tone = j == 5 ? "FFB54B" : tree.gifted || grafted ? "FFABC1" : "FFF0E2"
+        mat.diffuse.contents = color(tone)
+        mat.emission.contents = color(tone).blended(withFraction: 0.53, of: .black)
+        let petals = fans[j].node(mat)
+        petals.name = "blossom"
+        crown.addChildNode(petals)
+      }
+    }
     if grafted {
       crown.box(0, 0.42, 0, 0.19, 0.09, 0.19, "AD4E2F")
     }
@@ -104,12 +128,14 @@ final class HarvestScene {
       }
     }
     feast.box(0, top, 0, 2.39, 0.082, 0.6, fabric)
+    if gathering.honey != nil { feast.add(0.254, top + 0.123, 0.086).honeyJar() }
     for i in 0..<5 {
       let x = Double(i - 2) * 0.48
       feast.box(x, top + 0.043, 0, 0.19, 0.014, 0.61, "F0D9A7")
       feast.add(x, top + 0.075, 0, SCNCylinder(radius: 0.169, height: 0.04), "FBE4BF")
       let pie = feast.ball(x, top + 0.113, 0, 0.15, 0.079, 0.15, "CB7235")
-      pie.geometry?.firstMaterial?.emission.contents = color("9A471E")
+      pie.geometry?.firstMaterial?.emission.contents = color(
+        gathering.honey == nil ? "9A471E" : "CE701F")
     }
     for sign in [-1.0, 1] {
       feast.box(sign * 1.32, 0.91, 0, 0.066, 1.88, 0.065, "885538")
@@ -148,6 +174,15 @@ final class HarvestScene {
       let growth = tree.growth(at: world.time)
       saplings[index].scale = SCNVector3(growth, growth, growth)
       fruits[index].isHidden = !tree.ripe(at: world.time)
+      if !fruits[index].isHidden {
+        let count = world.meadow?.fruitCount(index, year: world.year) ?? 6
+        for (i, apple) in fruits[index].childNodes.enumerated() { apple.isHidden = i >= count }
+      }
+      if world.season == .spring {
+        for part in foliage[index].childNodes where part.name == "blossom" {
+          part.isHidden = growth <= 0.54
+        }
+      }
       foliage[index].eulerAngles.z = 0.019 * sin(world.time * 1.7 + Double(index))
     }
     season = world.season

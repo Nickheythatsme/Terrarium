@@ -42,3 +42,11 @@ After the boathouse opens, experienced fishers can take the skiff out in fair we
 Gifts queue separately. Seeds wait for the orchard. Blue pigment can colour an earlier roof and leave enough at the timber yard for a later delivery of blue skiff planks. Each new building keeps a record of its leading supporter, their activities and friendships at the time of the decision, and any parcel used.
 
 Run `swift run Terrarium --preview --voyage` for a reproducible local simulation with one gift and no project request. This uses seed 1 and advances to 2,284 seconds. Add `--follow Kit` for a close view or `--seconds 2330` to see the landing after the first return. As with the other previews this leaves your saved village alone.
+
+### The bee garden
+
+Press W to send wildflower seeds. In spring and summer a gardener can collect a packet from the hive and sow it along the bank. The four planted beds can be renewed after three seasons. Bees forage in mild weather and visit the orchard during blossom season. A flower counts toward the honey only when the bee returns to a comb that still has room.
+
+Click the hive, a bee or a flower bed, or press H, for the garden ledger. The baker can bring a jar of honey to the bakery for apple pies. Its flowers, gardeners and visitor parcels stay in the harvest record. Try `swift run Terrarium --preview --honey` for the feast, or add `--seconds 850 --follow Alden` for a close view of the spring planting.
+
+Spring flights to mature apple trees increase the number of apples set that year, up to twelve per tree. The orchard ledger records each tree’s most recent picker and crop. The bakery still measures recipe quantities in baskets.

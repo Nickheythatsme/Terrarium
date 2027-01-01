@@ -264,3 +264,80 @@ precondition(parcels.projects[0].commission?.parcel?.serial == 1)
 precondition(parcels.projects[1].commission?.parcel?.serial == 2)
 precondition(parcels.orchard!.trees.filter(\.gifted).count == 2 && parcels.waitingParcels.isEmpty)
 print("Three gifts traced from arrival to roof and trees")
+
+var meadowWorld = World(seed: 403)
+meadowWorld.give("wildflower seeds")
+meadowWorld.give("apple seeds")
+var checkpoints = Set<String>()
+var honeyTime = 0
+for i in 0..<51600 {
+  meadowWorld.tick(0.1)
+  let garden = meadowWorld.meadow!
+  let step: String?
+  if !checkpoints.contains("sowing")
+    && meadowWorld.people.contains(where: { $0.activity == "sowing wildflowers" })
+  {
+    step = "sowing"
+  } else if !checkpoints.contains("foraging") && garden.flights.contains(where: { $0.patch >= 3 }) {
+    step = "foraging"
+  } else if !checkpoints.contains("honey")
+    && meadowWorld.people.contains(where: { $0.activity == "bringing honey" })
+  {
+    step = "honey"
+  } else {
+    step = nil
+  }
+  if let step {
+    checkpoints.insert(step)
+    let restored = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(meadowWorld))
+    precondition(
+      restored.meadow?.nectar == garden.nectar
+        && restored.meadow?.flights.count == garden.flights.count)
+    meadowWorld = restored
+  }
+  if i % 100 == 0 && meadowWorld.season == .winter { precondition(garden.flights.isEmpty) }
+  if honeyTime == 0 && meadowWorld.orchard?.feast?.honey != nil {
+    honeyTime = Int(meadowWorld.time) + 5
+  }
+}
+let wild = meadowWorld.meadow!
+print("Wildflowers", checkpoints, wild.almanac, "harvest frame", honeyTime)
+precondition(
+  checkpoints.count == 3 && wild.beds.count == 4 && wild.beds[3].visits > 0 && wild.blossoms > 0)
+let sweet = meadowWorld.orchard!.records.first!.honey!
+precondition(
+  sweet.parcels == [1] && sweet.gardeners == [wild.beds[3].gardener!] && sweet.collectedBy == "Bram"
+)
+precondition(meadowWorld.orchard!.history.contains(sweet.note))
+print(sweet.note)
+
+// Packets queue through dormancy. Renewal keeps the number of beds bounded.
+var rotations = World(seed: 104)
+for _ in 0..<18050 { rotations.tick(0.2) }
+for _ in 0..<9 { rotations.give("wildflower seeds") }
+for _ in 0..<5100 { rotations.tick(0.2) }
+precondition(
+  rotations.season == .winter && rotations.meadow?.packets.count == 9
+    && rotations.meadow?.flights.isEmpty == true)
+for _ in 0..<58000 { rotations.tick(0.2) }
+let renewed = rotations.meadow!
+precondition(renewed.beds.count == 7 && renewed.packets.isEmpty)
+precondition(Set(renewed.beds.compactMap { $0.seeds?.serial }) == Set(6...9))
+precondition(
+  renewed.harvested.allSatisfy { !$0.flowers.isEmpty && Set($0.parcels).count == $0.parcels.count })
+print("Verified winter dormancy and renewal of all four gifted flower beds")
+
+let pollination = meadowWorld.meadow!
+precondition(pollination.pollinationYear == meadowWorld.year && !pollination.pollinated.isEmpty)
+let expected = meadowWorld.orchard!.trees.indices.map {
+  pollination.fruitCount($0, year: meadowWorld.year)
+}
+precondition(expected.contains { $0 > 6 } && expected.allSatisfy { (6...12).contains($0) })
+for _ in 0..<15000 { meadowWorld.tick(0.2) }
+let autumn = meadowWorld.orchard!
+for (i, tree) in autumn.trees.enumerated() {
+  precondition(
+    tree.lastCrop == meadowWorld.meadow?.fruitCount(i, year: meadowWorld.year)
+      && tree.pickedYear == meadowWorld.year)
+}
+print("Pollination and recorded harvest agree", autumn.trees.compactMap(\.lastCrop))

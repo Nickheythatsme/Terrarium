@@ -101,6 +101,7 @@ extension Node {
 final class Landscape {
   let scene = SCNScene()
   let earth = Node(geometry: Ground.surface())
+  let apiary = Apiary()
   let harvest = HarvestScene()
   let workshop = Workshop()
   let seasons = Seasons()
@@ -286,6 +287,7 @@ final class Landscape {
       )
     }
     foliage()
+    root.addChildNode(apiary.node)
     root.addChildNode(harvest.node)
     root.addChildNode(workshop.node)
     root.addChildNode(seasons.fall)
@@ -305,6 +307,7 @@ final class Landscape {
 
   func draw(_ world: World) {
     let t = world.time
+    apiary.update(world)
     harvest.update(world)
     workshop.update(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }

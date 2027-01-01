@@ -41,6 +41,7 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   }
   let request = """
     \(context)
+    Bee garden: \(village.meadow?.ready == true ? "Honey ready to collect":"Comb filling"). \(village.meadow?.packets.count ?? 0) packets of wildflower seeds awaiting sowing.
     Weather: \(village.weather.description). Seek shelter in heavy rain or snow when it makes sense.
     It is \(village.season.rawValue), year \(village.year+1). The bakery has \(village.orchard?.baskets.count ?? 0) baskets of apples.
     Village events: \(village.journal.suffix(5)).

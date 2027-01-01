@@ -163,7 +163,8 @@ final class Villager {
     let tending =
       !walking
       && [
-        "picking apples", "planting a tree", "watering the orchard", "grafting a tree", "gardening",
+        "sowing wildflowers", "collecting honey", "picking apples", "planting a tree",
+        "watering the orchard", "grafting a tree", "gardening",
       ].contains(p.activity)
     let eating = !walking && ["lunch", "eating pie", "sharing supper"].contains(p.activity)
     let resting = !walking && p.activity == "resting"
@@ -190,13 +191,15 @@ final class Villager {
     head.eulerAngles.x = resting ? 0.37 : 0.048 * sin(phase * 1.94)
     let blink = resting || (phase + 1).truncatingRemainder(dividingBy: 4.7) < 0.13
     for eye in eyes { eye.scale.y = blink ? 0.08 : 1 }
-    let cargo = p.basket == nil ? p.load ?? p.carryingForFriend : "apples"
+    let present =
+      p.activity == "bringing honey" ? "honey" : p.activity == "sowing wildflowers" ? "seeds" : nil
+    let cargo = p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
     if let material = cargo, load.name != material {
       load.childNodes.forEach { $0.removeFromParentNode() }
       load.cargo(material)
       load.name = material
     }
-    load.isHidden = !p.carrying && p.basket == nil && p.carryingForFriend == nil
+    load.isHidden = present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil
     hammer.isHidden = !working
     bread.isHidden = !eating
     rod.isHidden = !fishing

@@ -22,6 +22,8 @@ public struct Person: Codable {
   public var plan: String?
   public var slot: Int?
   public var load: String?
+  public var packet: Parcel?
+  public var honey: Honey?
   public var basket: String?
   public var outings: [String: Int]?
   mutating func remember(_ s: String) {
@@ -68,6 +70,7 @@ public struct World: Codable {
   public var time = 0.0
   public var day: Int { 1 + Int(time / 1200) }
   public var journal = [String]()
+  public var meadow: Meadow? = Meadow()
   public var orchard: Orchard?
   public var crossing: Crossing?
   public var nextPassage: Double?
@@ -166,6 +169,11 @@ public struct World: Codable {
     time += dt
     if Int(time) != previousSecond {
       cycleGarden()
+      if meadow == nil { meadow = Meadow() }
+      let clear = weather.drizzle < 0.16 && season != .winter && sin(time * Double.pi / 600) < 0.33
+      meadow?.visit(
+        time, trees: orchard?.trees ?? [], clear: clear,
+        sowing: people.contains { $0.packet != nil })
       updateNeedsAndFriendships()
     }
     if time >= nextCouncil {
@@ -202,6 +210,7 @@ public struct World: Codable {
         p.life?.practice += 1
       }
       finishVisit(&p)
+      if p.slot == nil && !p.carrying && tendMeadow(&p) { continue }
       if p.slot == nil && !p.carrying && gardenTask(&p) { continue }
       if p.slot == nil && !p.carrying && personalChoice(&p) { continue }
       let j = projects.count - 1

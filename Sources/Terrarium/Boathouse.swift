@@ -4,6 +4,11 @@ import Village
 extension Node {
   func cargo(_ kind: String) {
     switch kind {
+    case "honey": honeyJar()
+    case "seeds":
+      box(0, 0, 0, 0.185, 0.188, 0.104, "ECD39A")
+      box(0, 0.076, 0, 0.196, 0.044, 0.113, "90A75A")
+      ball(0, -0.014, 0.052, 0.045, 0.045, 0.018, "6F7CDD")
     case "apples":
       add(0, 0, 0, SCNCone(topRadius: 0.184, bottomRadius: 0.14, height: 0.22), "C48D4E")
       for i in 0..<5 {
