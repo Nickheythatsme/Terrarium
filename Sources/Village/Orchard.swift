@@ -23,6 +23,17 @@ public struct FruitTree: Codable {
   }
 }
 
+/// Old baskets preserved the grower's name alone. Credit the base crop
+/// without inventing a picker, a tree index or pollination history.
+public struct AppleBatch: Codable, Equatable {
+  public let grower: String
+  public var tree: Int?
+  public var year: Int?
+  public var picker: String?
+  public var count = 6
+  public var pollinatedApples: Int { max(0, count - 6) }
+}
+
 public struct Gathering: Codable {
   public let occasion: String
   public let year: Int
@@ -32,10 +43,32 @@ public struct Gathering: Codable {
   public let blue: Bool
   public var honey: Honey?
   public var guests = [String]()
+  public var fruit: [AppleBatch]?
+  public var lunches: [String]?
+  public var apples: Int { fruit?.reduce(0) { $0 + $1.count } ?? 0 }
+  public var pollinatedApples: Int { fruit?.reduce(0) { $0 + $1.pollinatedApples } ?? 0 }
+  // Fold odd apples into the filling. Legacy feasts keep one slice per seat.
+  public var portions: Int { fruit == nil ? max(5, guests.count) : apples / 3 }
+  public var remaining: Int { max(0, portions - guests.count - (lunches?.count ?? 0)) }
   public var recollection: String {
     let names = guests.joined(separator: ", ")
+    var harvest = ""
+    if let fruit {
+      harvest =
+        " There were \(portions) slices from \(apples) apples, including \(pollinatedApples) extra thanks to the bees."
+      for batch in fruit {
+        if let picker = batch.picker, let tree = batch.tree, let year = batch.year {
+          harvest +=
+            " \(picker) picked \(batch.count) from \(batch.grower)'s tree #\(tree+1) in year \(year+1)."
+        }
+      }
+    }
+    if let lunches, !lunches.isEmpty {
+      harvest += " Later slices went to " + lunches.joined(separator: ", ") + "."
+    }
     return
       "Year \(year+1) · \(occasion)\n\(baker) baked with apples from \(sources.joined(separator:" and "))."
+      + harvest
       + (guests.isEmpty ? "" : " Guests included " + names + ".")
       + (honey.map { " The pies were glazed with local honey. " + $0.note } ?? "")
       + (blue ? " The cloth was dyed with your blue pigment." : "")
@@ -45,6 +78,9 @@ public struct Gathering: Codable {
 public struct Orchard: Codable {
   public var trees = [FruitTree]()
   public var baskets = [String]()
+  public var deliveries: [AppleBatch]?
+  public var batches: [AppleBatch] { deliveries ?? baskets.map { AppleBatch(grower: $0) } }
+  public var appleCount: Int { batches.reduce(0) { $0 + $1.count } }
   public var harvests = 0
   public var used = 0
   public var nextPlanting = 0.0
@@ -61,11 +97,15 @@ public struct Orchard: Codable {
   public var rainSlot: Int?
   public var suggestion: String?
   public var mostRecent: String {
-    if let feast { return feast.occasion + " · " + String(feast.guests.count) + " guests" }
+    if let feast {
+      return feast.occasion + " · " + String(feast.guests.count)
+        + " guests · \(feast.remaining) slices left"
+    }
     if baking { return "Bram is baking apple pies" }
     if let choice { return "Preparing the " + choice.lowercased() }
     if let suggestion { return "Suggested for the harvest · " + suggestion }
-    return String(trees.count) + " trees · " + String(baskets.count) + " baskets at the bakery"
+    return String(trees.count) + " trees · " + String(baskets.count)
+      + " baskets · \(appleCount) apples at the bakery"
   }
   public var deliberatingSince: Double?
   public var history: String {
@@ -125,7 +165,7 @@ extension World {
     if season != .winter && weather.drizzle < 0.1 && !o.trees.isEmpty {
       result.append("watering the orchard")
     }
-    if o.feast != nil { result.append("joining the table") }
+    if let feast = o.feast, feast.remaining > 0 { result.append("joining the table") }
     return result
   }
   static let plots = [
@@ -246,14 +286,20 @@ extension World {
         orchard!.trees[index].pickedYear = picked
         orchard!.harvests += 1
         p.basket = orchard!.trees[index].gardener
+        p.appleBatch = AppleBatch(
+          grower: orchard!.trees[index].gardener, tree: index, year: picked, picker: p.name,
+          count: count)
         go("bringing apples", Self.places["baking"]!, 4)
         return true
       }
     case "bringing apples":
       if let name = p.basket {
+        let batch = p.appleBatch ?? AppleBatch(grower: name)
+        orchard!.deliveries = orchard!.batches + [batch]
         orchard!.baskets.append(name)
+        p.appleBatch = nil
         p.basket = nil
-        p.remember("Delivered apples from " + name + "'s tree.")
+        p.remember("Delivered \(batch.count) apples from " + name + "'s tree.")
         log(p.name + " brought a basket from " + name + "'s tree to the bakery.")
       }
     case "collecting honey":
@@ -271,22 +317,36 @@ extension World {
       return true
     case "baking pies":
       if let choice = orchard!.choice, orchard!.baking {
-        let oCount = orchard!.baskets.count
+        let fruit = orchard!.batches
         let sources = Array(Set(orchard!.baskets)).sorted().map { $0 + "'s tree" }
         let dyed = orchard!.pigmentParcels > 0
         if dyed { orchard!.pigmentParcels -= 1 }
-        orchard!.used += oCount
+        orchard!.used += fruit.count
+        orchard!.deliveries = []
         orchard!.baskets = []
         orchard!.baking = false
         orchard!.choice = nil
         orchard!.feast = Gathering(
           occasion: choice, year: year, start: time, baker: p.name, sources: sources, blue: dyed,
-          honey: p.honey)
+          honey: p.honey, fruit: fruit)
         p.honey = nil
         log(p.name + " opened the " + choice.lowercased() + " with warm apple pies.")
       }
+    case "collecting a slice":
+      // Claim only on arrival, so simultaneous trips cannot spend the same slice.
+      if let last = orchard!.records.last, last.remaining > 0, last.fruit != nil,
+        time - last.start < 1200
+      {
+        let index = orchard!.records.count - 1
+        orchard!.records[index].lunches = (last.lunches ?? []) + [p.name]
+        p.life?.meals += 1
+        p.remember(
+          "Had a slice of \(last.baker)'s apple pie saved from the \(last.occasion.lowercased()).")
+        go("eating pie", p.position, 24)
+        return true
+      }
     case "joining the table":
-      if let feast = orchard!.feast, !feast.guests.contains(p.name) {
+      if let feast = orchard!.feast, feast.remaining > 0, !feast.guests.contains(p.name) {
         for guest in feast.guests {
           p.friends[guest, default: 0] += 1
           if let other = people.firstIndex(where: { $0.name == guest }) {
@@ -305,7 +365,7 @@ extension World {
 
     guard let o = orchard else { return false }
     let garden = p.job == "gardening"
-    if let feast = o.feast, !feast.guests.contains(p.name),
+    if let feast = o.feast, feast.remaining > 0, !feast.guests.contains(p.name),
       time - feast.start < 100
         && (p.love == "meeting" || p.plan == "joining the table" || random() < 0.84)
     {
@@ -322,6 +382,14 @@ extension World {
       } else {
         go("baking pies", Self.places["baking"]!, 38)
       }
+      return true
+    }
+    if o.feast == nil, let last = o.records.last, last.fruit != nil, last.remaining > 0,
+      time - last.start < 1200,
+      p.plan == "lunch" || (p.plan == nil && (p.life?.appetite ?? 0) > 0.84)
+    {
+      let seat = Double(people.firstIndex(where: { $0.name == p.name }) ?? 0)
+      go("collecting a slice", Point(-1.86 + seat * 0.46, -0.74), 1)
       return true
     }
     if garden || p.plan == "picking apples" {

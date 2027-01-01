@@ -53,6 +53,10 @@ Run `swift run Terrarium --preview --voyage` for a reproducible local simulation
 
 Press W to send wildflower seeds. In spring and summer a gardener can collect a packet from the hive and sow it along the bank. The four planted beds can be renewed after three seasons. Bees forage in mild weather and visit the orchard during blossom season. A flower counts toward the honey only when the bee returns to a comb that still has room.
 
+Pollinated trees can yield up to twelve apples per basket. Three apples make a slice of pie, with any odd fruit folded into the filling. Watch the plates empty as guests arrive. Neighbours can collect leftovers from the bakery until one village day has passed since the feast opened. The orchard ledger records the growers, pickers, bee contribution and who ate the extra slices. Older baskets count as six apples each.
+
+Run `swift run Terrarium --preview --honey --slices --seconds 0` to follow the first guest and check the fruit and serving counts in the scene.
+
 Click the hive, a bee or a flower bed, or press H, for the garden ledger. The baker can bring a jar of honey to the bakery for apple pies. Its flowers, gardeners and visitor parcels stay in the harvest record. Try `swift run Terrarium --preview --honey` for the feast, or add `--seconds 850 --follow Alden` for a close view of the spring planting.
 
 Spring flights to mature apple trees increase the number of apples set that year, up to twelve per tree. The orchard ledger records each tree’s most recent picker and crop. The bakery still measures recipe quantities in baskets.

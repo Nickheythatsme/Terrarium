@@ -108,6 +108,7 @@ extension Node {
 final class Landscape {
   let coppiceScene = CoppiceScene()
   let scene = SCNScene()
+  var houseFrames = Array(repeating: matrix_identity_float4x4, count: (Ground.plots + 1) / 2)
   let earth = Node(geometry: Ground.surface())
   let apiary = Apiary()
   let harvest = HarvestScene()
@@ -147,7 +148,7 @@ final class Landscape {
   }
   init() {
     scene.background.contents = color("587CA0")
-    scene.fogColor = color("537CA6")
+    scene.fogColor = color("41668A")
     scene.fogStartDistance = 29
     scene.fogEndDistance = 45
     camera.camera = SCNCamera()
@@ -177,7 +178,7 @@ final class Landscape {
     sky.light?.type = .ambient
     sky.light?.color = color("B9D3FF")
     sky.light?.intensity = 470
-    let sun = root.add(-9, 13, 4)
+    let sun = root.add(-8, 11, 8)
     sun.look(at: SCNVector3Zero)
     sun.light = SCNLight()
     sun.light?.type = .directional
@@ -187,7 +188,7 @@ final class Landscape {
     sun.light?.orthographicScale = 17
     sun.light?.shadowMapSize = CGSize(width: 2048, height: 2048)
     sun.light?.shadowRadius = 4
-    sun.light?.shadowColor = NSColor.black.withAlphaComponent(0.55)
+    sun.light?.shadowColor = NSColor.black.withAlphaComponent(0.45)
     skyLight = sky.light
     sunLight = sun.light
     earth.categoryBitMask = 2
@@ -199,6 +200,7 @@ final class Landscape {
     banks(&line)
     brook()
     ridges()
+    var houseIndex = 0
     for (x, z, w, c) in [
       (-7.58, -1.72, 3.4, "4F6173"), (-0.88, -2.24, 3.1, "A55037"), (2.65, -2.85, 2.34, "647847"),
       (3.36, -5.76, 2.04, "9F5840"), (-3.6, -6.28, 2.58, "596572"),
@@ -213,9 +215,11 @@ final class Landscape {
         home.scale = SCNVector3(0.85, 0.93, 0.85)
       }
       if w == 3.1 { home.scale.y = 1.06 }
+      stampHouse(home, index: houseIndex, width: w, light: w == 3.1 ? 1.0 : 0.49)
+      houseIndex += 1
       home.house(w, c)
       home.box(0, -0.21, 0, w, 0.54, 1.95, "787368")
-      let lamp = home.add(0.55, 1, 1.55)
+      let lamp = w == 3.1 ? home.add(0.29, 1.54, 2.0) : home.add(0.55, 1, 1.55)
       lamp.light = SCNLight()
       lamp.light?.type = .omni
       lamp.light?.color = color("FF9A42")
@@ -241,12 +245,14 @@ final class Landscape {
       }
       if w == 3.1 {
         home.bakery()
+        home.shadeBakeryGable()
         home.addChildNode(bakeShop.shelf)
         bakeShop.home = home
       } else if w < 3 {
         home.dormer(c, at: 0.42, glazed: true)
       }
     }
+    for i in houseIndex..<Ground.plots { stampHouse(root, index: i, width: 0, light: 0) }
     root.addChildNode(bankFlowers)
     plantBank()
 
@@ -279,7 +285,7 @@ final class Landscape {
   // The water plane is at -0.23. Mirror the entire composition about it.
   private func framePond() {
     let origin = SCNVector3(0.95, 4.35, 18.98)
-    let aim = SCNVector3(0.21, 0.69, 0)
+    let aim = SCNVector3(-0.19, 0.35, 0)
     camera.position = origin
     camera.look(at: aim)
     reflection.eye.position = SCNVector3(origin.x, -0.46 - origin.y, origin.z)
@@ -298,6 +304,7 @@ final class Landscape {
     updateCoppice(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }
     let daylight = max(0, min(1, 0.36 - 0.65 * sin(t * Double.pi / 600)))
+    earth.geometry?.firstMaterial?.setValue(Float(1 - daylight), forKey: "lamplight")
     skyLight.intensity = 475 + daylight * 155
     skyLight.color = NSColor(
       srgbRed: 0.58 + daylight * 0.18, green: 0.74 + daylight * 0.12, blue: 1, alpha: 1)
@@ -360,6 +367,8 @@ final class Landscape {
         * (b.deliveries?.count ?? 0)
       if stages[i] != signature {
         sites[i].childNodes.forEach { $0.removeFromParentNode() }
+        stampHouse(sites[i], index: i + 5, width: b.pieces > 0 && !b.isBoathouse ? b.width : 0,
+          light: b.pieces >= 14 ? 0.47 : 0)
         if b.isBoathouse {
           sites[i].boatHouse(b)
           sites[i].landingLine(b, raising: rigger?.pennantWork?.cloth)

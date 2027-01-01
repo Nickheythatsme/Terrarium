@@ -109,3 +109,103 @@ extension Node {
     wing.climber(0.54, 1.045, height: 1.43)
   }
 }
+
+extension Node {
+  /// Distances to projecting trim, measured in the facade's own coordinates.
+  /// Only the receiving surfaces darken, so the shadows follow the wall in
+  /// reflections without drawing any extra transparent layers.
+  func shadeJoinery(_ width: Double, bakery: Bool) {
+    for part in childNodes {
+      guard let box = part.geometry as? SCNBox else { continue }
+      let wall = abs(box.length - 1.77) < 0.0001 && abs(box.height - 1.5) < 0.0001
+      let planks = abs(box.width - 0.095) < 0.0001 && abs(box.height - 1.23) < 0.0001
+      let shutter = abs(box.width - 0.18) < 0.0001 && abs(box.length - 0.066) < 0.0001
+      guard wall || planks || (shutter && !bakery) else { continue }
+      shade(part, span: width / 2, mask: """
+        float edgeDist=trimSpan-abs(face.x);
+        float post=1.0-smoothstep(0.055,0.195,edgeDist);
+        float beam=smoothstep(1.33,1.715,face.y);
+        float2 opening=abs(face-float2(0.62,1.05))-float2(0.605,0.415);
+        float windowEdge=length(max(opening,float2(0.0)));
+        float2 entrance=abs(face-float2(-0.552,0.80))-float2(0.396,0.665);
+        float jamb=length(max(entrance,float2(0.0)));
+        float contact=1.0-smoothstep(0.0,0.117,min(windowEdge,jamb));
+        float slat=abs(abs(face.x-0.62)-0.516);
+        float bar=abs(face.y-1.06);
+        float rail=min(bar,abs(bar-0.29));
+        float crease=(1.0-smoothstep(0.013,0.071,rail))*(1.0-smoothstep(0.09,0.125,slat));
+        float inset=abs(abs(face.x+0.552)-0.352);
+        float reveal=1.0-smoothstep(0.041,0.134,inset);
+        float detail=face3.z>0.94 ? max(crease,reveal) : contact;
+        float occlusion=(0.29*post+0.38*beam+0.33*detail)*smoothstep(0.8,0.873,face3.z);
+        """)
+    }
+  }
+
+  func shadeBakeryGable() {
+    for part in childNodes {
+      if let plaster = part.childNodes.first(where: { $0.geometry is SCNShape }) {
+        part.shade(plaster, span: 0.752, mask: """
+          float u=abs(face.x);
+          float eave=1.181-0.809*u-face.y;
+          float rake=1.0-smoothstep(0.06,0.295,eave);
+          float upright=1.0-smoothstep(0.052,0.177,abs(u-trimSpan));
+          float brace=abs((u-0.531)*0.629+(face.y-0.507)*0.777);
+          float joint=(1.0-smoothstep(0.036,0.136,brace))*smoothstep(0.17,0.318,u);
+          float arch=length(float2(u,max(0.0,face.y-0.115)));
+          float sash=(1.0-smoothstep(0.328,0.463,arch))*smoothstep(-0.30,-0.203,face.y);
+          float sill=1.0-smoothstep(0.028,0.125,abs(face.y+0.366));
+          float center=(1.0-smoothstep(0.035,0.132,u))*smoothstep(0.40,0.53,face.y);
+          float occlusion=(0.41*rake+0.35*max(max(upright,joint),max(sill,center))+0.38*sash)
+            *smoothstep(0.51,0.55,face3.z);
+          """)
+      }
+      guard let box = part.geometry as? SCNBox else { continue }
+      if abs(box.width - 1.48) < 0.0001 && abs(box.height - 0.979) < 0.0001 {
+        shade(part, span: 0.74, mask: """
+          float2 rim=float2(trimSpan,0.4895)-abs(face-float2(0.59,1.108));
+          float shelfDistance=min(abs(face.y-0.661),min(abs(face.y-0.965),abs(face.y-1.268)));
+          float bars=min(abs(face.x-0.237),abs(face.x-0.95));
+          float occlusion=0.27*(1.0-smoothstep(0.0,0.104,min(rim.x,rim.y)))
+            +0.18*(1.0-smoothstep(0.024,0.106,shelfDistance))
+            +0.14*(1.0-smoothstep(0.011,0.059,bars));
+          """)
+      } else if abs(box.width - 0.554) < 0.0001 && abs(box.height - 1.485) < 0.0001 {
+        shade(part, span: 0.277, mask: """
+          float jamb=trimSpan-abs(face.x+1.218);
+          float occlusion=0.28*(1.0-smoothstep(0.0,0.135,jamb))+0.42*smoothstep(1.25,1.69,face.y);
+          """)
+      }
+    }
+  }
+
+  private func shade(_ part: Node, span: Double, mask: String) {
+    guard let material = part.geometry?.firstMaterial else { return }
+    let previous = material.shaderModifiers?[.surface] ?? "#pragma body"
+    let inverse = simdWorldTransform.inverse
+    material.shaderModifiers = [
+      .surface: """
+      #pragma arguments
+      float3 trimOrigin;
+      float3 trimAxisX;
+      float3 trimAxisY;
+      float3 trimAxisZ;
+      float trimSpan;
+      \(previous)
+      float3 localDelta=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz-trimOrigin;
+      float3 face3=float3(dot(localDelta,trimAxisX),dot(localDelta,trimAxisY),dot(localDelta,trimAxisZ));
+      float2 face=face3.xy;
+      \(mask)
+      float falloff=1.0-min(0.57,occlusion);
+      _surface.diffuse.rgb*=falloff;
+      _surface.emission.rgb*=falloff;
+      """
+    ]
+    material.setValue(NSValue(scnVector3: worldPosition), forKey: "trimOrigin")
+    for (index, key) in ["trimAxisX", "trimAxisY", "trimAxisZ"].enumerated() {
+      let axis = SCNVector3(SIMD3<Float>(inverse[0][index], inverse[1][index], inverse[2][index]))
+      material.setValue(NSValue(scnVector3: axis), forKey: key)
+    }
+    material.setValue(Float(span), forKey: "trimSpan")
+  }
+}

@@ -9,6 +9,7 @@ final class HarvestScene {
   private let bakery = Node()
 
   private var lastCount = -1
+  private var servings = -1
   private var occasion: String?
   private var season: Season?
   private var graft: Int?
@@ -133,9 +134,16 @@ final class HarvestScene {
       let x = Double(i - 2) * 0.48
       feast.box(x, top + 0.043, 0, 0.19, 0.014, 0.61, "F0D9A7")
       feast.add(x, top + 0.075, 0, SCNCylinder(radius: 0.169, height: 0.04), "FBE4BF")
-      let pie = feast.ball(x, top + 0.113, 0, 0.15, 0.079, 0.15, "CB7235")
-      pie.geometry?.firstMaterial?.emission.contents = color(
-        gathering.honey == nil ? "9A471E" : "CE701F")
+    }
+    for i in 0..<gathering.remaining {
+      let x = Double(i % 5 - 2) * 0.48
+      let angle = Double(i / 5) * .pi * 0.4 + sin(Double(i % 5)) * 0.55
+      let slice = feast.add(x - 0.081 * sin(angle), top + 0.102, -0.081 * cos(angle))
+      slice.appleSlice(honey: gathering.honey != nil)
+      slice.eulerAngles.y = angle
+    }
+    if preview {
+      precondition(feast.childNodes.filter { $0.name == "Pie slice" }.count == gathering.remaining)
     }
     for sign in [-1.0, 1] {
       feast.box(sign * 1.32, 0.91, 0, 0.066, 1.88, 0.065, "885538")
@@ -189,15 +197,65 @@ final class HarvestScene {
     graft = orchard.lastGraft
     if orchard.baskets.count != lastCount {
       bakery.childNodes.forEach { $0.removeFromParentNode() }
-      for i in orchard.baskets.indices {
-        bakery.add(Double(i % 2) * 0.36, Double(i / 2) * 0.29, 0).cargo("apples")
+      for (i, batch) in orchard.batches.enumerated() {
+        bakery.add(Double(i % 2) * 0.39, Double(i / 2) * 0.38, 0).fruitBasket(batch.count)
+      }
+      if preview {
+        let fruit = bakery.childNodes.flatMap { $0.childNodes }.filter { $0.name == "Apple" }
+        precondition(fruit.count == orchard.appleCount)
       }
       lastCount = orchard.baskets.count
     }
-    if occasion != orchard.feast?.occasion {
+    if occasion != orchard.feast?.occasion || servings != (orchard.feast?.remaining ?? -1) {
+      servings = orchard.feast?.remaining ?? -1
       feast.childNodes.forEach { $0.removeFromParentNode() }
       if let gathering = orchard.feast { setTable(gathering) }
       occasion = orchard.feast?.occasion
+    }
+  }
+}
+
+extension Node {
+  func fruitBasket(_ count: Int) {
+    add(0, 0, 0, SCNCone(topRadius: 0.184, bottomRadius: 0.14, height: 0.22), "B17B44")
+    for i in 0..<6 {
+      let f = Double(i) / 5
+      add(0, -0.092 + 0.195 * f, 0, SCNTorus(ringRadius: 0.145 + 0.04 * f, pipeRadius: 0.011),
+        i == 5 ? "E4B56C" : "835133")
+    }
+    for i in 0..<count {
+      let upper = i >= 6
+      let a = Double(i) * .pi / 3 + (upper ? .pi / 6 : 0)
+      let r = 0.115
+      let fruit = add(r * cos(a), upper ? 0.224 : 0.126, r * sin(a))
+      fruit.name = "Apple"
+      fruit.ball(0, 0, 0, 0.058, 0.056, 0.058, ["C23922", "F5A338", "B93A2C"][i % 3])
+      fruit.box(0, 0.057, 0, 0.008, 0.028, 0.008, "5E412D").eulerAngles.z = sin(a) * 0.45
+      fruit.ball(0.015, 0.066, 0, 0.023, 0.008, 0.013, "8D9E39")
+    }
+  }
+
+  func appleSlice(honey: Bool) {
+    name = "Pie slice"
+    let crust = NSBezierPath()
+    crust.move(to: NSPoint(x: 0, y: -0.081))
+    crust.appendArc(withCenter: NSPoint(x: 0, y: -0.081), radius: 0.165,
+      startAngle: 54, endAngle: 126)
+    crust.close()
+    for layer in 0...2 {
+      let shape = SCNShape(path: crust, extrusionDepth: layer == 1 ? 0.036 : 0.012)
+      shape.chamferRadius = 0.004
+      let tint = layer == 1 ? "AC4C16" : (honey ? "F6A730" : "DD8531")
+      let part = add(0, Double(layer) * 0.024, 0, shape, tint)
+      part.eulerAngles.x = -.pi / 2
+      part.geometry?.firstMaterial?.emission.contents = color(tint).blended(withFraction: 0.59, of: .black)
+    }
+    for k in -4...4 {
+      let a = Double(k) * 0.14
+      ball(sin(a) * 0.15, 0.055, 0.081 - cos(a) * 0.15, 0.015, 0.013, 0.015, "F1AD57")
+    }
+    for side in [-1.0, 1] {
+      ball(side * 0.019, 0.054, -0.013, 0.005, 0.003, 0.022, "853A19").eulerAngles.y = -side * 0.43
     }
   }
 }

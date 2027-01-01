@@ -123,7 +123,7 @@ final class Seasons {
           withFraction: sky.frost * 0.64, of: color("DBE9F3"))
       }
     }
-    scene.fogStartDistance = 22.5 - 6.5 * sky.drizzle - 4 * sky.snowfall
-    scene.fogEndDistance = 37.5 - 8.5 * sky.drizzle - 8 * sky.snowfall
+    scene.fogStartDistance = 24.4 - 7.5 * sky.drizzle - 4 * sky.snowfall
+    scene.fogEndDistance = 38.9 - 9.5 * sky.drizzle - 8 * sky.snowfall
   }
 }

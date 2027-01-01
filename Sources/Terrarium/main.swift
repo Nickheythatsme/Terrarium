@@ -416,6 +416,20 @@ final class App: NSObject, NSApplicationDelegate {
           if let launch = world.crossing?.launch, world.time - launch >= 14 { break }
         }
       }
+      if CommandLine.arguments.contains("--slices") {
+        var seen = Set<Int>()
+        for _ in 0..<60000 {
+          world.tick(0.1)
+          guard let orchard = world.orchard else { continue }
+          if seen.insert(orchard.appleCount).inserted { land.draw(world) }
+          if let meal = orchard.feast, !meal.guests.isEmpty, meal.remaining > 0 {
+            print(meal.recollection, meal.remaining, "unserved")
+            land.following = world.people.firstIndex { $0.name == meal.guests[0] }
+            break
+          }
+        }
+        precondition(land.following != nil && seen.contains(where: { $0 > 0 }))
+      }
       if CommandLine.arguments.contains("--coppice") {
         for _ in 0..<24000 {
           world.tick(0.1)
@@ -671,8 +685,18 @@ final class App: NSObject, NSApplicationDelegate {
           }
           precondition(land.reflection.failed == 0 && land.reflection.displayed > 3)
         }
-        let data = NSBitmapImageRep(data: view.snapshot().tiffRepresentation!)!.representation(
-          using: .png, properties: [:])!
+        let frame = NSBitmapImageRep(data: view.snapshot().tiffRepresentation!)!
+        // SceneKit can finish a frame with a magenta fallback after a Metal compile error.
+        var failures = 0
+        for y in stride(from: 0, to: frame.pixelsHigh, by: 12) {
+          for x in stride(from: 0, to: frame.pixelsWide, by: 12) {
+            if let c = frame.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+              c.redComponent > 0.97 && c.greenComponent < 0.03 && c.blueComponent > 0.97
+            { failures += 1 }
+          }
+        }
+        precondition(failures < 3, "Check the SceneKit log for shader failures")
+        let data = frame.representation(using: .png, properties: [:])!
         try! data.write(to: URL(fileURLWithPath: ".build/pond.png"))
         if harvestWheat && land.following == nil {
           let spot = view.projectPoint(land.wheel.worldPosition)

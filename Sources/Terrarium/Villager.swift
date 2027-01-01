@@ -377,18 +377,19 @@ final class Villager {
     let present =
       p.activity == "bringing honey" ? "honey" : p.activity == "sowing wildflowers" ? "seeds" : nil
     let cargo = p.cutting != nil && p.carrying ? "hazel" : p.basket == nil ? p.load ?? p.carryingForFriend ?? present : "apples"
-    if let material = cargo, load.name != material {
+    let cargoKey = cargo == "apples" ? "apples-\(p.appleBatch?.count ?? 6)" : cargo
+    if let material = cargo, load.name != cargoKey {
       load.childNodes.forEach { $0.removeFromParentNode() }
       if material == "pennant", let flag = p.pennantWork?.cloth {
         load.foldedPennant(flag.field, flag.edging)
+      } else if material == "hazel" {
+        load.hazelBundle()
+      } else if material == "apples" {
+        load.fruitBasket(p.appleBatch?.count ?? 6)
       } else {
-        if material == "hazel" {
-          load.hazelBundle()
-        } else {
-          load.cargo(material)
-        }
+        load.cargo(material)
       }
-      load.name = material
+      load.name = cargoKey
     }
     load.isHidden = present == nil && !p.carrying && p.basket == nil && p.carryingForFriend == nil
     hammer.isHidden = !working || p.cutting != nil
@@ -406,7 +407,7 @@ final class Villager {
             0, 0, 0, SCNCone(topRadius: 0.094, bottomRadius: 0.043, height: 0.076), "90B2BC")
           snack.add(0, 0.038, 0, SCNCylinder(radius: 0.08, height: 0.009), "E7A642")
         } else {
-          snack.ball(0, 0, 0, 0.086, 0.042, 0.085, "D3812B")
+          snack.appleSlice(honey: world.orchard?.feast?.honey != nil)
         }
         bread.name = food
       }

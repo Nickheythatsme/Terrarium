@@ -75,7 +75,7 @@ extension Node {
     for y in [-0.147, 0.147] { lantern.box(0, y, 0, 0.237, 0.045, 0.225, "4C3124") }
     lantern.add(0, 0.221, 0, SCNTorus(ringRadius: 0.065, pipeRadius: 0.018), "734529").eulerAngles
       .x = .pi / 2
-    lantern.haze(0, 0, 0.15, 1.65, "FFB54D", 0.37)
+    lantern.haze(0, 0, 0.15, 1.65, "FFB54D", 0.22)
     lantern.box(0, 0.317, -0.065, 0.046, 0.045, 0.434, "442D20")
     for side in [-1.0, 1] {
       lantern.box(side * 0.078, 0, 0.078, 0.016, 0.284, 0.018, "553526")
@@ -127,14 +127,14 @@ extension Node {
       for y in [0.178, 0.571] { ball(plank.position.x, y, 1.58, 0.012, 0.012, 0.009, "442F23") }
     }
     box(0.59, 0.103, 1.56, 1.595, 0.115, 0.085, "6A3924")
-    box(0.59, 1.108, 1.115, 1.48, 0.979, 0.089, "FFD487").geometry?.firstMaterial?.emission
-      .contents = color("FFB549")
+    box(0.59, 1.108, 1.115, 1.48, 0.979, 0.089, "C98542").geometry?.firstMaterial?.emission
+      .contents = color("CF7425")
     for y in [0.661, 0.965, 1.268] {
       box(0.59, y, 1.407, 1.538, 0.062, 0.47, "6B3720")
       box(0.59, y + 0.01, 1.65, 1.564, 0.03, 0.031, "CA8952")
     }
-    haze(0.63, 1.04, 1.68, 2.31, "FF9E28", 0.19)
-    haze(-0.46, 0.18, 1.47, 1.81, "FFAA40", 0.15)
+    haze(0.63, 1.04, 1.68, 2.31, "FF9E28", 0.12)
+    haze(-0.46, 0.18, 1.47, 1.81, "FFAA40", 0.076)
   }
 }
 

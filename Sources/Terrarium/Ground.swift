@@ -1,6 +1,7 @@
 import SceneKit
 
 enum Ground {
+  static let plots = 9
   static func fade(_ x: Double) -> Double {
     let f = max(0, min(1, x))
     return f * f * (3 - 2 * f)
@@ -66,6 +67,8 @@ enum Ground {
     grass.shaderModifiers = [
       .surface: """
       #pragma arguments
+      float lamplight;
+      \((0...plots/2).map { "float4x4 homes\($0);" }.joined(separator: "\n"))
       float frost;
       float russet;
       float3 resident0;
@@ -92,13 +95,37 @@ enum Ground {
         float3 delta=(pt-residents[i])*float3(2.45,4.0,3.85);
         shade*=1.0-0.69*exp(-2.1*dot(delta,delta));
       }
-      float2 walls[5]={float2(-7.58,-1.72),float2(-0.88,-2.24),float2(2.65,-2.85),float2(3.36,-5.76),float2(-3.6,-6.28)};
-      float widths[5]={1.7,1.55,1.17,1.02,1.29};
-      for(int i=0;i<5;i++){
-        float2 d=max(abs(uv-walls[i])-float2(widths[i],1.0),float2(0.0));
-        shade*=1.0-0.58*exp(-5.0*dot(d,d));
+      // Evaluate each footprint in its own rotated frame. Light reaches the road
+      // only after glazing, with a widening penumbra below each window bar.
+      float4 plots[\(plots)]={\((0..<plots).map { "homes\($0/2)[\(2*($0%2))]" }.joined(separator: ","))};
+      float4 facades[\(plots)]={\((0..<plots).map { "homes\($0/2)[\(2*($0%2)+1)]" }.joined(separator: ","))};
+      float spill=0.0;
+      float doorstep=0.0;
+      for(int i=0;i<\(plots);i++){
+        float4 house=plots[i];
+        float2 r=uv-house.xy;
+        if(house.z<=0.0 || dot(r,r)>23.0) continue;
+        float4 f=facades[i];
+        float2 local=float2(dot(r,f.xy),dot(r,float2(-f.y,f.x)));
+        float2 d=max(abs(local)-float2(house.z,house.w),float2(0.0));
+        float d2=dot(d,d);
+        shade*=(1.0-0.68*exp(-44.0*d2))*(1.0-0.42*exp(-2.1*d2));
+        float depth=local.y-house.w;
+        if(depth<=0.0 || f.w<=0.0) continue;
+        float x=local.x/f.z;
+        float door=x+0.55;
+        float sill=x-0.62;
+        float cone=0.49+0.32*depth;
+        float sash=1.0-0.55*exp(-96.0*sill*sill-1.8*depth);
+        float falloff=exp(-0.68*depth*depth)*smoothstep(0.0,0.29,depth);
+        float beam=exp(-pow(abs(sill/cone),3.0))*sash;
+        spill+=f.w*falloff*(beam+0.73*exp(-4.3*door*door)+0.19*exp(-0.52*x*x));
+        doorstep=max(doorstep,exp(-2.7*door*door-0.57*depth*depth));
       }
+      _surface.diffuse.rgb=mix(_surface.diffuse.rgb,clay,doorstep*(0.67+0.2*mottling)*(1.0-frost));
       _surface.diffuse.rgb*=shade;
+      float3 pools=float3(0.53,0.206,0.041)*spill*(0.81+0.3*grain+0.11*mottling);
+      _surface.emission.rgb+=pools*shade*lamplight*(1.0+0.41*frost);
       """
     ]
     mesh.materials = [grass]
@@ -107,6 +134,18 @@ enum Ground {
 }
 
 extension Landscape {
+  func stampHouse(_ home: Node, index: Int, width: Double, light: Double) {
+    let p = home.position
+    let a = home.eulerAngles.y
+    // Two plots per matrix keeps the shader within Metal's buffer limit.
+    let slot = index / 2
+    let column = 2 * (index % 2)
+    houseFrames[slot][column] = SIMD4(Float(p.x), Float(p.z), Float(width * home.scale.x / 2), Float(home.scale.z))
+    houseFrames[slot][column + 1] = SIMD4(Float(cos(a)), Float(-sin(a)), Float(home.scale.x), Float(light))
+    earth.geometry?.firstMaterial?.setValue(
+      NSValue(scnMatrix4: SCNMatrix4(houseFrames[slot])), forKey: "homes" + String(slot))
+  }
+
   func banks(_ line: inout Waterline) {
     let bank = Node()
     let palette = ["6A6560", "827F72", "908473", "5D6966", "A09A89"]

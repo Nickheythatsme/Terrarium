@@ -34,6 +34,7 @@ public struct Person: Codable {
   public var packet: Parcel?
   public var honey: Honey?
   public var basket: String?
+  public var appleBatch: AppleBatch?
   public var outings: [String: Int]?
   mutating func remember(_ s: String) {
     memories = Array((memories + [s]).suffix(15))

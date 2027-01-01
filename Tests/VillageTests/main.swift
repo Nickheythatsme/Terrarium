@@ -170,12 +170,19 @@ for seed in [2, 403, 777, 821] {
   for step in 0..<144000 {
     night.tick(0.2)
     if step == 24000 { night.give("blue pigment") }
-    if !savedBasket && night.people.contains(where: { $0.basket != nil }) {
+    if !savedBasket, let carrier = night.people.first(where: { $0.basket != nil }) {
+      let batch = carrier.appleBatch!
+      precondition(batch.picker == carrier.name && batch.grower == carrier.basket)
+      precondition(batch.count == night.meadow?.fruitCount(batch.tree!, year: batch.year!))
       night = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(night))
+      precondition(night.people.first { $0.name == carrier.name }?.appleBatch == batch)
       savedBasket = true
     }
-    if !savedFeast && night.orchard?.feast != nil {
+    if !savedFeast, let feast = night.orchard?.feast, !feast.guests.isEmpty {
       night = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(night))
+      precondition(
+        night.orchard?.feast?.fruit == feast.fruit
+          && night.orchard?.feast?.remaining == feast.remaining)
       savedFeast = true
     }
   }
@@ -193,6 +200,20 @@ for seed in [2, 403, 777, 821] {
     orchard.harvests == orchard.used + orchard.baskets.count
       + night.people.filter { $0.basket != nil }.count)
   precondition(orchard.trees.allSatisfy { $0.reservedBy == nil })
+  precondition(orchard.batches.map(\.grower) == orchard.baskets)
+  precondition(orchard.records.contains { ($0.lunches?.count ?? 0) > 0 })
+  for feast in orchard.records {
+    let fruit = feast.fruit!
+    precondition(feast.apples == fruit.count * 6 + feast.pollinatedApples)
+    precondition(feast.portions == feast.apples / 3)
+    precondition(
+      feast.remaining + feast.guests.count + (feast.lunches?.count ?? 0) == feast.portions)
+    precondition(fruit.allSatisfy { $0.tree != nil && $0.picker != nil && $0.year != nil })
+  }
+  var legacy = orchard
+  legacy.baskets = ["Elowen"]
+  legacy.deliveries = nil
+  precondition(legacy.appleCount == 6 && legacy.batches.first?.picker == nil)
 }
 
 // Build a long record and restore while someone is physically moving a parcel.

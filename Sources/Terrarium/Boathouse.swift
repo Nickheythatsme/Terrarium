@@ -11,14 +11,7 @@ extension Node {
       box(0, 0, 0, 0.185, 0.188, 0.104, "ECD39A")
       box(0, 0.076, 0, 0.196, 0.044, 0.113, "90A75A")
       ball(0, -0.014, 0.052, 0.045, 0.045, 0.018, "6F7CDD")
-    case "apples":
-      add(0, 0, 0, SCNCone(topRadius: 0.184, bottomRadius: 0.14, height: 0.22), "C48D4E")
-      for i in 0..<5 {
-        let a = Double(i) * 1.257
-        ball(
-          cos(a) * 0.103, 0.127, sin(a) * 0.103, 0.071, 0.077, 0.071,
-          i % 2 == 0 ? "DD452B" : "F5B23D")
-      }
+    case "apples": fruitBasket(6)
     case "blue hull planks":
       for j in 0...2 {
         box(0, Double(j) * 0.061 - 0.061, 0, 0.21, 0.057, 1.49, "386B89")
