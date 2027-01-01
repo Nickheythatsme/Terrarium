@@ -314,7 +314,7 @@ extension World {
       go("watering the orchard", tree.place, 10)
       return true
     }
-    if let plan = p.plan,
+    if let plan = p.plan, !dailyLife().contains(plan), plan != "making a keepsake",
       Self.places[plan] == nil && !projects.contains(where: { $0.custom == plan })
     {
       p.plan = nil

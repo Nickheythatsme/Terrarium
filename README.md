@@ -28,3 +28,9 @@ The calendar advances through four 20-minute seasons. Once Orchard Cottage opens
 Click a fruit tree or press O for the orchard ledger once construction starts. S suggests the cottage, then cycles harvest suggestions after opening. A contributes seeds for planting or grafting. B supplies blue pigment for roofs, then table linen once the village has commissioned all four buildings. The inspector shows the current season and weather.
 
 Use `swift run Terrarium --preview --seconds 2550` to inspect the first autumn and `--seconds 3850` for winter. The regular simulation tests include four eight-hour runs and a round trip through a save during harvest and supper.
+
+### Following a resident
+
+Press C to follow the selected villager or start with Alden. Press C again to cycle through the village, or Escape for the pond view. For a disposable close view, try `swift run Terrarium --preview --follow Elowen --seconds 0`.
+
+Residents work, seek company, eat and rest. Friends remember time spent together when both linger. With practice and a completed place to work, a resident can choose a friend, collect supplies and install a personal gift. Look for the bench, cart, arch, beacon and planter. Over successive years the recipients' coat colours appear on these shared objects. Click one to meet its maker.

@@ -129,3 +129,43 @@ for seed in [2, 403, 777, 821] {
       + night.people.filter { $0.basket != nil }.count)
   precondition(orchard.trees.allSatisfy { $0.reservedBy == nil })
 }
+
+// Build a long record and restore while someone is physically moving a parcel.
+var community = World(seed: 608)
+var restored = false
+var original: Keepsake?
+for _ in 0..<48000 {
+  community.tick(0.2)
+  if !restored, let person = community.people.first(where: { $0.carryingForFriend != nil }) {
+    original = person.life!.promise
+    community = try JSONDecoder().decode(World.self, from: JSONEncoder().encode(community))
+    restored = true
+  }
+}
+precondition(restored)
+for p in community.people {
+  let life = p.life!
+  print(
+    p.name, "made", life.made.map { $0.item + " for " + $0.recipient }, "meals", life.meals,
+    "breaks", life.breaks)
+  precondition(life.meals > 0 && life.breaks > 0 && !life.made.isEmpty)
+  for item in life.made {
+    precondition(item.encounters >= 2 && item.maker != item.recipient)
+    let friend = community.people.first { $0.name == item.recipient }!
+    precondition(friend.life!.received.filter { $0 == item }.count == 1)
+  }
+}
+precondition(
+  community.people.flatMap { $0.life!.made }.contains {
+    $0.maker == original!.maker && $0.recipient == original!.recipient
+      && $0.material == original!.material
+  })
+var passers = World(seed: 210)
+for i in passers.people.indices {
+  passers.people[i].position = Point(0, 0)
+  passers.people[i].destination = Point(Double(i + 1), 0)
+  passers.people[i].wait = 60
+}
+for _ in 0..<51 { passers.tick(0.1) }
+precondition(passers.people.allSatisfy { $0.friends.isEmpty })
+print("Friendship, needs and personal craft checks passed")

@@ -101,6 +101,7 @@ extension Node {
 final class Landscape {
   let scene = SCNScene()
   let harvest = HarvestScene()
+  let workshop = Workshop()
   let seasons = Seasons()
   var root: Node { scene.rootNode }
   let camera = Node()
@@ -114,6 +115,11 @@ final class Landscape {
   let reflection = Reflection()
   var aspect = 16.0 / 9
   var actors = [Node]()
+  var rigs = [Villager]()
+  var following: Int?
+  private var tracked: Int?
+  private var focus = SCNVector3Zero
+  private var trackedAt = 0.0
   var sites = [Node]()
   var stages = [Int]()
   let wheel = Node()
@@ -142,6 +148,14 @@ final class Landscape {
     camera.position = SCNVector3(0, 7.15, 24)
     camera.look(at: SCNVector3(0, 0.36, 0))
     root.addChildNode(camera)
+    // Bounce from the lamps lets faces read under broad hat brims.
+    let bounce = root.add(3, 2, 9)
+    bounce.look(at: SCNVector3Zero)
+    bounce.light = SCNLight()
+    bounce.light?.type = .directional
+    bounce.light?.categoryBitMask = 4
+    bounce.light?.color = color("FFE0AF")
+    bounce.light?.intensity = 340
     let sky = root.add(0, 0, 0)
     sky.light = SCNLight()
     sky.light?.type = .ambient
@@ -272,12 +286,14 @@ final class Landscape {
     }
     foliage()
     root.addChildNode(harvest.node)
+    root.addChildNode(workshop.node)
     root.addChildNode(seasons.fall)
     millrace()
   }
   func draw(_ world: World) {
     let t = world.time
     harvest.update(world)
+    workshop.update(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }
     let daylight = max(0, min(1, 0.36 - 0.65 * sin(t * Double.pi / 600)))
     skyLight.intensity = 350 + daylight * 280
@@ -301,94 +317,38 @@ final class Landscape {
     wheel.eulerAngles.z = -t * 0.17
     animatePond(t, world.season == .winter ? 1 : daylight)
     for (i, p) in world.people.enumerated() {
-      if actors.count <= i {
-        let n = root.add(0, 0, 0)
-        n.box(-0.08, 0.14, 0, 0.12, 0.28, 0.13, "493126")
-        n.box(0.08, 0.14, 0, 0.12, 0.28, 0.13, "493126")
-        n.add(0, 0.4, 0, SCNCone(topRadius: 0.15, bottomRadius: 0.21, height: 0.35), p.coat)
-        n.ball(0, 0.69, 0, 0.175, 0.18, 0.17, "ECAC78")
-        n.ball(0, 0.8, -0.02, 0.21, 0.13, 0.21, p.coat)
-        n.add(0, 0.46, 0.29)
-        for x in [-0.065, 0.065] { n.ball(x, 0.7, 0.16, 0.017, 0.024, 0.017, "342527") }
-        for sign in [-1.0, 1] {
-          let arm = n.add(sign * 0.177, 0.51, 0)
-          arm.ball(0, -0.1, 0, 0.061, 0.14, 0.066, p.coat)
-          arm.ball(0, -0.215, 0, 0.054, 0.065, 0.055, "ECAC78")
-        }
-        let fishing = n.add(0.17, 0.44, 0.16)
-        fishing.box(0, 0.46, 0.72, 0.026, 0.026, 1.73, "AC7544").eulerAngles.x = -0.57
-        fishing.box(0, 0.15, 1.44, 0.014, 1.55, 0.014, "DDD3B4")
-        fishing.ball(0, -0.62, 1.44, 0.06, 0.085, 0.06, "ED6534")
-        fishing.add(0, -0.65, 1.44, SCNTorus(ringRadius: 0.5, pipeRadius: 0.011), "ABC8D6")
-        if p.job == "fishing" || p.job == "gardening" {
-          n.ball(0, 0.794, 0.02, 0.275, 0.033, 0.263, "D7AE66")
-        }
-        actors.append(n)
+      if rigs.count <= i {
+        let rig = Villager(p)
+        rig.root.enumerateChildNodes { node, _ in node.categoryBitMask = 5 }
+        rigs.append(rig)
+        actors.append(rig.root)
+        root.addChildNode(rig.root)
       }
-      let n = actors[i]
-      let a = p.position
-      let b = p.nextStep
-      let walking = a.distance(b) > 0.001
-      let stride = walking ? sin(world.time * 9) : 0
-      let lane = a.z + Ground.lane(a.x) * max(0, 1 - abs(a.z))
-      let crossing = abs(a.x - 4.6) < 1.5 && abs(a.z) < 0.5
-      let rise =
-        crossing
-        ? max(0, 1.12 * sqrt(max(0, 1 - pow((a.x - 4.6) / 1.51, 2))) - 0.06)
-        : (a.z > 0.92 ? 0.135 : Ground.height(a.x, lane))
-      n.position = SCNVector3(a.x, abs(stride) * 0.045 + rise, lane)
-      n.eulerAngles.y = walking ? atan2(b.x - a.x, b.z - a.z) : 0
-      n.childNodes[0].eulerAngles.x = stride * 0.6
-      n.childNodes[1].eulerAngles.x = -stride * 0.6
-      if p.activity == "joining the table" || p.activity == "eating pie" {
-        if !walking { n.eulerAngles.y = -0.53 * (a.x + 0.9) }
-      }
-      let load = n.childNodes[5]
-      let cargo = p.basket == nil ? p.load : "apples"
-      if let material = cargo, load.name != material {
-        load.childNodes.forEach { $0.removeFromParentNode() }
-        load.cargo(material)
-        load.name = material
-      }
-      load.isHidden = !p.carrying && p.basket == nil
-      let fishing = !walking && p.activity == "fishing"
-      n.childNodes[10].isHidden = !fishing
-      for j in 0...1 {
-        n.childNodes[8 + j].eulerAngles.x =
-          p.carrying || p.basket != nil || fishing ? -1.23 : (j == 0 ? stride : -stride) * 0.48
-      }
-      if !walking
-        && ["picking apples", "planting a tree", "watering the orchard", "grafting a tree"]
-          .contains(p.activity)
-      {
-        n.eulerAngles.y = 1.35
-        n.eulerAngles.x = 0.29 + 0.21 * sin(t * 2)
-        n.childNodes[8].eulerAngles.x = -1.42 + 0.57 * sin(t * 3)
-        n.childNodes[9].eulerAngles.x = -1.57 - 0.33 * sin(t * 3)
-      } else {
-        n.eulerAngles.x = 0
-      }
-      if fishing {
-        n.eulerAngles.y = 0.88
-        n.position.y -= 0.135
-        for leg in n.childNodes.prefix(2) {
-          leg.eulerAngles.x = -1.26
-          leg.position.z = 0.13
-          leg.position.y = 0.21
-        }
-        let rod = n.childNodes[10]
-        let ripple = 0.18 + (t * 0.36).truncatingRemainder(dividingBy: 1)
-        rod.childNodes[2].position.y = -0.62 + sin(t * 3) * 0.032
-        rod.childNodes[3].scale = SCNVector3(ripple, 1, ripple)
-        rod.childNodes[3].opacity = 1.18 - ripple
-      } else {
-        for leg in n.childNodes.prefix(2) {
-          leg.position.y = 0.14
-          leg.position.z = 0
-        }
-      }
-      if !walking { n.childNodes[3].eulerAngles.y = sin(t * 0.74 + Double(i)) * 0.25 }
+      rigs[i].animate(p, world, i)
     }
+    let desired = following.map { actors[$0].position } ?? SCNVector3Zero
+    if following != tracked {
+      focus = desired
+      tracked = following
+      reflection.nextTime = -1
+    } else if following != nil {
+      let blend = CGFloat(1 - exp(-6 * max(0, t - trackedAt)))
+      focus.x += (desired.x - focus.x) * blend
+      focus.y += (desired.y - focus.y) * blend
+      focus.z += (desired.z - focus.z) * blend
+    }
+    trackedAt = t
+    let target = focus
+    let zoom: CGFloat = following == nil ? 25.4 : 5.4
+    if camera.camera?.fieldOfView != zoom
+      || abs(target.x - camera.position.x) + abs(target.z + 24 - camera.position.z) > 0.02
+    {
+      reflection.nextTime = -1
+    }
+    camera.position = SCNVector3(target.x, 7.15 + target.y, 24 + target.z)
+    camera.camera?.fieldOfView = zoom
+    reflection.eye.position = SCNVector3(target.x, -7.61 - target.y, 24 + target.z)
+    reflection.eye.camera?.fieldOfView = zoom
     for (i, b) in world.projects.enumerated() {
       if sites.count <= i {
         sites.append(

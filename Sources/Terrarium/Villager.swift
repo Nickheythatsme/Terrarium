@@ -1,0 +1,212 @@
+import SceneKit
+import Village
+
+/// A miniature jointed doll. All animation runs on village time, including pauses.
+final class Villager {
+  let root = Node()
+  let body = Node(), head = Node(), load = Node(), rod = Node(), hammer = Node(), bread = Node()
+  var legs = [Node](), arms = [Node](), eyes = [Node]()
+  let float = Node(), ring = Node()
+  init(_ p: Person) {
+    let baker = p.name == "Bram"
+    let gardener = p.name == "Elowen"
+    let carver = p.name == "Alden"
+    let angler = p.name == "Kit"
+    let hair =
+      carver ? "B59B7A" : gardener ? "A44225" : angler ? "3F2924" : baker ? "75432E" : "513028"
+    let skin = angler ? "C47B54" : baker ? "DE9563" : "F6B687"
+    let trim = carver ? "F7CA69" : gardener ? "F4DF90" : angler ? "ED9C32" : "FFF1CF"
+    root.addChildNode(body)
+    body.position.y = 0.26
+    body.ball(0, 0.147, 0, 0.181, 0.191, 0.144, p.coat)
+    body.add(
+      0, 0.082, 0,
+      SCNCone(
+        topRadius: 0.145, bottomRadius: gardener || p.name == "Rose" ? 0.208 : 0.177, height: 0.219),
+      p.coat)
+    if baker || carver {
+      let bib = baker ? "FFF3D9" : "744430"
+      body.ball(0, 0.102, 0.108, 0.145, 0.158, 0.068, bib)
+      for side in [-1.0, 1] {
+        body.box(side * 0.085, 0.235, 0.109, 0.035, 0.143, 0.032, bib).eulerAngles.z = -side * 0.17
+        body.ball(side * 0.074, 0.201, 0.155, 0.014, 0.014, 0.011, "DEA549")
+      }
+      body.box(0, 0.075, 0.173, 0.13, 0.068, 0.012, baker ? "E6CFA9" : "542F26")
+    } else {
+      for y in [0.085, 0.153, 0.221] { body.ball(0, y, 0.156, 0.013, 0.013, 0.011, "FFD667") }
+    }
+    body.ball(0, 0.295, 0, 0.173, 0.054, 0.162, trim)
+    body.ball(-0.107, 0.241, 0.138, 0.039, 0.088, 0.026, trim).eulerAngles.z = -0.43
+    body.addChildNode(head)
+    head.position.y = 0.44
+    head.ball(0, 0, 0, 0.177, 0.175, 0.164, skin).geometry.map {
+      ($0 as? SCNSphere)?.segmentCount = 24
+    }
+    head.ball(0, 0.053, -0.052, 0.19, 0.162, 0.161, hair)
+    head.ball(0, -0.029, 0.16, 0.036, 0.03, 0.033, skin)
+    if carver {
+      head.ball(0, -0.103, 0.082, 0.149, 0.104, 0.105, hair)
+    }
+    for side in [-1.0, 1] {
+      let leg = root.add(side * 0.078, 0.26, 0)
+      legs.append(leg)
+      leg.ball(0, -0.099, 0, 0.068, 0.133, 0.071, "49373A")
+      leg.ball(0, -0.204, 0.027, 0.071, 0.058, 0.105, "502D20")
+      leg.ball(0, -0.233, 0.027, 0.072, 0.027, 0.105, "302024")
+      let arm = body.add(side * 0.171, 0.244, 0)
+      arms.append(arm)
+      arm.ball(0, -0.086, 0, 0.069, 0.134, 0.071, p.coat)
+      arm.ball(0, -0.174, 0, 0.065, 0.035, 0.066, trim)
+      arm.ball(0, -0.221, 0, 0.052, 0.063, 0.057, skin)
+      head.ball(side * 0.168, -0.019, 0, 0.038, 0.047, 0.033, skin)
+      head.ball(side * 0.102, -0.043, 0.125, 0.039, 0.021, 0.016, "E88768")
+      let eye = head.add(side * 0.065, 0.007, 0.15)
+      eyes.append(eye)
+      eye.ball(0, 0, 0, 0.018, 0.025, 0.014, "302022")
+      eye.ball(-0.004, 0.009, 0.012, 0.005, 0.006, 0.004, "FFF4DA")
+      head.ball(side * 0.068, 0.047, 0.145, 0.034, 0.009, 0.009, hair).eulerAngles.z = -side * 0.12
+      head.ball(side * 0.019, -0.071, 0.152, 0.022, 0.006, 0.008, "923F37").eulerAngles.z =
+        side * 0.21
+      if carver || baker {
+        head.ball(side * 0.036, -0.058, 0.168, 0.052, 0.024, 0.026, hair).eulerAngles.z =
+          -side * 0.24
+      }
+      if gardener {
+        for j in 0...4 {
+          head.ball(
+            side * (0.16 + 0.014 * sin(Double(j) * 4)), 0.011 - Double(j) * 0.055, 0.066, 0.049,
+            0.053, 0.052, j == 4 ? trim : hair)
+        }
+      }
+    }
+    for i in -2...2 {
+      head.ball(Double(i) * 0.061, 0.103 + Double(i) * 0.009, 0.099, 0.064, 0.053, 0.055, hair)
+    }
+    let hat = head.add(0, 0.114, 0)
+    hat.eulerAngles.z = carver ? 0.115 : -0.062
+    if baker {
+      hat.add(0, 0.039, 0, SCNCylinder(radius: 0.182, height: 0.089), trim)
+      for j in 0...6 {
+        let r = Double(j) * 0.898
+        hat.ball(0.123 * cos(r), 0.115, 0.121 * sin(r), 0.103, 0.083, 0.101, trim)
+      }
+      hat.ball(0, 0.144, 0, 0.144, 0.086, 0.145, trim)
+    } else if gardener || angler {
+      let straw = gardener ? "EABE6E" : trim
+      hat.ball(0, 0, 0, 0.281, 0.03, 0.265, straw)
+      hat.ball(0, 0.046, 0, 0.178, 0.109, 0.18, straw)
+      hat.add(0, 0.042, 0, SCNCylinder(radius: 0.18, height: 0.038), p.coat)
+      if gardener {
+        for j in 0...5 {
+          let r = Double(j) * 1.047
+          hat.ball(
+            0.125 + 0.042 * cos(r), 0.062 + 0.042 * sin(r), 0.137, 0.029, 0.028, 0.018, "FFF2D3")
+        }
+        hat.ball(0.125, 0.062, 0.149, 0.026, 0.026, 0.019, "FF9C20")
+      }
+    } else if carver {
+      hat.ball(0, -0.018, 0.107, 0.177, 0.021, 0.134, "583A2B")
+      hat.ball(0, 0.034, 0.018, 0.216, 0.088, 0.213, "886048")
+      hat.ball(0, 0.121, 0, 0.024, 0.012, 0.024, "523326")
+    } else {
+      hat.ball(0, 0.076, -0.124, 0.11, 0.107, 0.11, hair)
+      hat.add(0, 0.017, -0.023, SCNTorus(ringRadius: 0.169, pipeRadius: 0.026), p.coat)
+      for s in [-1.0, 1] {
+        hat.ball(-0.118 + s * 0.045, 0.053, 0.129, 0.057, 0.032, 0.028, p.coat).eulerAngles.z =
+          s * 0.58
+      }
+    }
+    body.addChildNode(load)
+    load.position = SCNVector3(0, 0.191, 0.283)
+    arms[1].addChildNode(hammer)
+    hammer.box(0, -0.225, 0.08, 0.024, 0.024, 0.31, "A77847")
+    hammer.box(0, -0.22, 0.21, 0.065, 0.146, 0.058, "504A49")
+    arms[0].addChildNode(bread)
+    bread.ball(0, -0.24, 0.057, 0.074, 0.086, 0.061, "F3AC4E")
+    root.addChildNode(rod)
+    rod.position = SCNVector3(0.17, 0.44, 0.16)
+    rod.box(0, 0.46, 0.72, 0.026, 0.026, 1.73, "AC7544").eulerAngles.x = -0.57
+    rod.box(0, 0.123, 1.44, 0.008, 1.59, 0.008, "DDD3B4")
+    rod.addChildNode(float)
+    float.ball(0, 0, 0, 0.052, 0.075, 0.052, "ED6534")
+    rod.addChildNode(ring)
+    ring.position = SCNVector3(0, -0.66, 1.44)
+    ring.add(0, 0, 0, SCNTorus(ringRadius: 0.46, pipeRadius: 0.009), "ABC8D6")
+  }
+  func animate(_ p: Person, _ world: World, _ index: Int) {
+    let a = p.position
+    let b = p.nextStep
+    let t = world.time
+    let phase = t + Double(index) * 1.71
+    let walking = a.distance(b) > 0.001
+    let stride = walking ? sin(phase * 9) : 0
+    let lane = a.z + Ground.lane(a.x) * max(0, 1 - abs(a.z))
+    let crossing = abs(a.x - 4.6) < 1.5 && abs(a.z) < 0.5
+    let rise =
+      crossing
+      ? max(0, 1.12 * sqrt(max(0, 1 - pow((a.x - 4.6) / 1.51, 2))) - 0.06)
+      : (a.z > 0.92 ? 0.135 : Ground.height(a.x, lane))
+    let fishing = !walking && p.activity == "fishing"
+    let working =
+      !walking
+      && (p.activity.hasPrefix("making a ") || ["woodworking", "building"].contains(p.activity))
+    let tending =
+      !walking
+      && [
+        "picking apples", "planting a tree", "watering the orchard", "grafting a tree", "gardening",
+      ].contains(p.activity)
+    let eating = !walking && ["lunch", "eating pie", "sharing supper"].contains(p.activity)
+    let resting = !walking && p.activity == "resting"
+    root.position = SCNVector3(a.x, rise + abs(stride) * 0.036 - (fishing ? 0.135 : 0), lane)
+    var turn = walking ? atan2(b.x - a.x, b.z - a.z) : 0
+    if fishing {
+      turn = 0.88
+    } else if tending {
+      turn = 1.35
+    } else if working {
+      turn = -0.64
+    } else if !walking && !resting,
+      let peer = world.people.filter({
+        $0.name != p.name && $0.position.distance(a) < 1
+          && $0.position.distance($0.nextStep) < 0.001
+      }).min(by: { $0.position.distance(a) < $1.position.distance(a) })
+    {
+      turn = atan2(peer.position.x - a.x, peer.position.z - a.z) * 0.77
+    }
+    root.eulerAngles.y = turn
+    body.position.y = 0.26 + 0.005 * sin(phase * 2.3)
+    body.eulerAngles.x = working || tending ? 0.32 + 0.14 * sin(phase * 3) : walking ? 0.085 : 0
+    head.eulerAngles.y = walking ? 0.05 * stride : 0.23 * sin(phase * 0.74)
+    head.eulerAngles.x = resting ? 0.37 : 0.048 * sin(phase * 1.94)
+    let blink = resting || (phase + 1).truncatingRemainder(dividingBy: 4.7) < 0.13
+    for eye in eyes { eye.scale.y = blink ? 0.08 : 1 }
+    let cargo = p.basket == nil ? p.load ?? p.carryingForFriend : "apples"
+    if let material = cargo, load.name != material {
+      load.childNodes.forEach { $0.removeFromParentNode() }
+      load.cargo(material)
+      load.name = material
+    }
+    load.isHidden = !p.carrying && p.basket == nil && p.carryingForFriend == nil
+    hammer.isHidden = !working
+    bread.isHidden = !eating
+    rod.isHidden = !fishing
+    for j in 0...1 {
+      let step = j == 0 ? stride : -stride
+      legs[j].eulerAngles.x = fishing ? -1.26 : step * 0.59
+      arms[j].eulerAngles.x = load.isHidden && !fishing ? -step * 0.48 : -1.23
+      arms[j].eulerAngles.z = 0
+      if tending { arms[j].eulerAngles.x = -1.48 + (j == 0 ? 0.56 : -0.33) * sin(t * 3) }
+    }
+    if working { arms[1].eulerAngles.x = -1.34 + 0.84 * sin(phase * 5) }
+    if eating {
+      arms[0].eulerAngles.x = -1.87 - 0.54 * sin(phase * 2)
+      arms[0].eulerAngles.z = 0.48
+    }
+    if fishing {
+      let ripple = 0.18 + (t * 0.36).truncatingRemainder(dividingBy: 1)
+      float.position = SCNVector3(0, -0.62 + sin(t * 3) * 0.032, 1.44)
+      ring.scale = SCNVector3(ripple, 1, ripple)
+      ring.opacity = 1.18 - ripple
+    }
+  }
+}

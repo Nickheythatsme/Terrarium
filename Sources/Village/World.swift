@@ -12,6 +12,7 @@ public struct Person: Codable {
   public let name, job, love, coat: String
   public var position: Point
   public var destination: Point
+  public var life: Life?
   public var route: [Point]?
   public var activity = "wandering"
   public var wait = 0.0
@@ -117,15 +118,6 @@ public struct World: Codable {
       log(
         p.name + " was the first to spend time " + p.activity + " at " + projects[index].name + ".")
     }
-    let additions = [
-      "put up a lantern", "planted climbing roses", "built a bench", "hung a garland",
-    ]
-    if count % 4 == 0 && count <= 16 {
-      let event = p.name + " " + additions[count / 4 - 1] + " on day " + String(day) + "."
-      projects[index].changes = (projects[index].changes ?? []) + [event]
-      p.remember(event)
-      log(projects[index].name + " · " + event)
-    }
   }
   mutating func council() {
     guard projects.last?.completed != nil || projects.isEmpty, !available.isEmpty else { return }
@@ -168,14 +160,26 @@ public struct World: Codable {
   public mutating func tick(_ dt: Double) {
     let previousSecond = Int(time)
     time += dt
-    if Int(time) != previousSecond { cycleGarden() }
+    if Int(time) != previousSecond {
+      cycleGarden()
+      socialMinute()
+    }
     if time >= nextCouncil {
       council()
       nextCouncil = time + 60
     }
     for i in people.indices {
       var p = people[i]
+      if p.life == nil { p.life = Life() }
       defer {
+        if p.activity != people[i].activity {
+          p.life!.settled = 0
+          if p.slot != nil || p.activity == "building" {
+            p.life!.intention = "Helping with " + (projects.last?.name ?? "construction")
+          } else if p.life!.intention == people[i].life?.intention && p.life!.promise == nil {
+            p.life!.intention = p.activity.capitalized
+          }
+        }
         if p.destination != people[i].destination { p.prepareRoute() }
         people[i] = p
       }
@@ -187,8 +191,13 @@ public struct World: Codable {
         if p.outings == nil { p.outings = [:] }
         p.outings![p.activity, default: 0] += 1
       }
+      if p.life?.promise != nil && continueCraft(&p) { continue }
+      if p.activity == p.job || p.activity == p.love || p.activity == "building" {
+        p.life?.practice += 1
+      }
       finishVisit(&p)
       if p.slot == nil && !p.carrying && gardenTask(&p) { continue }
+      if p.slot == nil && !p.carrying && personalChoice(&p) { continue }
       let j = projects.count - 1
       if j >= 0 && projects[j].completed == nil {
         // Migrate carriers from saves made before material reservations.
@@ -234,10 +243,6 @@ public struct World: Codable {
           continue
         }
       }
-      for other in people where other.name != p.name && other.position.distance(p.position) < 0.9 {
-        p.friends[other.name, default: 0] += 1
-        p.remember("Talked with " + other.name + " while " + p.activity)
-      }
       let destinations = projects.filter { $0.completed != nil }
       if p.plan == nil && !destinations.isEmpty && random() < 0.36 {
         let fond = destinations.filter { project in
@@ -257,6 +262,10 @@ public struct World: Codable {
       }
       let choice = p.plan ?? (random() < 0.5 ? p.job : random() < 0.8 ? p.love : "meeting")
       p.plan = nil
+      p.life?.intention =
+        choice == p.love
+        ? "Taking time for " + choice
+        : choice == p.job ? "Practising " + p.job : "Spending time " + choice
       p.activity = choice
       p.destination = Self.places[choice] ?? Point(0, 0)
       if let place = destinations.first(where: { $0.custom == choice }) {

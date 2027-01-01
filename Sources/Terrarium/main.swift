@@ -35,6 +35,10 @@ final class App: NSObject, NSApplicationDelegate {
     for hit in view.hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue]) {
       var node: Node? = hit.node
       while let current = node {
+        if current.parent === land.workshop.node {
+          selectedPerson = world.people.firstIndex { $0.name == current.name }
+          break
+        }
         if current === land.harvest.node {
           selectedSite = world.projects.firstIndex { $0.name == "Orchard Cottage" }
           break
@@ -101,9 +105,12 @@ final class App: NSObject, NSApplicationDelegate {
     guard let panel else { return }
     if let index = selectedSite {
       let site = world.projects[index]
+      let projects = world.people.flatMap { $0.life?.made ?? [] }.filter { $0.place == site.name }
+        .sorted { $0.day < $1.day }.map(\.story)
       let garden = site.name == "Orchard Cottage" ? (world.orchard?.history ?? "") : ""
       let description =
         "MILLPOND    /    Building history" + String(repeating: "\n", count: 2) + site.history
+        + (projects.isEmpty ? "" : "\n\n" + projects.joined(separator: "\n"))
         + (garden.isEmpty ? "" : "\n\nHARVEST BOOK\n\n" + garden)
         + "\n\nI  Close"
       if panel.string != description { panel.string = description }
@@ -111,9 +118,9 @@ final class App: NSObject, NSApplicationDelegate {
     }
     if let index = selectedPerson {
       let p = world.people[index]
-      let friends = p.friends.keys.sorted().map { "\($0) · \(p.friends[$0]!) conversations" }
+      let friends = p.friends.keys.sorted().map { "\($0) · \(p.friends[$0]!) shared moments" }
       let description =
-        ([p.name, p.job.capitalized + "  /  loves " + p.love, p.taste, "Now " + p.activity]
+        ([p.name, p.job.capitalized + "  /  loves " + p.love, p.selfPortrait, "Now " + p.activity]
         + friends
         + Array(p.memories.suffix(5)) + ["I  Close"]).joined(separator: "\n\n")
       if panel.string != description { panel.string = description }
@@ -155,6 +162,19 @@ final class App: NSObject, NSApplicationDelegate {
       case "b": world.give("blue pigment")
       case "a": world.give("apple seeds")
       case "i": togglePanel()
+      case "c":
+        if let last = land.following {
+          land.following = last + 1 < world.people.count ? last + 1 : nil
+        } else {
+          land.following = selectedPerson ?? 0
+        }
+        selectedPerson = land.following
+        selectedSite = nil
+        updatePanel()
+      case "\u{1b}":
+        land.following = nil
+        selectedPerson = nil
+        updatePanel()
       case "1", "2", "3", "4":
         if let number = Int(key), world.projects.count >= number {
           selectedPerson = nil
@@ -197,6 +217,11 @@ final class App: NSObject, NSApplicationDelegate {
         ticks = seconds * 10
       }
       for _ in 0..<ticks { world.tick(0.1) }
+      if let i = CommandLine.arguments.firstIndex(of: "--follow"),
+        i + 1 < CommandLine.arguments.count
+      {
+        land.following = world.people.firstIndex { $0.name == CommandLine.arguments[i + 1] }
+      }
       if boat { print(world.projects.first?.history ?? "No site") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)

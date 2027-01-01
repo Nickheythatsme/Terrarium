@@ -12,12 +12,14 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   guard SystemLanguageModel.default.availability == .available else { return nil }
   let harvest = person == nil && !village.harvestAgenda.isEmpty
   let choices =
-    harvest ? village.harvestAgenda : (person == nil ? village.available : village.options)
+    harvest ? village.harvestAgenda : (person.map { village.options(for: $0) } ?? village.available)
   guard !choices.isEmpty else { return nil }
   let context: String
   if let p = person {
     context = """
       You are \(p.name), a villager who works at \(p.job) but prefers \(p.love).
+      \(p.selfPortrait)
+      The person you could make something for is \(p.nextRecipient ?? "not yet known"). Choose a keepsake only when you want to pursue that ambition. Your energy, appetite and need for company are reflected in how you feel.
       Recent experiences: \(p.memories.suffix(4)). Friends: \(p.friends).
       You have been \(p.activity). Decide how to spend your next break.
       """
