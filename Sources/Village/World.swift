@@ -162,7 +162,7 @@ public struct World: Codable {
     time += dt
     if Int(time) != previousSecond {
       cycleGarden()
-      socialMinute()
+      updateNeedsAndFriendships()
     }
     if time >= nextCouncil {
       council()
@@ -271,7 +271,7 @@ public struct World: Codable {
       if let place = destinations.first(where: { $0.custom == choice }) {
         p.destination = Point(place.site.x, place.site.z + 1.32)
       }
-      p.destination.x += random() * 0.7 - 0.35
+      p.destination = gatheringSpot(near: p.destination, for: p, preference: random() * 0.7 - 0.35)
       p.wait = 8 + random() * 22
     }
   }

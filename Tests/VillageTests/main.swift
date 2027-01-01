@@ -169,3 +169,16 @@ for i in passers.people.indices {
 for _ in 0..<51 { passers.tick(0.1) }
 precondition(passers.people.allSatisfy { $0.friends.isEmpty })
 print("Friendship, needs and personal craft checks passed")
+
+for gathering in ["meeting", "fishing", "baking"] {
+  var neighbours = World(seed: 123)
+  for i in neighbours.people.indices { neighbours.people[i].plan = gathering }
+  neighbours.tick(0.05)
+  for (i, p) in neighbours.people.enumerated() {
+    precondition(p.activity == gathering)
+    for other in neighbours.people.dropFirst(i + 1) {
+      precondition(p.destination.distance(other.destination) > 0.48)
+    }
+  }
+}
+print("Groups reserved separate places on the pier, lane and bakery steps")

@@ -121,7 +121,7 @@ extension World {
 
   // Proximity during travel is not a meeting. Both participants must remain
   // at their destinations for several seconds and be available to talk.
-  mutating func socialMinute() {
+  mutating func updateNeedsAndFriendships() {
     for i in people.indices { people[i].passSecond() }
     if Int(time) % 5 != 0 { return }
     let here = people.indices.filter { i in
@@ -214,7 +214,8 @@ extension World {
       p.plan = nil
       if rest {
         p.activity = "resting"
-        p.destination = Point(p.name == "Alden" ? -3.24 : 2.02, -0.52)
+        p.destination = gatheringSpot(
+          near: Point(p.name == "Alden" ? -3.24 : 2.02, -0.52), for: p, preference: 0)
         p.life!.intention = "Taking a quiet break"
         p.life!.breaks += 1
         p.wait = 54
@@ -256,7 +257,11 @@ extension World {
         p.friends[$0.name, default: 0] < p.friends[$1.name, default: 0]
       }) {
         p.destination = friend.destination
-        p.destination.x += friend.position.x > 0 ? -0.41 : 0.41
+        let side = friend.position.x > 0 ? -0.55 : 0.55
+        let preferred = Point(friend.position.x + side, friend.position.z)
+        p.destination =
+          people.contains { $0.name != p.name && $0.destination.distance(preferred) < 0.48 }
+          ? Point(friend.position.x - side, friend.position.z) : preferred
         p.plan = nil
         p.activity = "visiting " + friend.name
         p.life!.intention = "Looking for company"

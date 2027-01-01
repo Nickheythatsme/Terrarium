@@ -35,3 +35,28 @@ extension Person {
     return true
   }
 }
+
+extension World {
+  /// Reserve stopping places as people set out, so simultaneous arrivals
+  /// can share a conversation without occupying the same patch of ground.
+  func gatheringSpot(near centre: Point, for person: Person, preference: Double) -> Point {
+    let spots: [Point]
+    if person.activity == "fishing" {
+      spots = [
+        Point(-4.3, 4.85), Point(-3.7, 4.85), Point(-3.62, 4.22), Point(-3.62, 3.59),
+        Point(-3.62, 2.96),
+      ]
+    } else {
+      spots = [-1.1, -0.55, 0, 0.55, 1.1].map { Point(centre.x + $0, centre.z) }
+    }
+    let others = people.filter { $0.name != person.name }
+    let ideal = Point(centre.x + preference, centre.z)
+    let ranked = spots.sorted { $0.distance(ideal) < $1.distance(ideal) }
+    return ranked.first { candidate in
+      others.allSatisfy { $0.destination.distance(candidate) > 0.48 }
+    } ?? ranked.max { a, b in
+      (others.map { $0.destination.distance(a) }.min() ?? 0)
+        < (others.map { $0.destination.distance(b) }.min() ?? 0)
+    }!
+  }
+}
