@@ -17,6 +17,7 @@ final class Villager {
     let skin = angler ? "C47B54" : baker ? "DE9563" : "F6B687"
     let trim = carver ? "F7CA69" : gardener ? "F4DF90" : angler ? "ED9C32" : "FFF1CF"
     root.addChildNode(body)
+    root.contact(0, 0.024, 0, width: 1.12, depth: 0.66, opacity: 0.79)
     body.position.y = 0.26
     body.ball(0, 0.147, 0, 0.181, 0.191, 0.144, p.coat)
     body.add(
@@ -157,7 +158,7 @@ final class Villager {
       ].contains(p.activity)
     let eating = !walking && ["lunch", "eating pie", "sharing supper"].contains(p.activity)
     let resting = !walking && p.activity == "resting"
-    root.position = SCNVector3(a.x, rise + abs(stride) * 0.036 - (fishing ? 0.135 : 0), lane)
+    root.position = SCNVector3(a.x, rise - (fishing ? 0.135 : 0), lane)
     var turn = walking ? atan2(b.x - a.x, b.z - a.z) : 0
     if fishing {
       turn = 0.88
@@ -174,7 +175,7 @@ final class Villager {
       turn = atan2(peer.position.x - a.x, peer.position.z - a.z) * 0.77
     }
     root.eulerAngles.y = turn
-    body.position.y = 0.26 + 0.005 * sin(phase * 2.3)
+    body.position.y = 0.26 + abs(stride) * 0.036 + 0.005 * sin(phase * 2.3)
     body.eulerAngles.x = working || tending ? 0.32 + 0.14 * sin(phase * 3) : walking ? 0.085 : 0
     head.eulerAngles.y = walking ? 0.05 * stride : 0.23 * sin(phase * 0.74)
     head.eulerAngles.x = resting ? 0.37 : 0.048 * sin(phase * 1.94)

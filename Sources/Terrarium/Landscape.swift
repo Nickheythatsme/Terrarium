@@ -129,7 +129,7 @@ final class Landscape {
     return Double(seed >> 11) / 9_007_199_254_740_992
   }
   init() {
-    scene.background.contents = color("99ADC0")
+    scene.background.contents = color("587CA0")
     scene.fogColor = color("537CA6")
     scene.fogStartDistance = 29
     scene.fogEndDistance = 45
@@ -181,22 +181,7 @@ final class Landscape {
     pond()
     bridge()
     banks()
-    for i in 0..<20 {
-      root.ball(
-        rand() * 50 - 25, -1, -10 - rand() * 14, 6 + rand() * 5, 4 + rand() * 7, 5,
-        i % 2 == 0 ? "536D53" : "486458")
-    }
-    for i in 0..<105 {
-      let x = rand() * 34 - 17
-      let z = abs(x) > 10 ? rand() * 12 - 12 : -8 - rand() * 10
-      let tree = root.add(x, 0, z)
-      let h = 2 + rand() * 5
-      tree.add(0, h / 3, 0, SCNCylinder(radius: h * 0.045, height: h * 0.7), "543C31")
-      let leaf = ["34594C", "516F42", "748340", "355849", "56743E"][i % 5]
-      for _ in 0..<5 {
-        tree.ball(rand() * 1.8 - 0.9, h - rand() * 1.5, rand() - 0.5, 1.35, 1.6, 1.25, leaf)
-      }
-    }
+    ridges()
     for (x, z, w, c) in [
       (-7.58, -1.72, 3.4, "4F6173"), (-0.88, -2.24, 3.1, "A55037"), (2.65, -2.85, 2.34, "647847"),
       (5.7, -4.5, 2.04, "84463C"), (-3.6, -6.28, 2.58, "596572"),
@@ -217,6 +202,9 @@ final class Landscape {
       lamp.light?.attenuationEndDistance = 3.35
       lamps.append(lamp.light!)
       home.frontage(w, w == 3.1)
+      for x in [-0.4, 0, 0.4] {
+        home.contact(w * x, 0.073, 1.07, width: w * 0.74, depth: 1.23, opacity: 0.46)
+      }
       let vent = home.add(-w * 0.29, 3.24, -0.3)
       for _ in 0..<14 {
         let cloud = vent.haze(0, 0, 0, 1, "CCDAEB", 0.16)
@@ -229,15 +217,28 @@ final class Landscape {
       }
       if w == 3.1 {
         home.bakery()
-        for j in 0..<9 {
+        for j in 0..<7 {
           let stripe = home.box(
-            Double(j - 4) * 0.33, 1.6, 1.35, 0.33, 0.08, 0.9, j % 2 == 0 ? "B34528" : "FFE5AA")
-          stripe.eulerAngles.x = 0.3
+            0.59 + Double(j - 3) * 0.24, 1.76, 1.42, 0.245, 0.059, 1.12,
+            j % 2 == 0 ? "B34528" : "FFE5AA")
+          stripe.eulerAngles.x = 0.385
+          let hem = home.ball(
+            stripe.position.x, 1.517, 1.935, 0.124, 0.082, 0.03, j % 2 == 0 ? "B34528" : "FFE5AA")
+          for node in [stripe, hem] {
+            node.geometry?.firstMaterial?.emission.contents = color(
+              j % 2 == 0 ? "7D3218" : "DFAC65")
+          }
         }
       } else if w < 3 {
         let dormer = home.add(0.42, 2.1, 0.78)
         dormer.box(0, 0, 0, 0.65, 0.65, 0.62, "EDBC80")
-        dormer.box(0, 0, 0.32, 0.4, 0.41, 0.04, "FFD487")
+        dormer.box(0, 0, 0.32, 0.51, 0.52, 0.06, "754632")
+        for x in [-0.108, 0.108] {
+          for y in [-0.105, 0.105] {
+            dormer.box(x, y, 0.362, 0.176, 0.18, 0.03, "FFD487")
+          }
+        }
+        dormer.box(0, -0.25, 0.38, 0.59, 0.054, 0.14, "915536")
         for a in [-1.0, 1] {
           dormer.box(0.22 * a, 0.36, 0, 0.56, 0.1, 0.85, c).eulerAngles.z = -a * 0.58
         }
@@ -319,7 +320,9 @@ final class Landscape {
     for (i, p) in world.people.enumerated() {
       if rigs.count <= i {
         let rig = Villager(p)
-        rig.root.enumerateChildNodes { node, _ in node.categoryBitMask = 5 }
+        rig.root.enumerateChildNodes { node, _ in
+          if node.categoryBitMask == 1 { node.categoryBitMask = 5 }
+        }
         rigs.append(rig)
         actors.append(rig.root)
         root.addChildNode(rig.root)
@@ -330,6 +333,9 @@ final class Landscape {
     if following != tracked {
       focus = desired
       tracked = following
+      let zoom: CGFloat = following == nil ? 25.4 : 5.4
+      camera.camera?.fieldOfView = zoom
+      reflection.eye.camera?.fieldOfView = zoom
       reflection.nextTime = -1
     } else if following != nil {
       let blend = CGFloat(1 - exp(-6 * max(0, t - trackedAt)))
@@ -339,16 +345,13 @@ final class Landscape {
     }
     trackedAt = t
     let target = focus
-    let zoom: CGFloat = following == nil ? 25.4 : 5.4
-    if camera.camera?.fieldOfView != zoom
-      || abs(target.x - camera.position.x) + abs(target.z + 24 - camera.position.z) > 0.02
+    if following != nil
+      && abs(target.x - camera.position.x) + abs(target.z + 24 - camera.position.z) > 0.02
     {
       reflection.nextTime = -1
     }
     camera.position = SCNVector3(target.x, 7.15 + target.y, 24 + target.z)
-    camera.camera?.fieldOfView = zoom
     reflection.eye.position = SCNVector3(target.x, -7.61 - target.y, 24 + target.z)
-    reflection.eye.camera?.fieldOfView = zoom
     for (i, b) in world.projects.enumerated() {
       if sites.count <= i {
         sites.append(

@@ -37,10 +37,47 @@ extension Node {
     }
     gable.box(0, -0.2, 0.46, 0.84, 0.1, 0.14, "72422F")
     box(0.59, 0.51, 1.32, 1.52, 0.51, 0.45, "A0562B")
-    for i in 0..<7 {
-      ball(0.04 + Double(i) * 0.185, 0.85, 1.32, 0.115, 0.102, 0.19, "F8AB4E")
+    for x in [-0.19, 1.38] { box(x, 0.85, 1.78, 0.069, 1.59, 0.069, "76492F") }
+    // Reflected oven light on the recesses under the eaves.
+    for part in childNodes where part.position.z > 0.88 && part.position.y < 1.92 {
+      guard let material = part.geometry?.firstMaterial,
+        let paint = material.diffuse.contents as? NSColor,
+        material.emission.contents as? NSColor != color("FFB552")
+      else { continue }
+      let tint = paint.usingColorSpace(.sRGB) ?? paint
+      material.emission.contents = NSColor(
+        srgbRed: tint.redComponent * 0.69, green: tint.greenComponent * 0.42,
+        blue: tint.blueComponent * 0.23, alpha: 1)
     }
-    for a in [-1.0, 1] { box(a * 1.24, 0.85, 1.68, 0.07, 1.59, 0.07, "76492F") }
+    for a in [-1.0, 1] {
+      gable.box(0.15 * a, 0.09, 0.49, 0.26, 0.031, 0.035, "613D2B")
+      let trim = gable.box(0.39 * a, 0.55, 0.573, 1.14, 0.115, 0.093, "AC6037")
+      trim.eulerAngles.z = -a * 0.78
+      trim.geometry?.firstMaterial?.emission.contents = color("662F1C")
+    }
+    gable.haze(0, 0.12, 0.61, 1.95, "FFB35F", 0.24)
+    let lantern = add(-1.094, 1.185, 1.205)
+    lantern.box(0, 0, 0, 0.155, 0.265, 0.146, "FFD487")
+    for y in [-0.147, 0.147] { lantern.box(0, y, 0, 0.237, 0.045, 0.225, "4C3124") }
+    lantern.add(0, 0.221, 0, SCNTorus(ringRadius: 0.065, pipeRadius: 0.018), "734529").eulerAngles
+      .x = .pi / 2
+    lantern.haze(0, 0, 0.15, 1.65, "FFB54D", 0.44)
+    for x in [-0.88, -0.23] { box(x, 0.76, 1.09, 0.066, 1.15, 0.09, "60361E") }
+    for j in 0...12 {
+      let angle = Double(j) * Double.pi / 12
+      let stone = box(
+        -0.555 + 0.365 * cos(angle), 1.235 + 0.365 * sin(angle), 1.097, 0.097, 0.096, 0.11, "C78B53"
+      )
+      stone.eulerAngles.z = angle
+      stone.geometry?.firstMaterial?.emission.contents = color("94532A")
+    }
+    for j in 0..<6 {
+      let plank = box(0.01 + Double(j) * 0.235, 0.48, 1.555, 0.228, 0.46, 0.044, "9C522B")
+      plank.geometry?.firstMaterial?.emission.contents = color(j % 2 == 0 ? "653218" : "702F12")
+    }
+    box(0.59, 0.726, 1.525, 1.59, 0.075, 0.24, "743B20")
+    haze(0.63, 1.04, 1.72, 2.21, "FFA32B", 0.27)
+    haze(-0.46, 0.18, 1.47, 1.81, "FFAA40", 0.15)
   }
 }
 

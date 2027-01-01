@@ -246,6 +246,10 @@ final class App: NSObject, NSApplicationDelegate {
             "Ticks", samples.count, "median interval", samples.sorted()[samples.count / 2],
             "p95 update ms", updates.sorted()[updates.count * 95 / 100], "reflections",
             land.reflection.displayed)
+          if land.following == nil {
+            precondition(
+              land.reflection.displayed < 35, "Stationary pond camera refreshing too frequently")
+          }
           precondition(land.reflection.failed == 0 && land.reflection.displayed > 3)
         }
         let data = NSBitmapImageRep(data: view.snapshot().tiffRepresentation!)!.representation(

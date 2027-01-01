@@ -102,7 +102,7 @@ extension Landscape {
     for _ in 0..<115 {
       let x = rand() * 25 - 12.5
       let z = -7 - rand() * 5
-      let y = rand() * 3.6 + 0.9
+      let y = rand() * (x < -2 ? 3.8 : 1.53) + 0.78
       let size = 0.66 + rand() * 0.84
       root.add(x, y * 0.5, z, SCNCylinder(radius: size * 0.122, height: y), "4E4237")
       root.ball(x, y, z, size, size * 0.89, size, "366150")
@@ -115,13 +115,13 @@ extension Landscape {
       }
     }
     for side in [-1.0, 1] {
-      let base = side * 9.92
+      let base = side * 9.58
       for branch in 0..<6 {
         let length = side < 0 ? 4.5 : 2.96
         for j in 0..<17 {
           let f = Double(j) / 16
           let x = base - side * f * (length + 0.28 * sin(Double(branch)))
-          let y = 1.45 + 2.8 * sqrt(f) + Double(branch) * 0.22
+          let y = 2.38 + 2.54 * sqrt(f) + Double(branch) * 0.22
           let z = 3.7 + 0.45 * Double(branch)
           let radius = 0.07 + 0.23 * (1 - f)
           root.ball(x, y, z, radius * 1.4, radius * 1.41, radius, "493627")
