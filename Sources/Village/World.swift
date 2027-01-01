@@ -68,6 +68,7 @@ public struct Project: Codable {
   public var sailings: Int?
   public var passages: [Passage]?
   public var commission: Commission?
+  public var flowerRope: Bool?
   public var design: Design?
   public var deliveries: [Delivery]?
   public var installation: Installation?
@@ -183,8 +184,8 @@ public struct World: Codable {
     let defaults: [Design] = [
       Design(eaves: owner.name == "Kit" ? .lanterns : .carved, roof: .slate, span: .compact),
       Design(eaves: .flowering, roof: .moss, span: .compact),
-      Design(eaves: .carved, roof: .clay, span: .generous),
-      Design(eaves: .lanterns, roof: .clay, span: .generous),
+      Design(eaves: owner.name == "Kit" ? .lanterns : .carved, roof: .clay, span: .generous),
+      Design(eaves: owner.name == "Rose" ? .flowering : .lanterns, roof: .clay, span: .generous),
     ]
     let design = (proposal == title ? proposedDesign : nil) ?? defaults[index]
     let record = commission(title, owner: owner)
@@ -194,7 +195,9 @@ public struct World: Codable {
       Project(
         name: title,
         reason: reason,
-        roof: color, site: site, commission: record, design: design, width: width))
+        roof: color, site: site, commission: record,
+        flowerRope: title == "Reed Boathouse" && design.eaves == .flowering ? true : nil,
+        design: design, width: width))
     if let patron = people.firstIndex(where: { $0.name == record.sponsor }) {
       people[patron].remember(
         "The council chose " + title + " after " + String(record.sessions) + " of my "

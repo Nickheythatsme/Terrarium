@@ -55,6 +55,33 @@ extension World {
       add(plan.day, title, choice)
     }
 
+    if let design = site.design {
+      let slot: Int
+      let title, task: String
+      switch design.eaves {
+      case .carved:
+        slot = 12
+        title = "Fish in the fretwork"
+        task = "fitted the carved brackets beside the shutters"
+      case .lanterns:
+        slot = 13
+        title = "Lights for the landing"
+        task = "hung two lanterns to guide the skiff home"
+      case .flowering:
+        slot = 14
+        title = "A garden above the slip"
+        task = "planted the cuttings in two oak boxes"
+      }
+      if let load = site.deliveries?.first(where: { $0.slot == slot }),
+        let fitted = load.installedAt, let maker = load.installedBy,
+        design.eaves != .flowering || load.material == "rope and cuttings"
+      {
+        let account = maker == load.worker
+          ? "\(maker) brought the \(load.material) and \(task)."
+          : "\(load.worker) brought the \(load.material). \(maker) \(task)."
+        add(1 + Int(fitted / 1200), title, account)
+      }
+    }
     let hull = site.deliveries?.first { $0.slot == site.supplies.count - 1 }
     if let load = hull {
       let wood = load.material == "blue hull planks" ? "blue hull planks" : "timber for the skiff"

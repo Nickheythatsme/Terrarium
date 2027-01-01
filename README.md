@@ -33,13 +33,17 @@ Click a villager for recent memories or a new building to inspect deliveries, us
 
 Drag the scene to pan. Scroll or pinch to zoom between 1× and 5×. Zoom centres on the middle of the window. The farther in you go, the farther you can pan. Press 0 to restore the current framing, including while following a villager. Esc takes you back to the wide pond. Camera adjustments last until you change shots. Run `swift run Terrarium --preview --navigate` to check zoom, reflection alignment, pan and reset.
 
-Press J to watch the latest building site. The camera follows the next project when work begins there. Press J again or Esc to return to the pond.
+Press J to watch the latest building site. The camera follows the next project when work begins there. To keep watching one building, open its inspector with 1–4 and press J. Press I to hide the text. Number keys change buildings while you watch. Press J again or Esc to return to the pond.
 
 Early deliveries wait on site for the preceding joint or course. The worker who unlocks a batch stays to fit its parts in order. Posts rotate around their feet under a rope hoist. Roofers climb a ladder and lay tiles from the eaves up. Press C to follow a roofer for a close view of the climb and the hammer work. Each tap marks a row of shingles settling into place. Saving during a lift preserves the worker, the progress of the lift and the waiting materials.
 
 Run `swift run Terrarium --preview --raising-frame` for the landing under construction. Add `--wide` for the pond view, `--tiles` for the roof or `--all-stages` to check the construction sequence through launch. Choose `--cottage`, `--workshop` or `--lodge` to preview a different building.
 
 Use `swift run Terrarium --preview --raising-frame --tiles --worker` to inspect the roofer at the eaves. Add `--ascending` or `--descending` for a mid-step save and reload. The preview checks the positions of both hands, both boots and the hammer across the reload. The separate `--raising-frame --all-stages` preview samples both climbs every 50 milliseconds, checks the planted soles and hammer contacts, and counts sound cues against the number of shingle rows.
+
+Press J during the last deliveries to watch the builders fit the trim. Timber brings the carved brackets, lamp supports or oak planters. Glass brings the lantern panes. At a flowering landing, the carrier brings cuttings tucked inside the mooring rope. Look for the names of the carrier and installer in the illustrated history with T. The boxes stay in place through winter and flower again in spring. Elowen’s arch keeps a ribbon for each of its last five recipients, even when the vines die back. Rose’s planter carries their colours on painted diamonds.
+
+Use `swift run Terrarium --preview --eaves flowering` to inspect a specific design in a disposable village. Swap `flowering` for `carved` or `lanterns` to compare the same site and keep the footprint fixed. Add `--cuttings` for the flowering landing delivery, `--frost` to wait for winter, `--next-spring` for the following bloom or `--story` for the illustrated book. Try `--eaves carved --workshop --clay --generous` or `--eaves flowering --cottage --moss` to compare other buildings.
 
 Watch the brook side of the cottages as weather rolls in. The shutters close at different times as the rain or snow thickens. For new buildings, the stone delivery lays the foundation, the timber trusses carry the attic vents and the glass delivery brings matching casements. The design brief determines the painted shutters, carvings, lights or flower boxes.
 

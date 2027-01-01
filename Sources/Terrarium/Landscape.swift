@@ -116,15 +116,12 @@ extension Node {
     if includes(15) { box(-0.55, 0.12, 1.12, 0.92, 0.2, 0.4, "A99985") }
     if step == 16 {
       if craft == .flowering || (craft == nil && roof == "647847") { windowGarden(width: w) }
-      box(0.62, 0.6, 1.1, 1, 0.16, 0.25, wood)
-      for i in 0..<8 {
-        ball(
-          0.21 + Double(i) * 0.115, 0.72, 1.1, 0.085, 0.1, 0.08, i % 3 == 0 ? "DC664D" : "718441")
-      }
+      sillGarden(width: w, roof: roof)
     }
   }
 }
 final class Landscape {
+  private var windowBoxes = [Int: Node]()
   private var casements = [Int: [Casement]]()
   let coppiceScene = CoppiceScene()
   let lilies = Lilies()
@@ -157,6 +154,7 @@ final class Landscape {
   var viewMode: ViewMode = .pond {
     didSet {
       navigation.reset()
+      if viewMode != .building { pinnedBuild = nil }
       // At arm’s length the pond-wide occlusion radius darkens whole faces.
       camera.camera?.screenSpaceAmbientOcclusionRadius = viewMode == .bench ? 0.095 : 0.32
       camera.camera?.screenSpaceAmbientOcclusionIntensity = viewMode == .bench ? 0.76 : 1.26
@@ -172,11 +170,17 @@ final class Landscape {
   }
   private var detailView: ViewMode?
   private var trackedBuild: String?
+  var pinnedBuild: Int? { didSet { navigation.reset() } }
+  func buildingIndex(in world: World) -> Int? {
+    if let pinnedBuild, world.projects.indices.contains(pinnedBuild) { return pinnedBuild }
+    return world.projects.indices.last
+  }
   private var atLanding = false
   private var tracked: Int?
   private var focus = SCNVector3Zero
   private var trackedAt = 0.0
   var sites = [Node]()
+  private var eaves = [Int: EaveWork]()
   var stages = [Int]()
   var raising: Raising?
   let mist = ValleyMist()
@@ -284,6 +288,7 @@ final class Landscape {
       stampHouse(home, index: houseIndex, width: w, light: w == 3.1 ? 1.0 : 0.49)
       houseIndex += 1
       home.house(w, c)
+      windowBoxes[-houseIndex] = home.childNode(withName: "Sill planting", recursively: true)
       casements[-houseIndex] = home.childNodes.compactMap { $0 as? Casement }
       home.box(0, -0.21, 0, w, 0.54, 1.95, "787368")
       let lamp = w == 3.1 ? home.add(0.29, 1.54, 2.0) : home.add(0.55, 1, 1.55)
@@ -389,7 +394,6 @@ final class Landscape {
     winterBank.update(world)
     wheat.update(world)
     harvest.update(world)
-    workshop.update(world)
     updateCoppice(world)
     for m in leaves { m.setValue(Float(t), forKey: "breeze") }
     let daylight = max(0, min(1, 0.36 - 0.65 * sin(t * Double.pi / 600)))
@@ -427,6 +431,7 @@ final class Landscape {
     water.setValue(Float(weather.drizzle), forKey: "rainfall")
     let seasonTime = t.truncatingRemainder(dividingBy: 4800)
     let growth = Ground.fade((seasonTime + 48) / 110) * (1 - Ground.fade((seasonTime - 2190) / 635))
+    workshop.update(world, growth: growth)
     roseBlooms.isHidden = growth < 0.08
     roseBlooms.opacity = growth
     bankFlowers.isHidden = growth < 0.04
@@ -491,7 +496,7 @@ final class Landscape {
         if i == world.projects.count - 1 {
           raising = b.installation.map { Raising(site, b, $0) }
         }
-        site.personalize(b)
+        eaves[i] = EaveWork(site, project: b)
         site.upperRoom(b)
         if detail >= 1 { site.box(-1.03, 1.32, 1.06, 0.15, 0.24, 0.16, "FFD487") }
         if detail >= 2 {
@@ -516,17 +521,24 @@ final class Landscape {
           let gables = site.childNodes.filter { $0.name == "Louvered gable" }
           precondition(gables.count == (b.pieces < 9 ? 0 : 2))
         }
+        windowBoxes[i] = site.childNode(withName: "Sill planting", recursively: true)
         casements[i] = site.childNodes.compactMap { $0 as? Casement }
         if preview {
           precondition(casements[i]?.count == (b.isBoathouse || b.pieces < 14 ? 0 : 2))
         }
         stages[i] = signature
       }
+      eaves[i]?.update(b, time: t, growth: growth, daylight: daylight,
+        wind: max(weather.drizzle, weather.snowfall))
       if b.isBoathouse, let boat = sites[i].childNode(withName: "skiff", recursively: false) {
         sites[i].flutter(t, hoist: 1 - (rigger?.wait ?? 0) / 6, maker: rigger?.name)
         boat.floatSkiff(world, site: b.site)
         skiff = boat
       }
+    }
+    for box in windowBoxes.values {
+      box.isHidden = growth < 0.03
+      box.scale.y = max(0.01, growth)
     }
     let precipitation = max(weather.drizzle, weather.snowfall)
     for pair in casements.values {
@@ -657,20 +669,22 @@ final class Landscape {
         reflection.eye.camera?.fieldOfView = upstream ? 32 : 23
         reflection.nextTime = -1
       }
-    } else if watchBuild, let site = world.projects.last {
+    } else if watchBuild, let index = buildingIndex(in: world) {
+      let site = world.projects[index]
       detailView = nil
       if trackedBuild != site.name {
         trackedBuild = site.name
         tracked = nil
         atLanding = false
         foregroundBranches.isHidden = true
-        let level = sites.last!.position.y
+        let level = sites[index].position.y
         let x = site.site.x
         let z = site.site.z
         // Look down past the neighbouring rooftops on the upper terrace.
         let high = site.name == "Honeysuckle Lodge"
-        let side = high ? 0.1 : site.isBoathouse ? 7.1 : (x < 0 ? 0.62 : 2.31)
-        let eye = SCNVector3(x + side, level + (high ? 12.7 : 5.15), z + (high ? 6.4 : 10.9))
+        let upstream = site.name == "Lantern Workshop"
+        let side = high ? 0.1 : site.isBoathouse ? 7.1 : (x < 0 ? 0.62 : 3.1)
+        let eye = SCNVector3(x + side, level + (high ? 12.7 : upstream ? 8.12 : 5.15), z + (high ? 6.4 : 10.9))
         camera.position = eye
         camera.look(at: SCNVector3(x, level + 1.22, z + 0.47))
         reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
@@ -744,8 +758,8 @@ final class Landscape {
       reflection.eye.look(at: SCNVector3(target.x, -0.46 - aimHeight, target.z))
     } else if !crafting {
       // The orchard canopy grows between the bridge and the lower pool.
-      let orchard = watchBuild && world.projects.last?.name == "Orchard Cottage"
-      camera.camera?.zNear = orchard ? 8.4 : viewMode == .brook ? 4.07 : 1
+      let hillside = watchBuild && trackedBuild == "Orchard Cottage"
+      camera.camera?.zNear = hillside ? 8.4 : viewMode == .brook ? 4.07 : 1
     }
     if crafting || watching || roofing || fishingPair {
       let eye = fishingPair ? SCNVector3(target.x + 2.06, target.y + 1.43, target.z + 2.61)

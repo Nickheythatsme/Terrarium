@@ -15,7 +15,7 @@ extension Project {
   public var supplies: [String] {
     if isBoathouse {
       return Array(repeating: "timber", count: 10) + [
-        "shingles", "shingles", "timber", "glass", "rope",
+        "shingles", "shingles", "timber", "glass", flowerRope == true ? "rope and cuttings" : "rope",
         commission?.savedPaint == nil ? "timber" : "blue hull planks",
       ]
     }
@@ -31,7 +31,8 @@ extension Project {
         "Driving piles", "Decking the landing", "Setting posts", "Raising the arcade",
         "Joining beams", "Framing the gables", "Fixing rafters", "Cladding the back",
         "Boarding the sides", "Laying battens", "Shingling west", "Shingling east",
-        "Fitting shutters", "Glazing the loft", "Rigging the mooring", "Launching the skiff",
+        "Fitting shutters", "Glazing the loft", flowerRope == true ? "Rigging the mooring and planting cuttings" : "Rigging the mooring",
+        "Launching the skiff",
       ]
       : [
         "Laying foundations", "Raising posts", "Raising posts", "Raising posts", "Joining beams",
@@ -195,6 +196,7 @@ extension World {
   public static let depot = [
     "timber": timber, "blue hull planks": timber, "stone": Point(-5, 0), "glass": Point(-1, -1),
     "lanterns": Point(8.77, -2.92), "tea set": Point(-1, -1), "rope": Point(-4, 1),
+    "rope and cuttings": Point(-4, 1),
     "shingles": Point(-7, 0), "plaster": Point(-5, 0), "flowers": Point(3, -0.1),
   ]
   public func interest(_ title: String) -> String {

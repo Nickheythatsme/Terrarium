@@ -487,7 +487,12 @@ final class App: NSObject, NSApplicationDelegate {
       case "j":
         if !world.projects.isEmpty {
           land.following = nil
-          land.watchBuild.toggle()
+          if land.watchBuild {
+            land.watchBuild = false
+          } else {
+            land.watchBuild = true
+            if panel != nil { land.pinnedBuild = selectedSite }
+          }
         }
       case "l":
         if world.projects.contains(where: { $0.isBoathouse }) {
@@ -512,6 +517,7 @@ final class App: NSObject, NSApplicationDelegate {
         if let number = Int(key), world.projects.count >= number {
           selectedPerson = nil
           selectedSite = number - 1
+          if land.watchBuild { land.pinnedBuild = selectedSite }
           if panel == nil { togglePanel() }
           updatePanel()
         }
@@ -588,6 +594,18 @@ final class App: NSObject, NSApplicationDelegate {
       if voyage || pennants {
         world.give("blue pigment")
       }
+      let trim = CommandLine.arguments.firstIndex(of: "--eaves").flatMap { flag in
+        flag + 1 < CommandLine.arguments.count ? Design.Eaves(rawValue: CommandLine.arguments[flag + 1]) : nil
+      }
+      if let trim {
+        let args = Set(CommandLine.arguments)
+        world.proposal = args.contains("--cottage") ? "Orchard Cottage"
+          : args.contains("--workshop") ? "Lantern Workshop"
+          : args.contains("--lodge") ? "Honeysuckle Lodge" : "Reed Boathouse"
+        world.proposedDesign = Design(eaves: trim,
+          roof: args.contains("--clay") ? .clay : args.contains("--moss") ? .moss : .slate,
+          span: args.contains("--generous") ? .generous : .compact)
+      }
       let boat = !voyage && CommandLine.arguments.contains("--landing")
       if CommandLine.arguments.contains("--landing-pan") {
         // Exercise the same draw path as an active session, including pause
@@ -642,7 +660,77 @@ final class App: NSObject, NSApplicationDelegate {
       {
         ticks = seconds * 10
       }
-      if bench {
+      if let trim {
+        var checked = Set<Int>()
+        let carrying = CommandLine.arguments.contains("--cuttings")
+        for _ in 0..<16000 {
+          world.tick(0.1)
+          guard let site = world.projects.first else { continue }
+          if carrying, let i = world.people.firstIndex(where: {
+            $0.load == "rope and cuttings" && $0.carrying && abs($0.position.x - Bridge.centre) < 0.05
+          }) {
+            land.following = i
+            land.draw(world)
+            precondition(land.rigs[i].load.childNode(withName: "Rooted cuttings", recursively: true) != nil)
+            break
+          }
+          guard site.pieces >= 11 && checked.insert(site.pieces).inserted else { continue }
+          land.draw(world)
+          let fitted = site.pieces + (site.installation == nil ? 0 : 1)
+          let detail = land.sites[0].childNode(withName: trim.rawValue, recursively: false)
+          precondition((detail != nil) == (fitted >= 13))
+          if let detail {
+            let lamps = detail.childNodes.filter { $0.name == "Eave lantern" }
+            let flowers = detail.childNode(withName: "Eave blossoms", recursively: true)
+            precondition(lamps.count == (trim == .lanterns && fitted >= 14 ? 2 : 0))
+            precondition((flowers != nil) == (trim == .flowering && fitted >= (site.isBoathouse ? 15 : 16)))
+          }
+          if site.completed != nil { break }
+        }
+        if carrying { precondition(land.following != nil) }
+        else {
+          precondition(checked == Set(11...16))
+          let spring = CommandLine.arguments.contains("--next-spring")
+          if CommandLine.arguments.contains("--frost") || spring {
+            while world.time < 3900 { world.tick(0.2) }
+            land.draw(world)
+            let building = land.sites[0]
+            if trim == .flowering {
+              precondition(building.childNode(withName: "Eave blossoms", recursively: true)?.isHidden == true)
+              precondition(building.childNode(withName: "Eave foliage", recursively: true)?.isHidden == true)
+            }
+            if !world.projects[0].isBoathouse {
+              precondition(building.childNode(withName: "Sill planting", recursively: true)?.isHidden == true)
+            }
+          }
+          if spring {
+            while world.time < 5070 { world.tick(0.2) }
+            land.draw(world)
+            if trim == .flowering {
+              precondition(land.sites[0].childNode(withName: "Eave blossoms", recursively: true)?.isHidden == false)
+            }
+          }
+          if !CommandLine.arguments.contains("--wide") {
+            if world.projects[0].isBoathouse {
+              view.key?("l")
+            } else {
+              view.key?("1")
+              view.key?("j")
+              view.key?("i")
+              precondition(land.watchBuild && land.pinnedBuild == 0 && panel == nil)
+              if world.projects.count > 1 {
+                view.key?("2")
+                land.draw(world)
+                precondition(land.buildingIndex(in: world) == 1)
+                view.key?("1")
+                view.key?("i")
+                precondition(land.buildingIndex(in: world) == 0 && panel == nil)
+              }
+            }
+          }
+        }
+        print("Trim", trim.rawValue, checked.sorted(), world.time)
+      } else if bench {
         let alone = CommandLine.arguments.contains("--alone")
         let talking = CommandLine.arguments.contains("--bench-talk")
         let time = CommandLine.arguments.contains("--sitting") ? 1.22 : talking ? 8.2 : 11.3
@@ -1431,7 +1519,7 @@ final class App: NSObject, NSApplicationDelegate {
       case .brook: focus = Point(Ground.channel(-4.64), -4.64)
       case .bench: focus = World.benchPoint
       case .lilies: focus = LilyBed.beds[0].centre
-      case .building: focus = world.projects.last?.site
+      case .building: focus = land.buildingIndex(in: world).map { world.projects[$0].site }
       case .landing: focus = Point(8, 1)
       }
       sounds?.update(world, focus: focus, following: land.following, speed: speed,

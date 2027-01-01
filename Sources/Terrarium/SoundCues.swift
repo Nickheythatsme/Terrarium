@@ -66,7 +66,7 @@ struct SoundTracker {
     {
       switch delivery.material {
       case "stone", "shingles", "glass": play(.stone, site.site, 0.42)
-      case "flowers", "rope": play(.rustle, site.site, 0.32)
+      case "flowers", "rope", "rope and cuttings": play(.rustle, site.site, 0.32)
       default: play(.wood, site.site, 0.52)
       }
     }

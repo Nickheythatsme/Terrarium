@@ -13,7 +13,6 @@ func landingPrint(_ site: Project) -> NSImage {
   let roof = site.roof == "386B89" ? blue : color(site.roof).blended(withFraction: 0.39, of: straw)!
   let strake = site.commission?.savedPaint == nil ? roof : blue
   let fish = site.commission?.sign != nil
-  let lanterns = site.design?.eaves == .lanterns
   return NSImage(size: NSSize(width: 326, height: 92), flipped: true) { _ in
     typealias XY = (CGFloat, CGFloat)
     func pen(_ ink: NSColor, _ width: CGFloat, _ points: XY...) {
@@ -126,7 +125,22 @@ func landingPrint(_ site: Project) -> NSImage {
       for x: CGFloat in [171, 216] {
         pen(roof, 8, (x, 39), (x, 57))
         for y: CGFloat in [40, 56] { pen(oak, 1.2, (x-4, y), (x+4, y)) }
-        if lanterns { dot(straw, x, 39, 2.35) }
+        let sign: CGFloat = x < 194 ? 1 : -1
+        switch site.design?.eaves {
+        case .lanterns where stage >= 14:
+          pen(oak, 1, (x, 34), (x, 38))
+          dot(straw, x, 40, 2.35)
+          shine(x, 65, straw)
+        case .flowering where stage >= 15:
+          pen(oak, 2, (x-5, 40), (x+5, 40))
+          for i in 0..<8 {
+            let t = CGFloat(i)
+            dot(i % 2 == 0 ? straw : color("E89A7A"), x + sign * (4 - t*1.5), 37 + max(0, t-4)*3, 1.5)
+          }
+        case .carved:
+          pen(straw, 1.4, (x, 47), (x + 2*sign, 41), (x + 10*sign, 37), (x, 37))
+        default: break
+        }
       }
       if fish {
         pen(oak, 5, (186, 34), (202, 34))

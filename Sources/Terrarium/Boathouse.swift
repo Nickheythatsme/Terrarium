@@ -35,6 +35,21 @@ extension Node {
           s * 0.114, -0.031, 0.05, SCNCone(topRadius: 0.039, bottomRadius: 0.025, height: 0.067),
           "F4E7D0")
       }
+    case "rope and cuttings":
+      cargo("rope")
+      let shoots = add(0, 0.04, 0)
+      shoots.name = "Rooted cuttings"
+      for i in 0..<5 {
+        let stem = shoots.add(0, 0, 0)
+        stem.eulerAngles.y = Double(i) * 2.4
+        stem.eulerAngles.z = 0.24 + 0.058 * Double(i)
+        stem.box(0, 0.102, 0, 0.012, 0.22, 0.012, "687439")
+        for side in [-1.0, 1] {
+          stem.ball(0.035 * side, 0.167, 0, 0.055, 0.025, 0.033, "83954B")
+            .eulerAngles.z = 0.55 * side
+        }
+        stem.ball(0, 0.212, 0, 0.026, 0.033, 0.026, "F69A86")
+      }
     case "rope":
       for j in 0...2 {
         add(0, Double(j) * 0.046, 0, SCNTorus(ringRadius: 0.15, pipeRadius: 0.032), "D7B480")
@@ -198,42 +213,5 @@ extension Node {
       }
     }
     if includes(16) { launchSkiff(project) }
-  }
-}
-
-extension Node {
-  func personalize(_ project: Project) {
-    guard let design = project.design, project.pieces >= 13 else { return }
-    let half = project.width / 2
-    let trim = add(0, 1.64, 1.26)
-    trim.name = design.eaves.rawValue
-    switch design.eaves {
-    case .carved:
-      for sign in [-1.0, 1] {
-        let base = trim.add(sign * (half - 0.08), 0, 0)
-        base.box(0, -0.24, 0, 0.084, 0.67, 0.08, "8E5732")
-        for i in 0...4 {
-          let f = Double(i) / 4
-          base.ball(-sign * f * 0.4, -0.44 * (1 - f) * (1 - f), 0, 0.078, 0.088, 0.05, "C88E52")
-        }
-        base.box(-sign * 0.16, -0.14, 0, 0.14, 0.14, 0.082, "D7AB62").eulerAngles.z = Double.pi / 4
-      }
-    case .flowering:
-      for i in 0...35 {
-        let x = (Double(i) / 35 * 2 - 1) * half
-        let y = 0.08 * sin(x * 5)
-        trim.ball(x, y, 0, 0.113, 0.10, 0.11, "597643")
-        if i % 3 == 0 {
-          trim.ball(x, y - 0.066, 0.08, 0.067, 0.075, 0.07, i % 2 == 0 ? "FFBCB0" : "CA6281")
-        }
-      }
-    case .lanterns:
-      for sign in [-1.0, 1] {
-        let x = sign * (half - 0.25)
-        trim.box(x, 0, 0, 0.037, 0.3, 0.04, "4C3527")
-        trim.ball(x, -0.19, 0, 0.095, 0.153, 0.095, "FFD487")
-        for h in [-0.34, -0.05] { trim.box(x, h, 0, 0.16, 0.04, 0.16, "694037") }
-      }
-    }
   }
 }

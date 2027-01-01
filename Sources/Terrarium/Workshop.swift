@@ -6,12 +6,14 @@ import Village
 final class Workshop {
   let node = Node()
   private var last = [String: Int]()
-  func update(_ world: World) {
+  private var gardens = [String: Node]()
+  func update(_ world: World, growth: Double) {
     for person in world.people {
       guard let life = person.life else { continue }
       let key = life.made.count * 50000 + (life.made.last?.day ?? 0) * 3 + (life.stage == 3 ? 1 : 0)
       if last[person.name] == key { continue }
       last[person.name] = key
+      gardens[person.name] = nil
       node.childNode(withName: person.name, recursively: false)?.removeFromParentNode()
       guard let work = life.made.last ?? (life.stage == 3 ? life.promise : nil) else { continue }
       let location = world.craftPoint(person)
@@ -48,23 +50,8 @@ final class Workshop {
           scene.box(-0.31 + Double(i) * 0.15, 0.45, 0.253, 0.09, 0.22, 0.023, c)
         }
       case "flowering arch":
-        for x in [-0.55, 0.55] {
-          scene.box(x, 0.62, 0, 0.064, 1.32, 0.073, timber)
-          for k in 0..<9 {
-            scene.ball(
-              x + 0.043 * sin(Double(k) * 2), 0.19 + 0.136 * Double(k), 0.05, 0.083, 0.11, 0.069,
-              "57753B")
-          }
-        }
-        for k in 0...18 {
-          let angle = Double(k) * .pi / 18
-          let x = 0.55 * cos(angle)
-          let y = 1.25 + 0.48 * sin(angle)
-          scene.ball(x, y, 0, 0.108, 0.095, 0.127, "6E8A43")
-          let blossom = scene.ball(
-            x, y, 0.124, 0.075, 0.076, 0.071, k % 3 == 0 ? "FFDBB6" : colours[k % colours.count])
-          blossom.geometry?.firstMaterial?.emission.contents = color("622F31")
-        }
+        scene.arbour(colours: colours)
+        gardens[person.name] = scene.childNode(withName: "Arbour growth", recursively: true)
       case "harbour beacon":
         scene.box(0, 0.76, 0, 0.127, 1.65, 0.127, oak)
         scene.add(0, 1.78, 0, SCNCylinder(radius: 0.135, height: 0.341), "FFD487")
@@ -80,14 +67,19 @@ final class Workshop {
       default:
         scene.box(0, 0.18, 0, 0.83, 0.36, 0.42, timber)
         for y in [0.056, 0.29] { scene.box(0, y, 0, 0.86, 0.053, 0.46, oak) }
-        for k in 0..<17 {
-          let x = Double(k) * 0.047 - 0.38
-          let y = 0.51 + 0.108 * sin(Double(k) * 2.7)
-          scene.ball(x, 0.39, 0, 0.091, 0.149, 0.122, "436338")
-          scene.ball(
-            x, y, 0.12, 0.074, 0.089, 0.073, k % 3 == 0 ? "FFD690" : colours[k % colours.count])
+        for (i, hue) in colours.enumerated() {
+          let badge = scene.box(-0.3 + 0.15 * Double(i), 0.17, 0.214, 0.093, 0.093, 0.024, hue)
+          badge.eulerAngles.z = .pi / 4
         }
+        let plants = scene.add(0, 0.35, 0)
+        plants.scale = SCNVector3(0.89, 1.55, 1.35)
+        plants.plantFlowers(seed: work.day, colour: work.color)
+        gardens[person.name] = plants
       }
+    }
+    for plants in gardens.values {
+      plants.isHidden = growth < 0.04
+      plants.opacity = growth
     }
   }
 }
