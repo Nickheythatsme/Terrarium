@@ -87,3 +87,9 @@ The pond-level dusk comparison still shows a gap in the planting along the lower
 Compare `--fishing --waiting --wide` against the dusk painting at window size. Keep the mill chimney visible under the alder, a narrow blue gap between the two fir ridges, and the bakery flue clear of the slate roof. Check the rock shoulder at `--voyage --wide` and in snow at `--seconds 3750`. Near pads should peek out between clumps of sedge. Leave enough clear water to follow the oars. The right foreground shoots should stay below the far lily flowers.
 
 Press 6 to inspect the counter. Preserve the shadow under each crust, the thin scored cuts, the stamped jar and the lit recess behind the bread. In `--bakery --counter`, compare steam above warm bread with still air above opening stock. In `--bakery --trace-loaf` check that the inspector sits opposite the clicked loaf. From pond level the awning and warm stone should still separate the shop from adjacent houses.
+
+### The round light above the slip
+
+Compare the same pane in the hands of a carrier, on the bridle, above the carved sign and beneath the new gallery beam. Use `--loft-glass --seed 1` with `--carrier`, `--fitting`, `--glass-card` and `--gallery`. Look for Pearl’s pale flecks in both the timber carving and the mottled turquoise glass. Preserve the lead lines and the warm brass lip around the oak. Keep the pane legible from the landing, with subtler occlusion when G brings the lens close. The frame must clear the upper room railing and flower box.
+
+The wide dusk comparison still shows a taller, denser near canopy and a harder edge between the shore rocks and planting than the concept. Keep the opening pond free of unearned buildings and let real deliveries bring the new colour into view.

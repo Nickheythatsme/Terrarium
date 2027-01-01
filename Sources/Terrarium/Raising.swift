@@ -11,6 +11,7 @@ final class Raising {
   private var parts: [(Node, SCNVector3)] = []
   private var courses: [Node] = []
   private var slings: [Node] = []
+  private var pane: Node?
   private var purchase: Node?
   private var haul: Node?
   private var roof: RoofWork?
@@ -40,6 +41,22 @@ final class Raising {
     courses.reverse()
     if preview { precondition(!parts.isEmpty && job.slot == project.pieces) }
     if lifting { rig(project.width) }
+    if let window = batch.childNode(withName: "Loft glazing", recursively: false) {
+      pane = window
+      // Hang a small pulley from the ridge pole. The bridle catches
+      // the oak frame at two points without loading the glass.
+      block = SCNVector3(0, 2.54, 1.62)
+      batch.box(0, 2.63, 1.39, 0.076, 0.081, 0.64, "9C6234")
+      batch.ball(block.x, block.y, block.z, 0.051, 0.084, 0.049, "825030")
+      func cord() -> Node {
+        let strand = SCNCylinder(radius: 0.009, height: 1)
+        strand.radialSegmentCount = 6
+        return batch.add(0, 0, 0, strand, "DCC08B")
+      }
+      purchase = cord()
+      haul = cord()
+      slings = [cord(), cord()]
+    }
     if !courses.isEmpty {
       if preview { precondition(courses.count == Shingling.count(project)) }
       let walk = project.width * 0.41 * (stage == 11 ? -1.0 : 1.0)
@@ -122,6 +139,12 @@ final class Raising {
         let seat = cap ? ease(0.86, 0.14) : ease(0, 0.21)
         node.isHidden = cap && seat == 0
         node.position.y = goal.y + 0.25 * (1 - seat)
+      } else if landing && node.name == "Loft glazing" {
+        let lift = ease(0.07, 0.63)
+        let seat = ease(0.65, 0.29)
+        node.position.y = 0.69 + (goal.y - 0.69) * lift
+        node.position.z = goal.z + 0.47 * (1 - seat)
+        node.eulerAngles.x = -0.14 * (1 - lift)
       } else if landing && stage == 16 {
         node.position.y = goal.y + 0.32 * (1 - f)
         node.position.z = goal.z - 0.57 * (1 - f)
@@ -178,6 +201,11 @@ final class Raising {
       }
     }
     for (i, rope) in slings.enumerated() {
+      if let pane {
+        let pin = SCNVector3(i == 0 ? -0.151 : 0.151, 0.156, 0.02)
+        lengthwise(rope, block, pane.convertPosition(pin, to: batch))
+        continue
+      }
       let member = parts[i == 0 ? 0 : parts.count - 1].0
       let end = member.convertPosition(SCNVector3(0, posts ? 0.71 : 0, 0), to: batch)
       lengthwise(rope, block, end)

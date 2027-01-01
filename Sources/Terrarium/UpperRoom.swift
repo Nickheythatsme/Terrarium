@@ -47,6 +47,15 @@ extension Node {
       frame.box(x, 1.034, 0, 0.115, 0.126, 1.25, dark)
       frame.box(x, 0.29, 0, 0.07, 0.061, 0.93, pine)
     }
+    if let plan = site.loftGlass {
+      // Rehang the original oak ring from the new header, clear of the rail.
+      let pane = frame.add(0, 0.754, 0.502)
+      pane.name = "Loft glazing"
+      pane.loftGlass(plan, radius: 0.217)
+      for x in [-0.14, 0.14] {
+        frame.box(x, 0.993, 0.502, 0.028, 0.17, 0.026, "B88047")
+      }
+    }
     frame.box(0, 1.062, 0.419, job.width, 0.098, 0.11, oak)
     frame.box(-0.19, 0.32, 0.49, job.width - 0.38, 0.064, 0.088, pine)
     for j in 0...6 {

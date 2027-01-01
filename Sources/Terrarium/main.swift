@@ -159,6 +159,7 @@ final class App: NSObject, NSApplicationDelegate {
   var thinking = false
   var nextThought = 0.0
   var consideredInvitation: Double?
+  var consideredGlass: GlassRequest?
   var turn = 0
   var modelStatus = "Routine decisions"
   var panel: NSTextView?
@@ -172,9 +173,10 @@ final class App: NSObject, NSApplicationDelegate {
   }
   var selectedPennant: String?
   var selectedBench = false
+  var selectedGlass = false
   var selectedSkiff = false
   var selectedSite: Int? {
-    didSet { selectedPennant = nil; selectedBench = false; selectedSkiff = false }
+    didSet { selectedGlass = false; selectedPennant = nil; selectedBench = false; selectedSkiff = false }
   }
   var selectedPerson: Int?
   func inspect(_ point: NSPoint) {
@@ -228,6 +230,11 @@ final class App: NSObject, NSApplicationDelegate {
         }
         if current === land.harvest.node {
           selectedSite = world.projects.firstIndex { $0.name == "Orchard Cottage" }
+          break
+        }
+        if current.name == "Loft glazing", let index = world.projects.firstIndex(where: { $0.glassStory != nil }) {
+          selectedSite = index
+          selectedGlass = true
           break
         }
         if current.name == "skiff", let index = world.projects.firstIndex(where: { $0.isBoathouse && $0.completed != nil }) {
@@ -356,6 +363,23 @@ final class App: NSObject, NSApplicationDelegate {
     }
     if let index = selectedSite {
       let site = world.projects[index]
+      if selectedGlass, let pane = site.loftGlass, let story = site.glassStory {
+        var lines = ["REED BOATHOUSE\n\(pane.artist)’s window", story]
+        if let job = site.addition, job.loads.count >= 3 {
+          let timber = job.loads[2]
+          lines.append("Day \(timber.day) · \(timber.worker) brought the timber for the \(job.room.rawValue) frame. The friends’ glass now hangs from its front beam.")
+        }
+        if let fish = pane.fish, let sign = site.commission?.sign, sign.name == fish {
+          lines.append(sign.encounter.note)
+        }
+        if let plan = site.commission, let paint = plan.savedPaint ?? plan.parcel {
+          let use = plan.savedPaint == nil ? "roof" : "skiff"
+          lines.append("Your \(paint.label) was set aside for the \(use). The two glass colours came from the friends’ coats.")
+        }
+        lines.append("G  Window view    T  Landing book    I  Close")
+        panel.displayRecord(lines.joined(separator: "\n\n"))
+        return
+      }
       if selectedSkiff {
         var lines = ["REED BOATHOUSE\nThe skiff", world.crossing?.description ?? "Tied up at the slip"]
         if let mark = site.bowMark {
@@ -623,7 +647,7 @@ final class App: NSObject, NSApplicationDelegate {
         if land.doorstep {
           land.doorstep = false
         } else if let i = (panel == nil ? land.buildingIndex(in: world) : selectedSite),
-          world.projects.indices.contains(i), !world.projects[i].isBoathouse
+          world.projects.indices.contains(i), !world.projects[i].isBoathouse || world.projects[i].loftGlass != nil
         {
           land.following = nil
           land.watchBuild = true
@@ -1499,6 +1523,9 @@ final class App: NSObject, NSApplicationDelegate {
         }
         precondition(found, "No matching rose visit")
       }
+      let glazing = CommandLine.arguments.contains("--loft-glass")
+      let glassCard = glazing && CommandLine.arguments.contains("--glass-card")
+      if glazing { previewLoft() }
       let lintel = CommandLine.arguments.contains("--lintel")
       if lintel { view.key?("l") }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
@@ -1859,7 +1886,8 @@ final class App: NSObject, NSApplicationDelegate {
           precondition(selectedLoaf?.slot == slot && panel?.string.contains(selectedLoaf!.bread.label) == true)
           print("Traced loaf", selectedLoaf!.bread.label)
         }
-        let overlay: NSView? = (showSkiff || traceLoaf) ? scroll : (subtitle.isHidden ? nil : subtitle)
+        if glassCard { inspectLoft() }
+        let overlay: NSView? = (showSkiff || traceLoaf || glassCard) ? scroll : (subtitle.isHidden ? nil : subtitle)
         if let book = reading ? (chronicle as NSView?) : overlay {
           book.layoutSubtreeIfNeeded()
           let rep = book.bitmapImageRepForCachingDisplay(in: book.bounds)!
@@ -2157,6 +2185,24 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
   Task {
     var w = World(seed: 12)
     do {
+      var landing = World(seed: 1)
+      landing.give("blue pigment")
+      for _ in 0..<48000 {
+        landing.tick(0.1)
+        if landing.glassRequest != nil { break }
+      }
+      guard let request = landing.glassRequest,
+        let artist = landing.people.first(where: { $0.name == request.artist }),
+        let pattern = try await designGlass(request, artist: artist),
+        landing.chooseGlass(request, pattern: pattern, fromModel: true)
+      else { exit(16) }
+      for _ in 0..<18000 {
+        landing.tick(0.1)
+        if landing.projects.last?.glassStory != nil { break }
+      }
+      guard let story = landing.projects.last?.glassStory, landing.projects.last?.loftGlass?.fromModel == true,
+        landing.landingStory.contains(where: { $0.text == story }) else { exit(17) }
+      print("On-device glazing", pattern, story)
       for p in [nil, w.people.first] {
         guard let result = try await deliberate(w, person: p) else { exit(2) }
         print(result)

@@ -82,6 +82,11 @@ extension World {
         add(1 + Int(fitted / 1200), title, account)
       }
     }
+    if let glass = site.glassStory,
+      let fitted = site.deliveries?.first(where: { $0.slot == 13 })?.installedAt
+    {
+      add(1 + Int(fitted / 1200), "Two colours in the loft", glass)
+    }
     let hull = site.deliveries?.first { $0.slot == site.supplies.count - 1 }
     if let load = hull {
       let wood = load.material == "blue hull planks" ? "blue hull planks" : "timber for the skiff"

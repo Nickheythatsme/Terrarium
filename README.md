@@ -43,7 +43,17 @@ Click, drag, zoom, open a book or use a camera shortcut to take control. Z again
 
 Press J to watch the latest building site. The camera follows the next project when work begins there. To keep watching one building, open its inspector with 1–4 and press J. Press I to hide the text. Number keys change buildings while you watch. Press J again or Esc to return to the pond.
 
-Select a cottage, workshop or lodge with 1–4 and press G for a close look at the front door. Press I to hide the inspector. You can still pan and zoom. G returns to the building overview and Esc returns to the pond. The boathouse has its own landing view on L.
+Select a cottage, workshop or lodge with 1–4 and press G for a close look at the front door. Press I to hide the inspector. You can still pan and zoom. G returns to the building overview and Esc returns to the pond. Press L for the whole landing. Once a friend designs glass for the boathouse, select its building number and press G to watch the lift or look closely at the finished pane.
+
+### Two colours in the loft
+
+When two fishing friends back Reed Boathouse, the sponsor’s companion designs the window above the slip. The on-device model can choose a star or a sun. A trout is possible only if the sponsor remembers a real encounter at the pier. The glass carries that individual fish’s markings. Without a timely model choice, the friend settles on a design when the beams go up. Kit likes a guiding star. Alden favours a remembered trout after several shared moments and a sun otherwise. Without a fishing companion the original plain window remains.
+
+Follow the carrier across the bridge with C. Watch for the wood crate, the pulley at the ridge and the moment the pane slips into place. Click the finished window to read who designed it, who brought it and who fitted it. T opens the landing book. The two coat colours stay with the pane when builders hang it from the front beam of a later sail loft or lantern lookout. Older completed buildings keep their existing windows.
+
+Try `swift run Terrarium --preview --loft-glass --seed 1 --glass-card` for Pearl. Replace `--glass-card` with `--carrier` or `--fitting` for the journey and lift. Add `--gallery` to the original command to see the same glass after the expansion. Seeds 5 and 28 show the sun and star. Each preview gives blue pigment and leaves the building decision to the village.
+
+### Doors and windows
 
 New house plans record the sponsor’s coat colour and, when a friend joined the commission, an accent from that friend’s coat. The council can choose a round, stable or panelled door. Without a model decision the sponsor’s tastes guide the choice. Carved trim brings diamond panes, other generous plans get a projecting bay, and smaller plans get a fanlight. Timber arrives before the glass. The building history records the wood source and who brought the panes. Older projects retain their original fronts.
 

@@ -120,12 +120,45 @@ func deliberate(_ village: World, person: Person?) async throws -> Choice? {
   }
   return Choice(resident: person?.name, action: action, design: design)
 }
+@available(macOS 26.0, *)
+func designGlass(_ request: GlassRequest, artist: Person) async throws -> LoftGlass.Pattern? {
+  guard artist.name == request.artist, SystemLanguageModel.default.availability == .available
+  else { return nil }
+  let schema = try GenerationSchema(root: .init(name: "Glazing", properties: [
+    .init(name: "motif", schema: .init(name: "Motif", anyOf: request.options.map(\.rawValue)))
+  ]), dependencies: [])
+  let prompt = """
+    You are \(artist.name). You work at \(artist.job) and prefer \(artist.taste).
+    \(artist.selfPortrait)
+    \(request.context)
+    Your recent memories: \(artist.memories.suffix(3)).
+    Choose one motif for your friend.
+    """
+  let response = try await LanguageModelSession().respond(to: prompt, schema: schema).content
+  return LoftGlass.Pattern(rawValue: try response.value(String.self, forProperty: "motif"))
+}
+
 extension App {
   func consider() {
     guard #available(macOS 26.0, *), !thinking else { return }
     let pending =
       world.crossing?.invited != nil && world.crossing?.accepted == nil
       && world.crossing?.askedAt != consideredInvitation
+    if !pending, let request = world.glassRequest, request != consideredGlass,
+      let artist = world.people.first(where: { $0.name == request.artist }) {
+      consideredGlass = request
+      thinking = true
+      Task { @MainActor [self] in
+        defer { thinking = false }
+        do {
+          if let motif = try await designGlass(request, artist: artist),
+            world.chooseGlass(request, pattern: motif, fromModel: true) {
+            modelStatus = "On-device model"
+          }
+        } catch { NSLog("%@", error.localizedDescription) }
+      }
+      return
+    }
     guard world.time >= nextThought || pending else { return }
     let council =
       !world.lightAgenda.isEmpty || !world.harvestAgenda.isEmpty

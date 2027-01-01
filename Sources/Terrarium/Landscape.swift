@@ -196,11 +196,19 @@ final class Landscape {
   private var detailView: ViewMode?
   var doorstep = false {
     didSet {
-      if oldValue != doorstep { navigation.reset() }
+      if oldValue != doorstep {
+        navigation.reset()
+        if viewMode == .building {
+          camera.camera?.screenSpaceAmbientOcclusionRadius = doorstep ? 0.087 : 0.32
+          camera.camera?.screenSpaceAmbientOcclusionIntensity = doorstep ? 0.73 : 1.26
+        }
+      }
     }
   }
   private var trackedDoorstep = false
   private var framedRose = false
+  private var framedGallery = false
+  private var framedLift = false
   private var trackedBuild: String?
   var pinnedBuild: Int? { didSet { navigation.reset() } }
   func buildingIndex(in world: World) -> Int? {
@@ -574,7 +582,7 @@ final class Landscape {
           let stacked = site.add(-0.79, 0.29 + Double(k) * 0.26, 1.28)
           stacked.name = "Waiting for stage " + String(d.slot + 1)
           stacked.eulerAngles.y = 1.51
-          stacked.cargo(d.material)
+          stacked.cargo(d.material, pane: b.loftGlass)
         }
         if i == world.projects.count - 1 {
           raising = b.installation.map { Raising(site, b, $0) }
@@ -897,7 +905,11 @@ final class Landscape {
     } else if watchBuild, let index = buildingIndex(in: world) {
       let site = world.projects[index]
       detailView = nil
-      if trackedBuild != site.name || trackedDoorstep != doorstep || framedRose != (site.rose != nil) {
+      let gallery = site.isBoathouse && (site.addition?.loads.count ?? 0) >= 3
+      let hoist = site.loftGlass != nil && site.pieces < 14
+      if trackedBuild != site.name || framedLift != hoist || framedGallery != gallery || trackedDoorstep != doorstep || framedRose != (site.rose != nil) {
+        framedLift = hoist
+        framedGallery = gallery
         framedRose = site.rose != nil
         trackedDoorstep = doorstep
         trackedBuild = site.name
@@ -907,7 +919,16 @@ final class Landscape {
         let level = sites[index].position.y
         let x = site.site.x
         let z = site.site.z
-        if doorstep && !site.isBoathouse {
+        if doorstep && site.isBoathouse {
+          let aim = SCNVector3(x, gallery ? 2.57 : hoist ? 1.43 : 2.08, z + (gallery ? 2.13 : 1.13))
+          let eye = SCNVector3(x + (hoist ? 1.58 : 0.31), aim.y + 0.21, aim.z + (hoist ? 4.68 : 2.58))
+          camera.position = eye
+          camera.look(at: aim)
+          reflection.eye.position = SCNVector3(eye.x, -0.46 - eye.y, eye.z)
+          reflection.eye.look(at: SCNVector3(aim.x, -0.46 - aim.y, aim.z))
+          camera.camera?.fieldOfView = hoist ? 34 : 26
+          reflection.eye.camera?.fieldOfView = hoist ? 34 : 26
+        } else if doorstep {
           let building = sites[index]
           let lodge = site.name == "Honeysuckle Lodge"
           let eye = building.convertPosition(SCNVector3(lodge ? 0 : 0.32, lodge ? 0.95 : 1.38, 5.8), to: nil)
@@ -997,7 +1018,11 @@ final class Landscape {
       // Keep the mill gable at the edge of the shot when looking past
       // the wood rack. Beyond the yard, line up square to the speakers.
       let byRack = Ground.fade(1 - abs(target.x + 8) / 1.15)
-      let angle: CGFloat = 0.67 * pierTurn + pairAngle * pairWeight * (1 - 0.36 * byRack)
+      var angle: CGFloat = 0.67 * pierTurn + pairAngle * pairWeight * (1 - 0.36 * byRack)
+      if let i = following, world.people[i].slot == 13, world.people[i].carrying,
+        world.projects.last?.loftGlass != nil {
+        angle += 0.46 * Ground.fade((1.88 - abs(target.x - Bridge.centre)) / 1.36)
+      }
       let pitch: CGFloat = atan2(6.79, 24.0) + 0.235 * yard * (1 - pairWeight) + 0.08 * pierTurn
       let longLens = hypot(6.79, 24.0)
       // Dolly closer during the conversation. Preserve the framing as the
@@ -1066,7 +1091,7 @@ final class Landscape {
         case .nest: distance = 2.7
         case .mill: distance = 6.4
         case .skiff, .mallards: distance = 3
-        default: distance = doorstep && trackedBuild != "Reed Boathouse" ? 4.7 : 10
+        default: distance = doorstep ? (trackedBuild == "Reed Boathouse" ? (framedLift ? 4.9 : 2.6) : 4.7) : 10
         }
       }
       let height = 2 * halfHeight * distance

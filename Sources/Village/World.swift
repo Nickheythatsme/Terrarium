@@ -46,6 +46,7 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var loftGlass: LoftGlass?
   public var mallards: MallardEncounter?
   public var rose: HouseRose?
   public var plates: [SupperPlate]?
@@ -231,7 +232,15 @@ public struct World: Codable {
     if projects.last?.installation != nil {
       let j = projects.count - 1
       let today = day
+      let before = projects[j].pieces
       projects[j].installThrough(time, day: today)
+      if projects[j].isBoathouse {
+        if before < 5 && projects[j].pieces >= 5 { settleGlass() }
+        if before < 14 && projects[j].pieces >= 14,
+          let pane = projects[j].loftGlass, let story = projects[j].glassStory {
+          record("Building", "The loft catches the light", story, [pane.artist, pane.sponsor])
+        }
+      }
       if projects[j].completed != nil {
         recordOpening(projects[j])
         log(projects[j].name + " is ready.")

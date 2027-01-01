@@ -31,7 +31,8 @@ extension Project {
         "Driving piles", "Decking the landing", "Setting posts", "Raising the arcade",
         "Joining beams", "Framing the gables", "Fixing rafters", "Cladding the back",
         "Boarding the sides", "Laying battens", "Shingling west", "Shingling east",
-        "Fitting shutters", "Glazing the loft", flowerRope == true ? "Rigging the mooring and planting cuttings" : "Rigging the mooring",
+        "Fitting shutters", loftGlass == nil ? "Glazing the loft" : "Fitting the stained glass",
+        flowerRope == true ? "Rigging the mooring and planting cuttings" : "Rigging the mooring",
         "Launching the skiff",
       ]
       : [
@@ -47,6 +48,7 @@ extension Project {
     if let installation {
       lines.append(installation.worker + " is " + work.lowercased() + ".")
     }
+    if let loftGlass { lines.append(glassStory ?? loftGlass.brief) }
     if let commission {
       lines.append(commission.account)
       if let sign = commission.sign {

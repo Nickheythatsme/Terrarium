@@ -2,7 +2,7 @@ import SceneKit
 import Village
 
 extension Node {
-  func cargo(_ kind: String) {
+  func cargo(_ kind: String, pane: LoftGlass? = nil) {
     switch kind {
     case "sheaf": add(0, 0, 0).sheaf()
     case "flour": flourSack()
@@ -55,7 +55,17 @@ extension Node {
         add(0, Double(j) * 0.046, 0, SCNTorus(ringRadius: 0.15, pipeRadius: 0.032), "D7B480")
       }
     case "glass":
-      box(0, 0, 0, 0.09, 0.45, 0.54, "A2DCDE")
+      if let pane {
+        let frame = add(0, 0, 0)
+        frame.name = "Packed loft glass"
+        frame.eulerAngles.y = -.pi / 2
+        frame.loftGlass(pane, radius: 0.217)
+        for edge in [-1.0, 1] {
+          box(0, edge * 0.24, 0, 0.105, 0.033, 0.54, "C89053")
+        }
+      } else {
+        box(0, 0, 0, 0.09, 0.45, 0.54, "A2DCDE")
+      }
       for sign in [-1.0, 1] { box(0, 0, 0.27 * sign, 0.1, 0.52, 0.05, "B98752") }
     case "shingles", "stone":
       let n = kind == "stone" ? 2 : 4
@@ -174,6 +184,13 @@ extension Node {
     }
     if includes(14) {
       for z in [-0.76, 1.13] {
+        if z > 0, let plan = project.loftGlass {
+          if (project.addition?.loads.count ?? 0) >= 3 { continue }
+          let pane = add(0, 2.14, z)
+          pane.name = "Loft glazing"
+          pane.loftGlass(plan, radius: 0.217)
+          continue
+        }
         let y = z < 0 ? 0.98 : 2.14
         let radius = z < 0 ? 0.4 : 0.217
         add(0, y, z, SCNCylinder(radius: radius, height: 0.066), "FFD487").eulerAngles.x =
