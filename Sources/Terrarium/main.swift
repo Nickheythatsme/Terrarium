@@ -758,6 +758,23 @@ final class App: NSObject, NSApplicationDelegate {
             }
           }
         }
+        if CommandLine.arguments.contains("--plates") {
+          precondition(world.projects[0].name == "Honeysuckle Lodge")
+          let reunion = CommandLine.arguments.contains("--reunion")
+          for _ in 0..<144000 {
+            world.tick(0.2)
+            if (world.projects[0].plates?.count ?? 0) >= 3,
+              !reunion || world.projects[0].plates?.last?.reunions.isEmpty == false,
+              !world.people.contains(where: { $0.position.distance(world.projects[0].site) < 2.1 }) { break }
+          }
+          let plates = world.projects[0].plates ?? []
+          print("Lodge", world.time, plates.map { $0.story })
+          precondition(plates.count >= 3 && (!reunion || plates.last?.reunions.isEmpty == false))
+          land.draw(world)
+          for plate in plates.suffix(3) {
+            precondition(land.sites[0].childNode(withName: plate.story, recursively: true) != nil)
+          }
+        }
         if CommandLine.arguments.contains("--front") {
           view.key?("g")
           land.draw(world)

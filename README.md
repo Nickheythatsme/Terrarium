@@ -39,6 +39,10 @@ Select a cottage, workshop or lodge with 1–4 and press G for a close look at t
 
 New house plans record the sponsor’s coat colour and, when a friend joined the commission, an accent from that friend’s coat. The council can choose a round, stable or panelled door. Without a model decision the sponsor’s tastes guide the choice. Carved trim brings diamond panes, other generous plans get a projecting bay, and smaller plans get a fanlight. Timber arrives before the glass. The building history records the wood source and who brought the panes. Older projects retain their original fronts.
 
+At Honeysuckle Lodge, listen for two diners choosing a painted plate together. They need time to settle side by side and finish both lines of conversation. The first to arrive suggests the design, and the rim takes its colours from their coats. Follow either diner with C to hear the exchange. If the conversation breaks off, the rack stays as it was.
+
+The flower box displays the three most recent plates. In a later village year, the pair can pick theirs out again and add a gold star to the rim, up to five stars. This brings the plate back into view. Select the lodge with 1–4 to see every pair and the dates they added gold. Press G and I to inspect the pottery close up.
+
 Early deliveries wait on site for the preceding joint or course. The worker who unlocks a batch stays to fit its parts in order. Posts rotate around their feet under a rope hoist. Roofers climb a ladder and lay tiles from the eaves up. Press C to follow a roofer for a close view of the climb and the hammer work. Each tap marks a row of shingles settling into place. Saving during a lift preserves the worker, the progress of the lift and the waiting materials.
 
 Run `swift run Terrarium --preview --raising-frame` for the landing under construction. Add `--wide` for the pond view, `--tiles` for the roof or `--all-stages` to check the construction sequence through launch. Choose `--cottage`, `--workshop` or `--lodge` to preview a different building.

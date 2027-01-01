@@ -505,8 +505,9 @@ final class Landscape {
       let fitter = b.isBoathouse ? world.people.first { $0.shelfTask?.phase == .fitting } : nil
       let shelfStage = b.shelf?.stage ?? (fitter.map { $0.wait > 9 ? 0 : $0.wait > 3 ? 1 : 2 } ?? 0)
       let nest = shelfStage + (fitter == nil ? 0 : 8)
+      let plateChanges = b.plates?.reduce(0) { $0 + 1 + $1.reunions.count } ?? 0
       let signature =
-        nest * 16777216 + tokens * 1048576 + flags * 16384 + 1024 * (b.addition.map { $0.loads.count + 1 } ?? 0) + b.pieces + detail + 32
+        plateChanges * 536870912 + nest * 16777216 + tokens * 1048576 + flags * 16384 + 1024 * (b.addition.map { $0.loads.count + 1 } ?? 0) + b.pieces + detail + 32
         * (b.deliveries?.count ?? 0)
       if stages[i] != signature {
         sites[i].childNodes.forEach { $0.removeFromParentNode() }
@@ -546,6 +547,9 @@ final class Landscape {
         }
         eaves[i] = EaveWork(site, project: b)
         site.upperRoom(b)
+        if let plates = b.plates {
+          site.showPlates(plates, bay: b.frontPlan?.window == .oriel)
+        }
         if detail >= 1 { site.box(-1.03, 1.32, 1.06, 0.15, 0.24, 0.16, "FFD487") }
         if detail >= 2 {
           for j in 0..<17 {
@@ -788,7 +792,8 @@ final class Landscape {
         let z = site.site.z
         if doorstep && !site.isBoathouse {
           let building = sites[index]
-          let eye = building.convertPosition(SCNVector3(0.32, 1.38, 5.8), to: nil)
+          let lodge = site.name == "Honeysuckle Lodge"
+          let eye = building.convertPosition(SCNVector3(lodge ? 0 : 0.32, lodge ? 0.95 : 1.38, 5.8), to: nil)
           let aim = building.convertPosition(SCNVector3(0, 0.95, 1), to: nil)
           let up = SCNVector3(0, 1, 0), front = SCNVector3(0, 0, -1)
           camera.position = eye
@@ -903,7 +908,7 @@ final class Landscape {
       camera.camera?.zNear = hillside ? 8.4 : viewMode == .brook ? 4.07 : 1
     }
     if doorstep, let i = buildingIndex(in: world), !world.projects[i].isBoathouse {
-      camera.camera?.zNear = sites[i].scale.z * (world.projects[i].name == "Honeysuckle Lodge" ? 4.16 : 3.85)
+      camera.camera?.zNear = sites[i].scale.z * (world.projects[i].name == "Honeysuckle Lodge" ? 4.155 : 3.85)
     }
     if crafting || watching || roofing || fishingPair {
       let eye = fishingPair ? SCNVector3(target.x + 2.06, target.y + 1.43, target.z + 2.61)

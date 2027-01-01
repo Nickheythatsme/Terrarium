@@ -13,6 +13,7 @@ try testNesting()
 try testLandingStory()
 try testEaves()
 try testFrontPlans()
+try testSuppers()
 try testThanks()
 try testWinterLights()
 try testBench()
@@ -295,6 +296,10 @@ for seed in [2, 403, 777, 821] {
   precondition(entries.contains { $0.kind == "Harvest" })
   let orchard = night.orchard!
   precondition(bridgeSteps > 1000)
+  let plates = night.projects.flatMap { $0.plates ?? [] }
+  let pairs = Set(plates.map { [$0.first, $0.second].sorted() })
+  precondition(pairs.count == plates.count && plates.count <= 10)
+  print("Shared suppers", seed, plates.count, plates.map { $0.pattern })
   print("Bridge steps", bridgeSteps)
   print(
     "Eight hours", seed, "trees", orchard.trees.count, "fruit baskets", orchard.harvests,

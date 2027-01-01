@@ -45,6 +45,7 @@ public struct Person: Codable {
   }
 }
 public struct Project: Codable {
+  public var plates: [SupperPlate]?
   public var shelf: NestShelf?
   public var pennants: [Pennant]?
   public var firstShared: Passage?

@@ -39,3 +39,7 @@ swift run Terrarium --preview --eaves carved --workshop --panelled --front
 ```
 
 The woodwork belongs to the timber load. Leave dark recesses until the glazing arrives. The sponsor’s paint and the supporting neighbour’s accent should stay visible through later changes in fashion and friendship.
+
+### Supper plates
+
+Run the lodge rehearsal above with `--plates`, then add `--reunion` to wait for a later year. Both rehearsals let villagers choose their own activities. Compare the dates in the log with the three dishes in view. Look for the apple stalk above the fruit, the coloured rim, paired brass clips and a gold star on the returning plate. Keep the complete lower edge of every dish clear of the stone footing and any bench. The window box should still read as a planter, with flowers rising above the rail.
