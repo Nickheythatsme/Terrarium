@@ -2,6 +2,8 @@
 
 A quiet, autonomous mill village for macOS 14+. Build using a recent Swift toolchain and the macOS SDK.
 
+Press **V** to mute or **− / +** to change the volume. [Listen to the village and test the sound mix](Docs/Sound.md).
+
 ```sh
 ./build.sh
 open .build/Terrarium.app

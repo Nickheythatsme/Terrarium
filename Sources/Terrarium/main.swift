@@ -19,6 +19,12 @@ final class App: NSObject, NSApplicationDelegate {
   var window: NSWindow!
   var world = preview ? World(seed: 403) : World()
   var speed = 1.0
+  private var sounds: Soundscape?
+  private var soundLevel = UserDefaults.standard.object(forKey: "SoundLevel") as? Int ?? 45
+  private var muted = UserDefaults.standard.bool(forKey: "Muted")
+  private var soundLabel: String {
+    sounds == nil ? "Audio unavailable" : muted || soundLevel == 0 ? "Muted" : "Sound \(soundLevel)%"
+  }
   var last = ProcessInfo.processInfo.systemUptime
   var saved = 0.0
   var thinking = false
@@ -250,7 +256,7 @@ final class App: NSObject, NSApplicationDelegate {
     }
     let orchard = world.orchard.map { [$0.mostRecent] } ?? []
     let hints =
-      "I  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
+      "\(soundLabel)    V  Mute    − / +  Volume\nI  Close    F  Speed    Space  Pause\nA  Seeds    B  Pigment    S  Suggest\nH  Hive    W  Wildflowers\nR  Sourdough starter    M  Mill    P  Fishing book\nO  Orchard & harvest book\nJ  Building site    C  Follow    L  Landing    Esc  Pond view"
     let info =
       ([summary, detail] + building + voyage + stock + orchard + residents + sites.suffix(1)
       + world.journal.suffix(3) + [hints])
@@ -274,7 +280,24 @@ final class App: NSObject, NSApplicationDelegate {
     view.pick = { [weak self] point in self?.inspect(point) }
     view.key = { [weak self] key in
       guard let self else { return }
+      let before = world.parcelNumber
+      defer {
+        if world.parcelNumber != before { sounds?.parcel() }
+      }
       switch key {
+      case "v", "V", "-", "_", "=", "+":
+        if key.lowercased() == "v" {
+          if soundLevel == 0 { soundLevel = 45; muted = false }
+          else { muted.toggle() }
+        } else {
+          soundLevel = max(0, min(100, soundLevel + (key == "-" || key == "_" ? -5 : 5)))
+          muted = false
+        }
+        if !preview {
+          UserDefaults.standard.set(soundLevel, forKey: "SoundLevel")
+          UserDefaults.standard.set(muted, forKey: "Muted")
+        }
+        updatePanel()
       case " ": speed = speed == 0 ? 1 : 0
       case "f": speed = speed == 1 ? 12 : 1
       case "b": world.give("blue pigment")
@@ -894,11 +917,14 @@ final class App: NSObject, NSApplicationDelegate {
       }
       return
     }
+    do { sounds = try Soundscape() }
+    catch { NSLog("Could not start village sounds: %@", error.localizedDescription) }
     NSApp.activate(ignoringOtherApps: true)
     last = ProcessInfo.processInfo.systemUptime
     Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [self] _ in
       let now = ProcessInfo.processInfo.systemUptime
-      var dt = min(0.25, now - last) * speed
+      let frameTime = min(0.25, now - last)
+      var dt = frameTime * speed
       last = now
       while dt > 0 {
         let t = min(0.05, dt)
@@ -907,6 +933,10 @@ final class App: NSObject, NSApplicationDelegate {
       }
       land.aspect = view.bounds.width / max(1, view.bounds.height)
       land.draw(world)
+      let focus = land.following.map { world.people[$0].position }
+        ?? (land.watchBuild ? world.projects.last?.site : land.watchLanding ? Point(8, 1) : nil)
+      sounds?.update(world, focus: focus, following: land.following, speed: speed,
+                     volume: muted ? 0 : Float(soundLevel) / 100, dt: frameTime)
       if speed > 0 { consider() }
       if now - lastUpdate > 0.5 {
         updatePanel()
@@ -1004,6 +1034,17 @@ if CommandLine.arguments.contains("--think"), #available(macOS 26.0, *) {
     }
   }
   dispatchMain()
+}
+if CommandLine.arguments.contains("--check-output") {
+  let mix = try Soundscape()
+  mix.update(World(seed: 1), focus: nil, following: nil, speed: 1, volume: 0, dt: 1/30)
+  withExtendedLifetime(mix) { Thread.sleep(forTimeInterval: 0.25) }
+  print("Started audio output at zero gain")
+  exit(0)
+}
+if CommandLine.arguments.contains("--soundcheck") {
+  try Soundscape.check()
+  exit(0)
 }
 let app = NSApplication.shared
 let delegate = App()
